@@ -6,6 +6,10 @@ import { GameSession } from './game/session';
 import { Hud } from './ui/hud';
 import { SigilStore, type KeyValueStore } from './ui/sigilStore';
 import { GlowLayer } from './render/glow';
+import { Highlighter } from './render/highlight';
+import { Ghost } from './render/ghost';
+import { projectCandidates } from './render/picker';
+import { pickAt } from './ui/picking';
 import './ui/styles.css';
 import { buildTerrain } from './world/layout';
 import { createPhysics } from './physics/world';
@@ -23,6 +27,7 @@ declare global {
       zoom(factor: number): void;
       render(): void;
       session: GameSession;
+      screenOf(id: string): { x: number; y: number } | null;
       drawCalls(): number;
       frameTime(frames?: number): number;
     };
@@ -57,6 +62,21 @@ async function start(): Promise<void> {
   }
   const hud = new Hud(session, RUNE_REGISTRY, new SigilStore(storage), { rotate: (d) => rig.rotate(d) });
   document.body.append(hud.root);
+  hud.setNames(new Map(VILLAGE.props.map((p) => [p.id, p.name])));
+  const highlighter = new Highlighter(view);
+  const ghost = new Ghost(VILLAGE, terrain, view);
+  view.scene.add(ghost.group);
+
+  const candidatesOnScreen = () => {
+    const t = hud.targetingView;
+    return t.active ? projectCandidates(view, rig.camera, renderer.domElement, t.targets, t.aims) : [];
+  };
+  renderer.domElement.addEventListener('click', (e) => {
+    const hits = pickAt(candidatesOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx);
+    if (hits.length === 1) hud.pick(hits[0]!.id, e.shiftKey);
+    else if (hits.length > 1) hud.showOverlap(hits.map((h) => h.id), e.clientX, e.clientY, e.shiftKey);
+    else hud.overlap.hide();
+  });
   container.addEventListener('wheel', (e) => {
     e.preventDefault();
     rig.zoomBy(e.deltaY < 0 ? TUNING.scene.zoomStep : 1 / TUNING.scene.zoomStep);
@@ -77,6 +97,9 @@ async function start(): Promise<void> {
     updateMages(view, VILLAGE, terrain, session.state);
     const p = hud.currentPreview;
     glow.update(session.state, now / 1000, hud.energyDisplay !== 'bar', p?.ok ? { casterId: session.playerId, drop: p.energyBefore - p.energyAfter } : null);
+    const t = hud.targetingView;
+    highlighter.update(t, now / 1000);
+    ghost.update(t.active || p?.ok ? p : null, session.state, session.playerId, t.aimAt);
     rig.update(dt, aspect());
     renderer.render(view.scene, rig.camera);
     requestAnimationFrame(frame);
@@ -93,6 +116,11 @@ async function start(): Promise<void> {
     zoom: (f) => rig.zoomBy(f),
     render,
     session,
+    screenOf: (id) => {
+      const t = hud.targetingView;
+      const pts = projectCandidates(view, rig.camera, renderer.domElement, [id], t.aims.includes(id) ? [id] : []);
+      return pts[0] ? { x: pts[0].x, y: pts[0].y } : null;
+    },
     drawCalls: () => {
       render();
       return renderer.info.render.calls;

@@ -14,7 +14,10 @@ import { buildLights } from './lights';
 
 export interface ArenaView {
   scene: THREE.Scene;
+  /** Movable props driven by physics. */
   props: Map<string, THREE.Mesh>;
+  /** Every prop mesh, puddles included (for highlighting). */
+  allProps: Map<string, THREE.Mesh>;
   mages: Map<string, THREE.Mesh>;
   /** Points the camera must keep in view. */
   bounds: Vec3[];
@@ -58,12 +61,14 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
   for (const d of buildDecor(arena, terrain, scatterDecor(arena))) scene.add(d);
 
   const props = new Map<string, THREE.Mesh>();
+  const allProps = new Map<string, THREE.Mesh>();
   for (const prop of arena.props) {
     const m = mesh(propGeometry(prop), mat.flat, prop.id, prop.shape !== 'puddle', true);
     const ground = surfaceHeight(arena, terrain, prop.position);
     m.position.set(prop.position.x, prop.shape === 'puddle' ? ground + 0.03 : ground, prop.position.y);
     m.rotation.y = -(prop.rotation ?? 0);
     if (propIsDynamic(prop)) props.set(prop.id, m);
+    allProps.set(prop.id, m);
     scene.add(m);
   }
 
@@ -92,6 +97,7 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
   return {
     scene,
     props,
+    allProps,
     mages,
     bounds,
     drawables: () => {
