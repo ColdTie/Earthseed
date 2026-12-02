@@ -122,6 +122,13 @@ export const TUNING = {
     glowFlickerDepth: 0.45,
     feedLines: 3,
     maxSigils: 9,
+    powerStep: 0.05, // [ and ] nudge
+    pickRadiusPx: 28, // click tolerance around a candidate
+    dimFactor: 0.55, // scene light while choosing targets
+    ghostSegments: 24,
+    ghostDash: 0.25, // m
+    flingAngleDeg: 30, // launch angle for an unaimed throw ghost
+    flingMaxRange: 30, // m
   },
 
   rounds: {

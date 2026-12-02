@@ -37,7 +37,7 @@ describe('arena physics', () => {
     const arena = structuredClone(VILLAGE);
     const b = arena.bridge;
     arena.props.push({
-      id: 'deck-log', kind: 'log', material: 'wood', mass: 50, temperature: 10,
+      id: 'deck-log', name: 'deck log', kind: 'log', material: 'wood', mass: 50, temperature: 10,
       position: { ...b.center }, shape: 'log', size: 1.2, rotation: 0,
     });
     const { ph } = settled(arena);

@@ -6,6 +6,8 @@ export interface Point {
 /** A movable or static prop that is also an engine world object. */
 export interface PropDef {
   id: string;
+  /** Display name for lists and the feed. */
+  name: string;
   kind: string; // engine kind, matched by target runes ('stone', 'water', 'log')
   material: string; // engine material id
   mass: number; // kg (engine and physics)

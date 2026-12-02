@@ -41,6 +41,7 @@ export const PALETTE = {
   hat: '#3e3a35',
 
   glow: '#ffc96b',
+  danger: '#d2452c',
 
   // Lighting
   sky: '#fff1d6',
