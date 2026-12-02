@@ -1,0 +1,149 @@
+import type { RuneDef, VerbRune, TargetRune, ModifierRune } from '../data/runes';
+import type { WardType, Threat } from '../data/wards';
+
+export type { RuneDef, VerbRune, TargetRune, ModifierRune, WardType, Threat };
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export type Side = 'player' | 'enemy';
+
+export interface Stats {
+  stores: number;
+  fitness: number;
+  mind: number;
+}
+
+/** Four 32-bit words of sfc32 state. */
+export type RngState = [number, number, number, number];
+
+export type WardSource = { kind: 'caster' } | { kind: 'gem'; gemId: string };
+
+export interface Ward {
+  id: string;
+  type: WardType;
+  pool: number; // J left in the ward's own strength pool
+  source: WardSource;
+  broken: boolean;
+}
+
+export interface Gem {
+  id: string;
+  energy: number; // J stored
+}
+
+export interface ReboundState {
+  wasDrained: boolean;
+  activeTurns: number; // own turns of boost left
+  cooldownTurns: number; // own turns until it can trigger again
+}
+
+/** A held spell (lift) that drains every turn until released. */
+export interface Sustained {
+  id: string;
+  label: string;
+  targetIds: string[];
+  upkeep: number; // J per own turn
+}
+
+/** A `slowly` spell still being paid off. */
+export interface Installment {
+  id: string;
+  label: string;
+  perTurn: number;
+  turnsLeft: number;
+}
+
+export type KnockoutReason = 'collapse' | 'offTile';
+
+export interface Caster {
+  id: string;
+  name: string;
+  side: Side;
+  stats: Stats;
+  energy: number;
+  maxEnergy: number;
+  /** Base waste multiplier; progression lowers it toward TUNING.waste.min. */
+  waste: number;
+  position: Vec2;
+  wards: Ward[];
+  gems: Gem[];
+  rebound: ReboundState;
+  sustained: Sustained[];
+  installments: Installment[];
+  knockedOut: KnockoutReason | null;
+}
+
+export type Phase = 'solid' | 'liquid' | 'gas';
+
+export interface WorldObject {
+  id: string;
+  kind: string; // matched by target runes, e.g. 'stone', 'water'
+  material: string; // key into MATERIALS
+  mass: number; // kg
+  temperature: number; // °C
+  position: Vec2;
+  height: number; // m above ground (lifted objects)
+  speed: number; // m/s, for stop
+  heldBy: string | null; // caster id holding it up
+}
+
+export interface Tile {
+  /** The tile is a rectangle centred on the origin. */
+  width: number; // x extent
+  depth: number; // y extent
+}
+
+export interface LogEntry {
+  round: number;
+  actor: string | null;
+  text: string;
+}
+
+export interface EncounterResult {
+  winner: Side | null;
+  reason: 'knockout' | 'energyLead';
+}
+
+export interface Encounter {
+  seed: number;
+  rng: RngState;
+  phase: 'prefight' | 'combat' | 'over';
+  lethal: boolean;
+  tile: Tile;
+  casters: Caster[];
+  objects: WorldObject[];
+  /** Initiative order of caster ids. */
+  order: string[];
+  initiative: Record<string, number>;
+  turnIndex: number;
+  round: number;
+  suddenDeath: boolean;
+  wardBudgetSpent: Record<string, number>;
+  result: EncounterResult | null;
+  log: LogEntry[];
+  nextId: number;
+}
+
+/** Settings chosen alongside the runes (power slider, aim, ward type). */
+export interface CastParams {
+  /** Power slider, 0..1. */
+  power: number;
+  /** Explicit targets. Omit for the broadest reading (every match in range). */
+  targetIds?: string[];
+  /** Caster or object the spell is aimed at (throw destination, air push target). */
+  aimAt?: string;
+  /** Ward type for `block`. */
+  wardType?: WardType;
+}
+
+export type Action =
+  | { type: 'setWard'; casterId: string; wardType: WardType; pool: number; gemId?: string }
+  | { type: 'beginCombat' }
+  | { type: 'cast'; casterId: string; runes: string[]; params: CastParams }
+  | { type: 'release'; casterId: string; sustainedId: string }
+  | { type: 'pass'; casterId: string };
+
+export type StepResult = { ok: true; state: Encounter } | { ok: false; error: string };

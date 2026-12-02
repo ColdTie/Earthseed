@@ -1,0 +1,63 @@
+import type { Caster, Encounter, EncounterResult, KnockoutReason, Side, Tile } from './types';
+import { log } from './log';
+
+export function isOffTile(tile: Tile, p: { x: number; y: number }): boolean {
+  return Math.abs(p.x) > tile.width / 2 || Math.abs(p.y) > tile.depth / 2;
+}
+
+export function knockoutReason(state: Encounter, caster: Caster): KnockoutReason | null {
+  if (caster.energy <= 0) return 'collapse';
+  if (isOffTile(state.tile, caster.position)) return 'offTile';
+  return null;
+}
+
+/** Drop held spells when a caster goes down. */
+function dropEverything(state: Encounter, caster: Caster): void {
+  for (const s of caster.sustained) {
+    for (const id of s.targetIds) {
+      const o = state.objects.find((x) => x.id === id);
+      if (o && o.heldBy === caster.id) {
+        o.height = 0;
+        o.heldBy = null;
+      }
+    }
+  }
+  caster.sustained = [];
+  caster.installments = [];
+}
+
+/** Mark newly knocked-out casters. Returns their ids. */
+export function checkKnockouts(state: Encounter): string[] {
+  const out: string[] = [];
+  for (const c of state.casters) {
+    if (c.knockedOut) continue;
+    const reason = knockoutReason(state, c);
+    if (!reason) continue;
+    c.knockedOut = reason;
+    dropEverything(state, c);
+    out.push(c.id);
+    const fate = reason === 'offTile' ? 'is pushed off the edge' : state.lethal ? 'collapses and dies' : 'collapses';
+    log(state, c.id, `${c.name} ${fate}.`);
+  }
+  return out;
+}
+
+export function sideStanding(state: Encounter, side: Side): boolean {
+  return state.casters.some((c) => c.side === side && c.knockedOut === null);
+}
+
+/** Knockout result, if one side has nobody standing. */
+export function encounterResult(state: Encounter): EncounterResult | null {
+  const player = sideStanding(state, 'player');
+  const enemy = sideStanding(state, 'enemy');
+  if (player && enemy) return null;
+  return { winner: player ? 'player' : enemy ? 'enemy' : null, reason: 'knockout' };
+}
+
+/** Share of max energy a side has left; knocked-out casters count as empty. */
+export function energyShare(state: Encounter, side: Side): number {
+  const members = state.casters.filter((c) => c.side === side);
+  const max = members.reduce((s, c) => s + c.maxEnergy, 0);
+  const left = members.reduce((s, c) => s + (c.knockedOut ? 0 : c.energy), 0);
+  return max > 0 ? left / max : 0;
+}
