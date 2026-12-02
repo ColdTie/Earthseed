@@ -4,17 +4,17 @@ exports[`sample duel > matches the recorded outcome (update only on purpose) 1`]
 {
   "casters": [
     {
-      "energy": 31572,
+      "energy": 26589,
       "id": "player",
       "knockedOut": null,
     },
     {
-      "energy": 57226,
+      "energy": 56007,
       "id": "wild",
       "knockedOut": "offTile",
     },
     {
-      "energy": 84000,
+      "energy": 82581,
       "id": "add",
       "knockedOut": "offTile",
     },

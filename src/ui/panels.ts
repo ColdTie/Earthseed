@@ -2,6 +2,7 @@ import type { Caster } from '../engine/types';
 import { kj } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { passiveStatus } from '../engine/passives';
+import { guardWeight, regenFor, regenWeight } from '../engine/energy';
 import { clear, el, svg } from './dom';
 import { barSegments } from './energyMath';
 import { sigilPath, sigilPoints, type RuneSlot } from './ringLayout';
@@ -20,10 +21,11 @@ export class EnergyBar {
   private readonly rec = el('div', { class: 'bar-line rec', title: 'Recovery line: climb back above it to Rebound' });
   private readonly readout = el('div', { class: 'energy-readout' });
   private readonly note = el('div', { class: 'energy-note' });
+  private readonly regen = el('div', { class: 'energy-regen', title: 'Energy back at the start of each of your turns. Physical wards (object, body) weigh it down; elemental wards weigh on your Guard.' });
 
   constructor() {
     const track = el('div', { class: 'bar-track' }, this.kept, this.cost, this.refund, this.low, this.rec);
-    this.root.append(this.name, track, el('div', { class: 'energy-row' }, this.readout, this.note));
+    this.root.append(this.name, track, el('div', { class: 'energy-row' }, this.readout, this.note), this.regen);
   }
 
   update(c: Caster, preview: CastPreview | null): void {
@@ -39,6 +41,10 @@ export class EnergyBar {
     this.rec.style.left = pct(s.recoveryLine);
     this.root.classList.toggle('drained', c.energy < c.maxEnergy * s.lowLine);
     this.readout.textContent = `${kj(c.energy)} / ${kj(c.maxEnergy)}`;
+    const rw = regenWeight(c);
+    const gw = guardWeight(c);
+    const weights = [rw > 0.005 ? `regen −${Math.round(rw * 100)}%` : '', gw > 0.005 ? `Guard −${Math.round(gw * 100)}%` : ''].filter(Boolean);
+    this.regen.textContent = `+${kj(regenFor(c))} each turn${weights.length ? ` · ward weight: ${weights.join(', ')}` : ''}`;
     this.note.textContent = !p ? '' : p.collapses ? 'you would collapse' : p.drains ? (c.energy < c.maxEnergy * s.lowLine ? 'you stay Drained' : 'you would be Drained') : p.rebounds ? 'Rebound would trigger' : '';
     this.note.className = `energy-note${p?.collapses ? ' warn' : ''}`;
   }
