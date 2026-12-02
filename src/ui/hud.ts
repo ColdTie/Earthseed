@@ -1,0 +1,351 @@
+import { TUNING } from '../data/tuning';
+import type { RuneRegistry } from '../data/runes';
+import type { CastParams, Encounter, WardType } from '../engine/types';
+import { kj } from '../engine/log';
+import type { CastPreview } from '../engine/preview';
+import { targetCandidates, type Candidates } from '../engine/targeting';
+import type { VerbRune } from '../data/runes';
+import type { GameSession } from '../game/session';
+import { clear, el } from './dom';
+import { SpellBuilder } from './spellBuilder';
+import { SpellCircle } from './spellCircle';
+import { EnergyBar, PassiveIcons, SigilBar } from './panels';
+import type { SigilStore } from './sigilStore';
+import { PowerSlider } from './powerSlider';
+import { OverlapList, type OverlapItem } from './overlapList';
+import { clickCandidate, NO_TARGETING, syncTargeting, toParams, type Targeting } from './targeting';
+import { stepPower } from './power';
+import { Timeline } from './timeline';
+import { ScryPanel } from './scryPanel';
+import { currentActor } from '../engine/turns';
+
+export type EnergyDisplay = 'both' | 'bar' | 'glow';
+const DISPLAYS: EnergyDisplay[] = ['both', 'bar', 'glow'];
+
+export interface HudHooks {
+  rotate(dir: 1 | -1): void;
+}
+
+/** The player's heads-up display: spell circle, energy, passives, saved sigils, turn and feed. */
+export class Hud {
+  readonly root = el('div', { class: 'hud' });
+  private builder: SpellBuilder;
+  private wardType: WardType | null = null;
+  private display: EnergyDisplay = 'both';
+  private preview: CastPreview | null = null;
+  private message = '';
+  private power: number = TUNING.ui.defaultPower;
+  private targeting: Targeting = NO_TARGETING;
+  private cands: Candidates = { targets: [], aims: [], needsAim: false };
+  private readonly slider = new PowerSlider((p) => {
+    this.power = p;
+    this.refresh();
+  });
+  readonly overlap = new OverlapList();
+  readonly scryPanel: ScryPanel;
+  private readonly timeline: Timeline;
+  private readonly scryBtn = el('button', { class: 'chip-btn', type: 'button', text: 'scry · S' });
+
+  private readonly circle: SpellCircle;
+  private readonly energy = new EnergyBar();
+  private readonly passives = new PassiveIcons();
+  private readonly sigils: SigilBar;
+  private readonly turn = el('div', { class: 'turn' });
+  private readonly feed = el('div', { class: 'feed' });
+  private readonly held = el('div', { class: 'held' });
+  private readonly displayBtn = el('button', { class: 'chip-btn', type: 'button' });
+  private readonly waitBtn = el('button', { class: 'chip-btn', type: 'button', text: 'wait · W' });
+  private readonly result = el('div', { class: 'result hidden' });
+
+  constructor(
+    private readonly session: GameSession,
+    private readonly registry: RuneRegistry,
+    private readonly store: SigilStore,
+    private readonly hooks: HudHooks,
+  ) {
+    this.builder = new SpellBuilder(registry);
+    this.circle = new SpellCircle(registry, {
+      onRune: (id) => this.addRune(id),
+      onWardType: (t) => {
+        this.wardType = t;
+        this.refresh();
+      },
+      onCast: () => this.cast(),
+    });
+    this.sigils = new SigilBar(this.circle.layout, {
+      onLoad: (s) => this.setBuilder(this.builder.load(s.runes)),
+      onSave: () => this.saveSigil(),
+      onDelete: (s) => {
+        this.store.remove(s.name);
+        this.refresh();
+      },
+    });
+
+    const energyBox = el('div', { class: 'panel energy-box' }, this.energy.root, this.passives.root, this.held);
+    this.timeline = new Timeline(registry, session.playerId, (id) => this.scryPanel.pick(id));
+    this.scryPanel = new ScryPanel(session, () => this.refresh());
+    const top = el('div', { class: 'top-bar' }, this.turn, this.timeline.root, this.feed);
+    const tools = el('div', { class: 'tools' }, this.scryBtn, this.waitBtn, this.displayBtn);
+    this.scryBtn.addEventListener('click', () => this.scryPanel.toggle());
+    const bottom = el('div', { class: 'bottom' },
+      energyBox,
+      el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root),
+      el('div', { class: 'panel sigil-box' }, this.sigils.root),
+    );
+    this.root.append(top, tools, bottom, this.result, this.overlap.root, this.scryPanel.root);
+
+    this.displayBtn.addEventListener('click', () => this.cycleDisplay());
+    this.waitBtn.addEventListener('click', () => this.wait());
+    window.addEventListener('keydown', (e) => this.onKey(e));
+    session.onChange(() => this.refresh());
+    this.refresh();
+  }
+
+  get energyDisplay(): EnergyDisplay {
+    return this.display;
+  }
+
+  /** The spell being built, for the glow preview. */
+  get currentPreview(): CastPreview | null {
+    return this.preview;
+  }
+
+  /** Candidates, chosen targets and aim, for the scene highlight and picker. */
+  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null } {
+    const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0);
+    return {
+      active,
+      targets: this.cands.targets.map((c) => c.id),
+      aims: this.cands.aims,
+      chosen: [...this.targeting.targetIds, ...(this.targeting.aimAt ? [this.targeting.aimAt] : [])],
+      aimAt: this.targeting.aimAt,
+    };
+  }
+
+  private params(): CastParams {
+    return toParams(this.targeting, this.power, this.wardType);
+  }
+
+  private candidatesFor(b: SpellBuilder): Candidates {
+    return targetCandidates(this.session.state, this.session.playerId, b.runes, this.registry);
+  }
+
+  private setBuilder(b: SpellBuilder): void {
+    const before = this.builder;
+    this.builder = b;
+    this.cands = this.candidatesFor(b);
+    this.targeting = syncTargeting(before, b, this.targeting, this.cands);
+    if (!b.needsWardType) this.wardType = null;
+    this.message = '';
+    this.overlap.hide();
+    this.refresh();
+  }
+
+  /** A click on a scene candidate (from the picker or the overlap list). */
+  pick(id: string, shift = false): void {
+    if (!this.session.isPlayersTurn) return;
+    const r = clickCandidate(this.builder, this.targeting, this.cands, id, shift);
+    const before = this.builder;
+    this.builder = r.builder;
+    this.cands = this.candidatesFor(r.builder);
+    this.targeting = before === r.builder ? r.targeting : { ...r.targeting, aimAt: r.targeting.aimAt && this.cands.aims.includes(r.targeting.aimAt) ? r.targeting.aimAt : null };
+    this.refresh();
+  }
+
+  /** Several candidates under the cursor: let the player choose. */
+  showOverlap(ids: string[], x: number, y: number, shift: boolean): void {
+    const items: OverlapItem[] = ids.map((id) => this.describe(id));
+    this.overlap.show(items, x, y, (id) => this.pick(id, shift));
+  }
+
+  private describe(id: string): OverlapItem {
+    const c = this.session.state.casters.find((x) => x.id === id);
+    if (c) return { id, label: c.name, detail: 'aim', role: 'aim' };
+    const o = this.session.state.objects.find((x) => x.id === id);
+    const name = this.names.get(id) ?? id;
+    return { id, label: name, detail: o ? `${o.kind} · ${o.mass} kg` : '', role: 'target' };
+  }
+
+  private names = new Map<string, string>();
+
+  /** Display names for props (from the arena data). */
+  setNames(names: ReadonlyMap<string, string>): void {
+    this.names = new Map(names);
+  }
+
+  addRune(id: string): void {
+    if (!this.session.isPlayersTurn) return;
+    if (this.builder.runes.includes(id) && this.registry.get(id)?.type !== 'verb') return;
+    this.setBuilder(this.builder.add(id));
+  }
+
+  cast(): void {
+    if (!this.builder.isValid || !this.preview?.ok) return;
+    const label = this.builder.label;
+    const r = this.session.cast(this.builder.runes, this.params());
+    if (!r.ok) {
+      this.message = r.error;
+      this.refresh();
+      return;
+    }
+    this.builder = this.builder.clear();
+    this.wardType = null;
+    this.targeting = NO_TARGETING;
+    this.cands = this.candidatesFor(this.builder);
+    this.message = `Cast "${label}".`;
+    this.refresh();
+  }
+
+  wait(): void {
+    if (this.session.pass().ok) this.setBuilder(this.builder.clear());
+  }
+
+  private saveSigil(): void {
+    if (!this.builder.isValid) return;
+    if (!this.store.save(this.builder.label, this.builder.runes)) this.message = 'The sigil bar is full.';
+    this.refresh();
+  }
+
+  private cycleDisplay(): void {
+    this.display = DISPLAYS[(DISPLAYS.indexOf(this.display) + 1) % DISPLAYS.length]!;
+    this.refresh();
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (e.target instanceof HTMLInputElement) return;
+    const k = e.key;
+    if (this.overlap.key(k)) return;
+    if (k === '[' || k === ']') {
+      this.power = stepPower(this.power, k === ']' ? 1 : -1);
+      this.refresh();
+      return;
+    }
+    if (k === 'Escape' && (this.targeting.targetIds.length > 0 || this.targeting.aimAt)) {
+      this.targeting = NO_TARGETING;
+      this.refresh();
+      return;
+    }
+    if (k === ' ') {
+      e.preventDefault();
+      this.cast();
+    } else if (k === 'Backspace') {
+      e.preventDefault();
+      this.setBuilder(this.builder.undo());
+    } else if (k === 'Escape') {
+      this.setBuilder(this.builder.clear());
+    } else if (k === 'b' || k === 'B') {
+      this.cycleDisplay();
+    } else if (k === 's' || k === 'S') {
+      this.scryPanel.toggle();
+    } else if (k === 'w' || k === 'W') {
+      this.wait();
+    } else if ((k === 'r' || k === 'R') && this.session.state.phase === 'over') {
+      this.session.restart();
+      this.setBuilder(this.builder.clear());
+    } else if (k === 'q' || k === 'Q') {
+      this.hooks.rotate(-1);
+    } else if (k === 'e' || k === 'E') {
+      this.hooks.rotate(1);
+    } else if (/^[1-9]$/.test(k)) {
+      const s = this.store.list()[Number(k) - 1];
+      if (s) this.setBuilder(this.builder.load(s.runes));
+    }
+  }
+
+  refresh(): void {
+    const state = this.session.state;
+    const player = this.session.player;
+    this.cands = this.candidatesFor(this.builder);
+    this.targeting = syncTargeting(this.builder, this.builder, this.targeting, this.cands);
+    const ready = this.builder.isValid && (!this.builder.needsWardType || this.wardType !== null);
+    this.preview = ready && this.session.isPlayersTurn ? this.session.preview(this.builder.runes, this.params()) : null;
+    const canCast = !!this.preview?.ok && this.session.isPlayersTurn;
+
+    this.circle.update(this.builder, this.preview, this.wardType, canCast, performance.now() / 1000, this.hint());
+    const verb = this.builder.runes.map((id) => this.registry.get(id)).find((r): r is VerbRune => r?.type === 'verb' && r.power.unit !== 'none') ?? null;
+    this.slider.update(this.session.isPlayersTurn ? verb : null, this.power, this.preview?.ok ? this.preview.payNow : null);
+    this.energy.update(player, this.preview);
+    this.passives.update(player, this.preview?.ok ? this.preview.price.total : 0);
+    this.sigils.update(this.store.list(), this.builder.isValid);
+    this.renderHeld(player.sustained);
+    this.renderTurn(state);
+    this.timeline.update(state, this.scryPanel.selected);
+    this.scryPanel.update(state);
+    this.renderFeed(state);
+    this.renderResult(state);
+
+    this.displayBtn.textContent = `energy: ${this.display} · B`;
+    this.root.dataset.display = this.display;
+    this.root.classList.toggle('locked', !this.session.isPlayersTurn);
+    (this.waitBtn as HTMLButtonElement).disabled = !this.session.isPlayersTurn;
+  }
+
+  /** One short line for the circle centre: what to do next, or what the spell will cause. */
+  private hint(): string | null {
+    if (!this.session.isPlayersTurn || this.builder.isEmpty) return null;
+    if (this.cands.needsAim && !this.targeting.aimAt) return 'click a mage to aim';
+    const p = this.preview;
+    if (p?.ok) {
+      const dunk = p.plunges.find((id) => id !== this.session.playerId);
+      if (dunk) {
+        const name = this.session.state.casters.find((c) => c.id === dunk)?.name ?? dunk;
+        return `${name} into the river!`;
+      }
+      const ko = p.knockouts.find((k) => k.id !== this.session.playerId);
+      if (ko) {
+        const name = this.session.state.casters.find((c) => c.id === ko.id)?.name ?? ko.id;
+        return ko.reason === 'offTile' ? `${name} off the edge!` : `${name} collapses!`;
+      }
+    }
+    if (this.builder.isValid && this.targeting.targetIds.length === 0 && this.cands.targets.length > 1 && !this.cands.needsAim) {
+      return `all ${this.cands.targets.length} in range · click to choose`;
+    }
+    return null;
+  }
+
+  private renderHeld(sustained: Encounter['casters'][number]['sustained']): void {
+    clear(this.held);
+    if (this.session.player.soakedTurns > 0) {
+      this.held.append(el('div', { class: 'soaked-chip', title: 'Dunked in the river: spells waste more this turn', text: 'Soaked · spells waste more this turn' }));
+    }
+    for (const s of sustained) {
+      const btn = el('button', { class: 'held-chip', type: 'button', title: 'Release this spell' }, `holding "${s.label}" · −${kj(s.upkeep)}/turn · release`);
+      btn.addEventListener('click', () => this.session.release(s.id));
+      this.held.append(btn);
+    }
+  }
+
+  private renderTurn(state: Encounter): void {
+    const round = state.suddenDeath ? `Round ${state.round} · sudden death` : `Round ${state.round} of ${TUNING.rounds.count}`;
+    const actor = currentActor(state);
+    const who = state.phase === 'over' ? 'the fight is over' : this.session.isPlayersTurn ? 'your turn' : `${actor?.name ?? 'enemy'}'s turn`;
+    this.turn.textContent = `${round} · ${who}`;
+  }
+
+
+  private renderFeed(state: Encounter): void {
+    clear(this.feed);
+    const lines = state.log.slice(-TUNING.ui.feedLines).map((l) => l.text);
+    if (this.message && state.phase !== 'over' && !lines.includes(this.message)) lines.push(this.message);
+    for (const line of lines.slice(-TUNING.ui.feedLines)) this.feed.append(el('div', { class: 'feed-line', text: line }));
+  }
+
+  private renderResult(state: Encounter): void {
+    const over = state.phase === 'over' && state.result;
+    this.result.classList.toggle('hidden', !over);
+    if (!over) return;
+    clear(this.result);
+    const won = state.result!.winner === this.session.player.side;
+    const how = state.result!.reason === 'energyLead' ? 'on energy after the last round' : 'by knockout';
+    const again = el('button', { class: 'chip-btn', type: 'button', text: 'play again · R' });
+    again.addEventListener('click', () => {
+      this.session.restart();
+      this.setBuilder(this.builder.clear());
+    });
+    this.result.append(
+      el('div', { class: 'result-title', text: won ? 'Victory' : state.result!.winner ? 'Defeat' : 'Nobody stands' }),
+      el('div', { class: 'result-sub', text: `Decided ${how}.` }),
+      again,
+    );
+  }
+}

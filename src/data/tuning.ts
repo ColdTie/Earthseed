@@ -1,0 +1,193 @@
+/**
+ * Every tuning number in the game lives here. Energy is in joules.
+ * Stat-based values use `base + perPoint * stat`.
+ */
+export const TUNING = {
+  physics: {
+    gravity: 9.8, // m/s²
+    joulesPerKcal: 4184,
+    airDensity: 1.2, // kg/m³
+    airPushVolume: 3, // m³ of air moved by an untargeted push
+    airCoupling: 0.5, // share of moving air's energy that reaches a body
+    groundFriction: 0.5, // sliding friction, turns a shove into a slide distance
+    casterMass: 70, // kg
+    /**
+     * Heat and cool pay this share of the real thermal energy. Real heat costs dwarf
+     * motion costs (a bucket of water vs. a thrown rock), so heat gets its own dial.
+     * 1 = real physics.
+     */
+    heatScale: 0.1,
+  },
+
+  energy: {
+    maxBase: 60_000,
+    maxPerStores: 8_000,
+    regenShareBase: 0.03, // share of max energy regained at the start of each own turn
+    regenSharePerStores: 0.005,
+    lowLine: 0.25, // below this share of max: Drained
+    recoveryLine: 0.5, // climbing back above this after being Drained can trigger Rebound
+    turnBudgetShare: null as number | null, // reserved: per-turn spend cap (off; one action per turn)
+  },
+
+  waste: {
+    base: 3.0, // caster pays physics × waste
+    min: 1.0,
+  },
+
+  distance: {
+    linear: 0.02, // multiplier = 1 + linear·d + quadratic·d²
+    quadratic: 0.004,
+    maxRange: 15, // m
+  },
+
+  passives: {
+    quickRecovery: {
+      thresholdShare: 0.2, // spell must cost at least this share of max energy
+      refundBase: 0.1, // share of the spell cost refunded
+      refundPerStores: 0.02,
+    },
+    rebound: {
+      wasteCutBase: 0.2, // share of the waste (not the physics) removed while active
+      wasteCutPerFitness: 0.05,
+      wasteCutMax: 0.9,
+      durationTurns: 2,
+      cooldownTurns: 2, // own turns after triggering before it can trigger again
+    },
+    composure: {
+      guardBase: 10,
+      guardPerMind: 5,
+      keepShareBase: 0.3, // share of Guard kept while Drained
+      keepSharePerMind: 0.05,
+    },
+  },
+
+  spells: {
+    sustainUpkeepShare: 0.25, // a held spell costs this share of its cast cost each turn
+    slowlyTurns: 3,
+    slowlySurcharge: 1.1,
+    stopMinimum: 500, // J, cost floor for stop
+  },
+
+  wards: {
+    budgetShare: 0.3, // prefight ward budget as a share of max energy
+    setupWaste: 1.5, // energy paid per joule of ward pool
+  },
+
+  hits: {
+    energyFactor: 3.0, // energy lost per joule of hit that gets through (the body pays to absorb the blow)
+  },
+
+  /** 3D scene: camera, lights, terrain and decoration. */
+  scene: {
+    cameraYawDeg: 45,
+    cameraPitchDeg: 35.264, // true isometric
+    fitMargin: 1.06, // breathing room around the tile
+    zoomMin: 0.7,
+    zoomMax: 3,
+    zoomStep: 1.15,
+    rotateEaseSeconds: 0.45,
+    hemiIntensity: 1.6,
+    sunIntensity: 2.4,
+    sunDirection: { x: -0.55, y: 1, z: 0.35 },
+    shadowMapSize: 2048,
+    terrainCell: 0.5, // m per terrain grid cell
+    terrainJitter: 0.05, // m of random bump on the grass
+    underside: 1.1, // extra jagged depth below the soil bands
+    grassTufts: 260,
+    pebbles: 80,
+    decorClearance: 0.5, // m kept clear around props, trees and mages
+  },
+
+  /** Rapier physics for the arena (visual only until Milestone 5). */
+  physics3d: {
+    gravity: -9.81,
+    fixedStep: 1 / 60,
+    friction: 0.8,
+    restitution: 0.05,
+    linearDamping: 0.15,
+    angularDamping: 0.6,
+    settleSteps: 240,
+    dropHeight: 0.05, // m above the ground when spawned
+  },
+
+  /** HUD and spell UI. */
+  ui: {
+    defaultPower: 0.5, // until the power slider (Milestone 4)
+    ringRadius: 150, // SVG units in a 400×400 circle
+    runeRadius: 24,
+    groupGapDeg: 22, // gap between verb, target and modifier arcs
+    flickerHz: 3, // cost preview and Drained glow flicker
+    glowMin: 0.15,
+    glowMax: 1.6,
+    glowFlickerDepth: 0.45,
+    feedLines: 3,
+    maxSigils: 9,
+    powerStep: 0.05, // [ and ] nudge
+    pickRadiusPx: 28, // click tolerance around a candidate
+    dimFactor: 0.55, // scene light while choosing targets
+    ghostSegments: 24,
+    ghostDash: 0.25, // m
+    flingAngleDeg: 30, // launch angle for an unaimed throw ghost
+    flingMaxRange: 30, // m
+    animThrow: 0.7, // s
+    animLift: 0.6,
+    animSlide: 0.55,
+    animTopple: 0.9,
+    animBurnAway: 0.8,
+  },
+
+  /** The world reacting to spells (Milestone 5). */
+  world: {
+    iceFriction: 0.06, // sliding friction on a frozen puddle
+    fireRounds: 3, // rounds a wood object burns before it is gone
+    fireDamage: 4_000, // J lost at the start of a turn next to a fire (wards don't help)
+    fireReach: 1.0, // m beyond the burning object's footprint
+    toppleHitRadius: 0.7, // m either side of a falling tree's line
+    wornHeatShare: 0.25, // share of a worn item's real heat (vs body temperature) that reaches the wearer
+    bodyTemperature: 37,
+    riverCurrentChance: 0.5, // hidden roll: the current catches a dunked mage
+    riverDamage: 6_000, // J lost when the current catches you
+    riverCarryMargin: 1.2, // m past the far bank where the current drops you
+    riverScrambleMargin: 0.4, // m past the near bank when you scramble out
+    soakedTurns: 1,
+    soakedWaste: 1.0, // added to the waste multiplier while Soaked
+  },
+
+  /** Enemy decisions (Milestone 6). */
+  ai: {
+    powers: [0.35, 0.65, 1] as readonly number[], // slider settings the AI tries
+    damageWeight: 1, // per joule of energy a foe loses
+    wardWeight: 0.6, // per joule of ward strength a foe loses (wearing wards down)
+    knockoutBonus: 200_000,
+    edgeBonus: 30_000, // value of shoving a foe from the middle right to the edge
+    edgeScale: 2.5, // m: how quickly edge danger rises
+    riverBonus: 8_000, // shoving a foe into the river
+    blockValue: 12_000, // re-raising a missing ward
+    blockPower: 0.15,
+    releaseValue: 1.5, // × the upkeep a release saves
+    waitValue: 500,
+    safetyMargin: 0.08, // share of max energy kept above the low line
+    cheapShare: 0.08, // when low, only spells below this share of max
+    pickBand: 0.1, // choose randomly among options within 10% of the best
+    stepPauseMs: 900, // pause between enemy actions on screen
+  },
+
+  /** Scrying and mind defense (spec 7). */
+  scry: {
+    joulesPerGuard: 250, // one reveal step costs Guard × this
+    rollSpread: 0.15, // hidden roll: effective spend ±15%
+    layers: 4, // wards, energy, intent, stats
+    defaultSpend: 15_000,
+    glowGuardFree: 30, // Guard up to this does not dim the glow
+    glowGuardSpan: 40, // Guard above that dims the glow over this range
+    glowMaxDim: 0.75,
+  },
+
+  rounds: {
+    count: 3,
+    winMargin: 0.15, // energy-share lead needed to win after the last round
+    initiativeDie: 20,
+  },
+} as const;
+
+export type Tuning = typeof TUNING;

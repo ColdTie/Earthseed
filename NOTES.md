@@ -1,0 +1,62 @@
+# Notes for later
+
+Ideas and loose ends kept out of the current milestone.
+
+## From Milestone 1
+
+- **Heat scale:** heat and cool pay `TUNING.physics.heatScale` (0.1) of the real thermal energy, so metal is cheap to heat and water or bodies stay costly. Tune it in playtests.
+- **Worn metal (Milestone 5):** add the `metal` rune, metal materials (iron, silver, gold), worn items on casters, and a one-time elemental hit on the wearer when an item is heated or cooled. Needs a tuning factor for how much of the item's heat reaches the wearer.
+- **There's no rune for targeting a person yet.** Tests add a `foe` target rune as data to check the body and elemental wards. The campaign needs a real one.
+- **Lift and stop cast on a caster** pass the body ward check but have no effect yet beyond the log. Real effects come in Milestone 5.
+- **Rebound timing:** it counts the caster's own turns. Triggered at the start of a turn it gives two boosted turns; triggered mid-turn it gives one. Revisit if this feels uneven.
+- **Ward strength rolls:** the spec lists hidden ward strength checks. Wards are fully deterministic for now; add a roll only if fights feel too predictable.
+- **Wood burning:** wood has no ignition point yet. Fire comes with Milestone 5.
+- **Thrown objects** hit only when aimed at a caster. With no aim they just fly. Rapier takes over real motion in Milestone 2.
+
+## From Milestone 2
+
+- **Physics is only visual for now.** Rapier moves rocks and logs in the scene but never changes engine state. Syncing them (a pushed rock really moving, and its new spot counting for range) comes with Milestone 5.
+- **The river is not an engine object.** Should "heat water" with no chosen target include the whole river? Decide in Milestone 5. Probably the river should be split into segments with real mass.
+- **Prop sizes come from the art, not from the mass.** A 400 kg stone boulder would really be about 0.33 m across; it is drawn 0.7 m so it reads on screen. Physics uses the engine mass with the drawn size.
+- **Logs** (`kind: 'log'`) are engine objects, but no rune targets them yet. A `wood` or `log` rune would be a data change.
+- **Bundle size** is about 4.9 MB (1.8 MB gzipped), mostly Rapier's embedded WASM. If load time matters, load Rapier with a dynamic import, or use the non-compat build with a separate .wasm file.
+- **Portrait phones** show the whole tile but small. Consider a closer default zoom on tall screens.
+- **Caster mesh colours:** the first enemy gets the rust robe and later enemies get the ochre "add" robe. Move this to caster data (a role field) once enemies have roles in Milestone 6.
+
+## From Milestone 3
+
+- **Stopgaps until Milestone 4:** power is fixed at 0.5, targets use the broadest reading, an untargeted push aims at the nearest enemy, and `block` picks its ward type from three chips in the circle.
+- **The broadest reading can be costly.** "push stone" with no chosen target throws every stone in range, the 400 kg boulder included, and can collapse the caster. The preview warns about this, but Milestone 4's target picking is what really fixes it.
+- **Enemies only wait** until Milestone 6, so the fight is one-sided for now. It is still useful for feeling out costs and passives.
+- **Saved sigils live in browser storage** (`magic-engine.sigils.v1`), up to 9. Move them into save games in Milestone 8.
+- **Energy display test:** B cycles Bar / Glow / Both. Decide which reads best in playtesting, then remove the toggle.
+- **The ring will crowd as runes are added.** Nine runes fit easily. Past about 16 the ring will need paging or a second ring for targets, with recent and saved spells up front, as the spec asks.
+- **Untargeted "lift stone" at 0.5 power** lifts every stone in range about 3 m. Its upkeep can collapse a careless caster within two turns. That is good for teaching, but watch it in playtests.
+
+## From Milestone 4
+
+- **Throws land on their target whatever the power.** The engine moves a thrown object straight onto the victim; power only changes the cost and the impact. Real flight (and misses at low speed) can come with Rapier in Milestone 5.
+- **Clicking a target adds its rune.** After "push", clicking a rock adds `stone`. With a target rune but no click, the spell still hits everything in range, and the hint says so.
+- **One power setting for the whole spell**, matching the engine. Stacked verbs share it. If playtests want separate dials (heat a lot, throw gently), the engine needs a power per verb.
+- **Phones:** the tile is small, so targets are hard to tap. Consider pinch-zoom and a larger pick radius on touch screens.
+- **Highlight shells** use each mesh's own shape, so small rocks get thin outlines. If they are hard to see, add a ground ring under each candidate.
+
+## From Milestone 5
+
+- **The player can't use the river yet.** Mages never walk, and pushes always go away from the caster. The player stands west of the river and the enemies stand east, so an air push sends them away from the water. Enemy AI (Milestone 6) can push the player in. For the player, think about movement, a "pull" verb, or pushing toward a clicked point.
+- **Ice is very strong.** A half-power air push on a mage standing on ice slid them 9.6 m, off the edge. Freezing a puddle under an enemy costs about two-thirds of a bar from across the river. Watch this in playtests.
+- **Heating worn metal is very efficient.** 12 kJ to heat the Wildcaster's torc cost them 15 kJ (with `wornHeatShare` 0.25). Elemental wards are the counter, so enemies should learn to set them (Milestone 6).
+- **Fire needs most of the heat slider.** Heat now goes up to +300 °C, and wood catches at 260 °C.
+- **Physics shows the result; the engine decides it.** A thrown rock flies along the ghost arc and then settles under physics, so where it ends up on screen can differ a little from its engine position.
+- **Flames, splashes and drips are simple placeholders.** Proper effects come in Milestone 9.
+- **A debug hook, `__magic.place(id, x, y)`,** moves a mage. It exists for screenshots and checks only.
+
+## From Milestone 6
+
+- **Air push is the strongest move, and nothing blocks it.** The spec says no ward stops an air push, and mages can't move, so a push race decides many fights. Options: let the body ward also catch air aimed at you, add a brace or anchor rune, or make each shove cost more. Needs a decision.
+- **Regen outpaces chip damage.** With about 6 kJ back each turn, small pokes never finish a fight, so sudden death can last forever if nobody pushes. Consider a round limit, growing costs in sudden death, or less regen.
+- **Enemies spam the best-value move.** Right now that's heating your bracelet (about 1.6 kJ for 2 kJ of damage) until you raise an elemental ward. Add some variety (a penalty for repeating a move) if it feels samey.
+- **Worn metal cools back to body heat after it hits.** One hit per spell, never a build-up. Otherwise a bracelet could be heated to 2,000 °C over a few turns.
+- **The scry preview shows the reach before the roll.** A spend right at a threshold can come up one layer short. That is the hidden roll working as intended, but it could feel unfair. Consider showing "likely" versus "certain".
+- **The hedge mage is timid:** cheap pokes and blocks only.
+- **AI profiles live in `src/data/enemies.ts`.** Add new enemy types there.

@@ -1,0 +1,201 @@
+import type { RuneDef, VerbRune, TargetRune, ModifierRune } from '../data/runes';
+import type { WardType, Threat } from '../data/wards';
+
+export type { RuneDef, VerbRune, TargetRune, ModifierRune, WardType, Threat };
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export type Side = 'player' | 'enemy';
+
+export interface Stats {
+  stores: number;
+  fitness: number;
+  mind: number;
+}
+
+/** Four 32-bit words of sfc32 state. */
+export type RngState = [number, number, number, number];
+
+export type WardSource = { kind: 'caster' } | { kind: 'gem'; gemId: string };
+
+export interface Ward {
+  id: string;
+  type: WardType;
+  pool: number; // J left in the ward's own strength pool
+  source: WardSource;
+  broken: boolean;
+}
+
+export interface Gem {
+  id: string;
+  energy: number; // J stored
+}
+
+export interface ReboundState {
+  wasDrained: boolean;
+  activeTurns: number; // own turns of boost left
+  cooldownTurns: number; // own turns until it can trigger again
+}
+
+/** A held spell (lift) that drains every turn until released. */
+export interface Sustained {
+  id: string;
+  label: string;
+  targetIds: string[];
+  upkeep: number; // J per own turn
+}
+
+/** A `slowly` spell still being paid off. */
+export interface Installment {
+  id: string;
+  label: string;
+  perTurn: number;
+  turnsLeft: number;
+}
+
+export type KnockoutReason = 'collapse' | 'offTile';
+
+export interface Caster {
+  id: string;
+  name: string;
+  side: Side;
+  stats: Stats;
+  energy: number;
+  maxEnergy: number;
+  /** Base waste multiplier; progression lowers it toward TUNING.waste.min. */
+  waste: number;
+  position: Vec2;
+  wards: Ward[];
+  gems: Gem[];
+  rebound: ReboundState;
+  sustained: Sustained[];
+  installments: Installment[];
+  knockedOut: KnockoutReason | null;
+  /** Turns left Soaked (extra waste) after being dunked in the river. */
+  soakedTurns: number;
+  /** AI profile id for computer-controlled mages (see data/enemies). */
+  profile?: string;
+}
+
+/** What an AI mage has committed to do on its turn this round. */
+export interface Intent {
+  action: Action;
+  round: number;
+}
+
+/** What one mage has learned about another by scrying. */
+export interface Knowledge {
+  /** Ward strength (for the whole fight). */
+  wards?: boolean;
+  /** Stats and passives (for the whole fight). */
+  stats?: boolean;
+  /** Energy, true for this round only. */
+  energyRound?: number;
+  /** Intent, true until the target acts. */
+  intentRound?: number;
+}
+
+export type Phase = 'solid' | 'liquid' | 'gas';
+
+export interface WorldObject {
+  id: string;
+  /** Display name for the feed (falls back to the id). */
+  name?: string;
+  kind: string; // matched by target runes, e.g. 'stone', 'water'
+  material: string; // key into MATERIALS
+  mass: number; // kg
+  temperature: number; // °C
+  position: Vec2;
+  height: number; // m above ground (lifted objects)
+  speed: number; // m/s, for stop
+  heldBy: string | null; // caster id holding it up
+  /** Footprint radius (m), for standing on it (ice) and being near it (fire). */
+  radius?: number;
+  /** Fixed in place (the bridge): cannot be lifted, pushed or stopped. */
+  fixed?: boolean;
+  /** Standing height of something that topples when pushed (dead trees). */
+  fallLength?: number;
+  /** Worn by this caster (jewelry); moves with them. */
+  wornBy?: string;
+  /** Rounds left burning. */
+  burning?: number;
+  /** Burned away or otherwise gone for the rest of the encounter. */
+  destroyed?: boolean;
+}
+
+/** The river and the bridge that crosses it. */
+export interface RiverInfo {
+  points: Vec2[];
+  /** A mage within this distance of the centre line is in the water. */
+  halfWidth: number;
+  bridge: { id: string; center: Vec2; halfLength: number; halfWidth: number } | null;
+}
+
+export interface Tile {
+  /** The tile is a rectangle centred on the origin. */
+  width: number; // x extent
+  depth: number; // y extent
+}
+
+export interface LogEntry {
+  round: number;
+  actor: string | null;
+  text: string;
+}
+
+export interface EncounterResult {
+  winner: Side | null;
+  reason: 'knockout' | 'energyLead';
+}
+
+export interface Encounter {
+  seed: number;
+  rng: RngState;
+  phase: 'prefight' | 'combat' | 'over';
+  lethal: boolean;
+  tile: Tile;
+  casters: Caster[];
+  objects: WorldObject[];
+  river: RiverInfo | null;
+  /** Initiative order of caster ids. */
+  order: string[];
+  initiative: Record<string, number>;
+  turnIndex: number;
+  round: number;
+  suddenDeath: boolean;
+  wardBudgetSpent: Record<string, number>;
+  result: EncounterResult | null;
+  log: LogEntry[];
+  nextId: number;
+  /** Each AI mage's intent for the current round. */
+  intents: Record<string, Intent>;
+  /** knowledge[observer][target]. */
+  knowledge: Record<string, Record<string, Knowledge>>;
+  /** The turn in which the current actor last scried (once per turn). */
+  scried: { round: number; turnIndex: number } | null;
+}
+
+/** Settings chosen alongside the runes (power slider, aim, ward type). */
+export interface CastParams {
+  /** Power slider, 0..1. */
+  power: number;
+  /** Explicit targets. Omit for the broadest reading (every match in range). */
+  targetIds?: string[];
+  /** Caster or object the spell is aimed at (throw destination, air push target). */
+  aimAt?: string;
+  /** Ward type for `block`. */
+  wardType?: WardType;
+}
+
+export type Action =
+  | { type: 'setWard'; casterId: string; wardType: WardType; pool: number; gemId?: string }
+  | { type: 'beginCombat' }
+  | { type: 'cast'; casterId: string; runes: string[]; params: CastParams }
+  | { type: 'release'; casterId: string; sustainedId: string }
+  | { type: 'pass'; casterId: string }
+  | { type: 'scry'; casterId: string; targetId: string; spend: number };
+
+export type StepResult = { ok: true; state: Encounter } | { ok: false; error: string };

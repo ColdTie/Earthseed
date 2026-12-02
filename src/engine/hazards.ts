@@ -1,0 +1,141 @@
+import { TUNING } from '../data/tuning';
+import type { Caster, Encounter, Vec2, WorldObject } from './types';
+import { distanceToPolyline, inRect, type P2 } from './geometry';
+import { spend } from './energy';
+import { next } from './rng';
+import { kj, log } from './log';
+
+const W = TUNING.world;
+
+// ── Events (what a cast did, for previews and animation) ─────────────────
+
+export type CastEvent =
+  | { type: 'plunge'; id: string; entry: Vec2 }
+  | { type: 'topple'; id: string; base: Vec2; direction: Vec2 }
+  | { type: 'ignite'; id: string };
+
+const EVENTS = new WeakMap<Encounter, CastEvent[]>();
+
+export function beginEvents(state: Encounter): void {
+  EVENTS.set(state, []);
+}
+
+export function takeEvents(state: Encounter): CastEvent[] {
+  const e = EVENTS.get(state) ?? [];
+  EVENTS.delete(state);
+  return e;
+}
+
+export function recordEvent(state: Encounter, e: CastEvent): void {
+  EVENTS.get(state)?.push(e);
+}
+
+// ── Where things stand ────────────────────────────────────────────────────
+
+export function objectName(o: WorldObject): string {
+  return o.name ?? o.id;
+}
+
+export function isFrozen(o: WorldObject): boolean {
+  return o.kind === 'water' && !o.destroyed && o.temperature < 0;
+}
+
+/** On a frozen puddle (or any frozen water with a footprint). */
+export function standingOnIce(state: Encounter, p: P2): boolean {
+  return state.objects.some((o) => isFrozen(o) && !o.wornBy && Math.hypot(o.position.x - p.x, o.position.y - p.y) <= (o.radius ?? 0));
+}
+
+export function bridgeIntact(state: Encounter): boolean {
+  const b = state.river?.bridge;
+  if (!b) return false;
+  const o = state.objects.find((x) => x.id === b.id);
+  return !!o && !o.destroyed;
+}
+
+export function onBridge(state: Encounter, p: P2): boolean {
+  const b = state.river?.bridge;
+  return !!b && bridgeIntact(state) && inRect(p, b.center, b.halfLength, b.halfWidth);
+}
+
+/** In the water: inside the river and not held up by an intact bridge. */
+export function inRiver(state: Encounter, p: P2): boolean {
+  const r = state.river;
+  if (!r) return false;
+  return distanceToPolyline(p, r.points) <= r.halfWidth && !onBridge(state, p);
+}
+
+/** Keep worn items on their wearer. */
+export function syncWorn(state: Encounter): void {
+  for (const o of state.objects) {
+    if (!o.wornBy) continue;
+    const c = state.casters.find((x) => x.id === o.wornBy);
+    if (c) o.position = { ...c.position };
+  }
+}
+
+// ── The river ─────────────────────────────────────────────────────────────
+
+/** Walk from `from` along `dir` until out of the water; returns the first dry point. */
+function exitAlong(state: Encounter, from: P2, dir: P2): P2 {
+  const step = 0.05;
+  const limit = state.tile.width + state.tile.depth;
+  let p = { ...from };
+  for (let d = 0; d < limit && inRiver(state, p); d += step) p = { x: p.x + dir.x * step, y: p.y + dir.y * step };
+  return p;
+}
+
+/**
+ * A mage shoved into the river. Hidden roll: the current may catch them
+ * (energy lost, carried on to the far bank), or they scramble out the nearer side.
+ * Either way they are Soaked for their next turn.
+ */
+export function riverPlunge(state: Encounter, victim: Caster, dir: P2): void {
+  const entry = { ...victim.position };
+  recordEvent(state, { type: 'plunge', id: victim.id, entry });
+  const [roll, rng] = next(state.rng);
+  state.rng = rng;
+  const ahead = exitAlong(state, victim.position, dir);
+  if (roll < W.riverCurrentChance) {
+    spend(victim, W.riverDamage);
+    victim.position = { x: ahead.x + dir.x * W.riverCarryMargin, y: ahead.y + dir.y * W.riverCarryMargin };
+    log(state, victim.id, `The current catches ${victim.name}: ${kj(W.riverDamage)} lost, dragged to the far bank.`);
+  } else {
+    const back = { x: -dir.x, y: -dir.y };
+    const behind = exitAlong(state, victim.position, back);
+    const dAhead = Math.hypot(ahead.x - victim.position.x, ahead.y - victim.position.y);
+    const dBehind = Math.hypot(behind.x - victim.position.x, behind.y - victim.position.y);
+    const [exit, d] = dAhead <= dBehind ? [ahead, dir] : [behind, back];
+    victim.position = { x: exit.x + d.x * W.riverScrambleMargin, y: exit.y + d.y * W.riverScrambleMargin };
+    log(state, victim.id, `${victim.name} splashes into the river and scrambles out.`);
+  }
+  victim.soakedTurns = W.soakedTurns;
+  syncWorn(state);
+}
+
+// ── Fire ──────────────────────────────────────────────────────────────────
+
+/** Start of a caster's turn: standing by a fire hurts, and wards don't help. */
+export function startOfTurnHazards(state: Encounter, c: Caster): void {
+  for (const o of state.objects) {
+    if (!o.burning || o.destroyed) continue;
+    const near = Math.hypot(o.position.x - c.position.x, o.position.y - c.position.y) <= (o.radius ?? 0.5) + W.fireReach;
+    const onTop = state.river?.bridge?.id === o.id && onBridge(state, c.position);
+    if (near || onTop) {
+      spend(c, W.fireDamage);
+      log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${kj(W.fireDamage)}).`);
+    }
+  }
+}
+
+/** End of a round: fires burn down; burned-out things are gone. */
+export function endOfRoundBurn(state: Encounter): void {
+  for (const o of state.objects) {
+    if (!o.burning || o.destroyed) continue;
+    o.burning -= 1;
+    if (o.burning <= 0) {
+      o.burning = 0;
+      o.destroyed = true;
+      log(state, null, `The ${objectName(o)} burns away.`);
+    }
+  }
+}

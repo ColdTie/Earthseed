@@ -1,31 +1,26 @@
-# Seedlings
+# Magic Engine
 
-A stylized 3D simulation game that runs in the browser. You are a Seedling engineer. Your people left Earth generations ago and grow everything they need from engineered life. Design organisms, watch swarms of them build walls and food and fabric, and run a growing network of colonies and client worlds.
+Working title. A short, turn-based fantasy campaign where every spell costs real energy, priced by physics and paid from the caster's body.
 
-There is no combat. Pressure comes from harsh planets, scarce resources, organisms that mutate on their own, and the monsters humanity left behind.
+The design spec and working rules live in [CLAUDE.md](CLAUDE.md). Ideas set aside for later are in [NOTES.md](NOTES.md).
 
-Play: https://coldtie.github.io/Earthseed/
+## Commands
 
-Keys 1, 2, 3 or the mouse wheel switch between the organism, swarm, and galaxy views.
-
-## How this is built
-
-Claude Code builds, tests, and deploys everything. Steve plays the live link and gives feedback in plain language. The brief is in `docs/brief.md`. The rules Claude follows are in `CLAUDE.md`. Progress is in `docs/changelog.md`. Feedback goes in `docs/feedback.md` and becomes tasks in `docs/roadmap.md`.
-
-## Stack
-
-TypeScript, Vite, Three.js, Preact, Vitest, Playwright. The simulation runs in a Web Worker and never touches the screen, so game logic is tested in Node without a browser. Every creature is generated in code from a genome. There are no art or audio asset files.
+```bash
+npm ci             # install pinned dependencies
+npm run dev        # play: build spells, click targets to aim, [ ] power, Space to cast
+npm test           # unit tests
+npm run typecheck  # strict TypeScript check
+npm run build      # typecheck + production build
+```
 
 ## Layout
 
-```
-src/sim/      pure game logic: genome, drift, economy, tick loop, worker
-src/gen/      procedural organisms: body plans, signed distance meshing, materials, motion
-src/render/   Three.js scenes for organism, swarm, galaxy
-src/app/      main thread glue: worker client, stage with camera dives
-src/ui/       Preact panels: gene editor, contract board, resource bars
-src/debug/    window.__seedlings test hook
-data/         species.json, planets.json, contracts.json, resources.json
-tests/        unit tests and Playwright scenarios
-docs/         brief, roadmap, feedback, changelog, questions, screenshots
-```
+- `src/engine/`: all game rules. Pure TypeScript, no DOM, Three.js or Rapier.
+- `src/world/`: arena layout helpers shared by engine, physics and render.
+- `src/physics/`: Rapier world for rocks and logs.
+- `src/render/`: Three.js scene, camera, lights, low-poly models and the body glow.
+- `src/game/`: the player session wrapping the engine.
+- `src/ui/`: spell circle, energy bar, passives, saved sigils and the HUD.
+- `src/data/`: runes, materials, wards, sample casters and every tuning number (`tuning.ts`).
+- `tests/engine/`: Vitest tests for the engine.

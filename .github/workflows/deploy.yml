@@ -1,8 +1,7 @@
 name: Build, test, and deploy
 
-# Checks run on every pull request. Deploys run only from the repository's
-# default branch, whatever it is named. Today that is
-# claude/optimistic-volta-sgxeY; main is listed so a rename keeps working.
+# Tests run on every pull request. The site deploys to GitHub Pages only from
+# the repository's default branch, whatever it is named.
 on:
   push:
     branches: [main, claude/optimistic-volta-sgxeY]
@@ -16,13 +15,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # Pages serves the site under /<repo>/. Build, preview, and tests all use it.
-  BASE_PATH: /${{ github.event.repository.name }}/
-
 jobs:
   check:
-    # Pinned: Playwright 1.56.1 has no browser builds for newer Ubuntu images.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -34,16 +28,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Browser scenarios and screenshots
-        run: npm run e2e
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: docs/screenshots
-          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
