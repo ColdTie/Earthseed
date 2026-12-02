@@ -1,0 +1,34 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GameSession > a whole fight against the AI ends, and plays the same for the same seed 1`] = `
+{
+  "log": [
+    "Wren sets an object ward (15.0 kJ).",
+    "Wildcaster sets an object ward (12.0 kJ).",
+    "Wildcaster sets an elemental ward (7.0 kJ).",
+    "Hedge mage sets an object ward (15.1 kJ).",
+    "Round 1. Order: Wren, Wildcaster, Hedge mage.",
+    "Wren casts "push" for 11.0 kJ.",
+    "A wall of air hits Wildcaster.",
+    "Wildcaster slides 2.8 m.",
+    "Wildcaster waits.",
+    "Hedge mage waits.",
+    "Round 2.",
+    "Wren casts "push" for 13.1 kJ.",
+    "A wall of air hits Wildcaster.",
+    "Wildcaster slides 2.8 m.",
+    "Wildcaster is pushed off the edge.",
+    "Hedge mage waits.",
+    "Round 3.",
+    "Wren casts "push" for 10.1 kJ.",
+    "A wall of air hits Hedge mage.",
+    "Hedge mage slides 2.8 m.",
+    "Hedge mage waits.",
+    "The player side wins on energy.",
+  ],
+  "result": {
+    "reason": "energyLead",
+    "winner": "player",
+  },
+}
+`;

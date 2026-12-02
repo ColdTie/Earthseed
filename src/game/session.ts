@@ -1,7 +1,7 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
 import {
-  createEncounter, currentActor, previewCast, step,
+  aiAction, createEncounter, currentActor, prefightWards, previewCast, step,
   type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup,
 } from '../engine';
 
@@ -16,7 +16,8 @@ export interface SessionOptions {
 
 /**
  * The player's side of one encounter. Wraps the pure engine: every change goes
- * through `step`. Enemy turns pass automatically until enemy AI arrives (Milestone 6).
+ * through `step`. Enemy turns are driven one at a time with `stepEnemy`, so the
+ * screen can show each move.
  */
 export class GameSession {
   readonly playerId: string;
@@ -48,9 +49,12 @@ export class GameSession {
   /** Back to the start: same seed, same wards, same initiative. */
   restart(): void {
     let s = createEncounter(this.setup);
-    for (const w of this.prefight) s = this.must(s, { type: 'setWard', ...w });
+    for (const c of s.casters) {
+      if (c.profile) for (const a of prefightWards(s, c.id)) s = this.must(s, a);
+      else for (const w of this.prefight.filter((x) => x.casterId === c.id)) s = this.must(s, { type: 'setWard', ...w });
+    }
     s = this.must(s, { type: 'beginCombat' });
-    this.state = this.autoPass(s);
+    this.state = s;
     this.emit();
   }
 
@@ -84,20 +88,39 @@ export class GameSession {
     if (!this.isPlayersTurn) return { ok: false, error: this.state.phase === 'over' ? 'The fight is over.' : 'Not your turn.' };
     const r = step(this.state, action, this.registry);
     if (!r.ok) return r;
-    this.state = this.autoPass(r.state);
+    this.state = r.state;
     this.emit();
     return { ok: true };
   }
 
-  /** Enemies wait on their turns until enemy AI exists. */
-  private autoPass(s: Encounter): Encounter {
-    let state = s;
-    for (let guard = 0; guard < 200 && state.phase === 'combat'; guard++) {
-      const a = currentActor(state);
-      if (!a || a.id === this.playerId) break;
-      state = this.must(state, { type: 'pass', casterId: a.id });
+  /** Scry another mage. Costs energy, not the turn (once per turn). */
+  scry(targetId: string, spend: number) {
+    return this.act({ type: 'scry', casterId: this.playerId, targetId, spend });
+  }
+
+  /** Whether an enemy is due to act. */
+  get enemyToAct(): boolean {
+    return this.state.phase === 'combat' && !this.isPlayersTurn;
+  }
+
+  /** One enemy action: its committed intent, or a fresh plan if that is impossible. */
+  stepEnemy(): boolean {
+    if (!this.enemyToAct) return false;
+    const actor = currentActor(this.state)!;
+    const action = aiAction(this.state, this.registry) ?? { type: 'pass' as const, casterId: actor.id };
+    let r = step(this.state, action, this.registry);
+    if (!r.ok) r = step(this.state, { type: 'pass', casterId: actor.id }, this.registry);
+    if (!r.ok) return false;
+    this.state = r.state;
+    this.emit();
+    return true;
+  }
+
+  /** Let every enemy act until it is the player's turn (or the fight ends). */
+  runEnemies(): void {
+    for (let guard = 0; guard < 200 && this.stepEnemy(); guard++) {
+      // keep going
     }
-    return state;
   }
 
   private must(s: Encounter, a: Action): Encounter {
