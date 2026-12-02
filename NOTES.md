@@ -40,3 +40,13 @@ Ideas and loose ends kept out of the current milestone.
 - **One power setting for the whole spell**, matching the engine. Stacked verbs share it. If playtests want separate dials (heat a lot, throw gently), the engine needs a power per verb.
 - **Phones:** the tile is small, so targets are hard to tap. Consider pinch-zoom and a larger pick radius on touch screens.
 - **Highlight shells** use each mesh's own shape, so small rocks get thin outlines. If they are hard to see, add a ground ring under each candidate.
+
+## From Milestone 5
+
+- **The player can't use the river yet.** Mages never walk, and pushes always go away from the caster. The player stands west of the river and the enemies stand east, so an air push sends them away from the water. Enemy AI (Milestone 6) can push the player in. For the player, think about movement, a "pull" verb, or pushing toward a clicked point.
+- **Ice is very strong.** A half-power air push on a mage standing on ice slid them 9.6 m, off the edge. Freezing a puddle under an enemy costs about two-thirds of a bar from across the river. Watch this in playtests.
+- **Heating worn metal is very efficient.** 12 kJ to heat the Wildcaster's torc cost them 15 kJ (with `wornHeatShare` 0.25). Elemental wards are the counter, so enemies should learn to set them (Milestone 6).
+- **Fire needs most of the heat slider.** Heat now goes up to +300 °C, and wood catches at 260 °C.
+- **Physics shows the result; the engine decides it.** A thrown rock flies along the ghost arc and then settles under physics, so where it ends up on screen can differ a little from its engine position.
+- **Flames, splashes and drips are simple placeholders.** Proper effects come in Milestone 9.
+- **A debug hook, `__magic.place(id, x, y)`,** moves a mage. It exists for screenshots and checks only.

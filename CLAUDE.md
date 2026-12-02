@@ -145,7 +145,8 @@ Starting runes:
 | block | verb | Create a ward |
 | stone | target | Rocks and boulders |
 | water | target | River, puddles, barrels |
-| metal | target | Worn items (necklaces, bracelets, buckles, gem settings) and metal objects. Arrives with Milestone 5. |
+| metal | target | Worn items (necklaces, bracelets, buckles, gem settings) and metal objects |
+| wood | target | Logs, dead trees and the bridge (living trees are life sources, see 6) |
 | slowly | modifier | Lower draw rate, spread cost over time |
 
 Many more runes will be added. The rune system must be data driven (one definition per rune) so adding one is a data change, not a code change.
@@ -291,6 +292,15 @@ Short story campaign, fewer but smarter enemies, with adds. New mechanics arrive
 - **Spell colors:** amber for verbs, teal for targets, violet for modifiers.
 - The arena keeps its changes within an encounter (frozen river stays frozen, burned bridge stays gone).
 - Pushing someone off the tile edge is a knockout.
+
+### 9.1 How the arena reacts
+
+- **Fire:** wood catches from a small hot spot (only the ignition mass is heated). It burns for a few rounds, then is gone. A mage next to a fire, or on a burning bridge, loses energy at the start of each turn; wards don't help. Cooling it below its ignition point puts it out.
+- **Falling trees:** pushing a dead tree topples it away from the caster (or toward a chosen mage). It costs the work to tip it over, hits anyone in its fall line as an object (object wards apply), and lies there as a log.
+- **The river:** a mage shoved into the water makes a hidden roll. Either the current catches them (energy lost, dragged to the far bank, possibly off the tile) or they scramble out the nearer side. Either way they are **Soaked**: more waste on their next turn. The bridge keeps people dry until it burns.
+- **Ice:** only small pieces of water freeze (puddles, a barrel), never the whole river. A mage standing on ice slides much farther when shoved.
+- **Fixed things:** the bridge can't be lifted or pushed; it can only burn.
+- Every change lasts for the whole encounter.
 
 ---
 
