@@ -64,7 +64,7 @@ This file is the source of truth. If anything here conflicts with older notes, t
 | Genre | Turn based tactical magic duels inside a short story campaign |
 | Encounters | The player mage vs 1 to 2 enemy mages, plus adds (weaker minions) |
 | Turns | Initiative order like BG3 or D&D. Each character acts on its own turn. |
-| Dice | Hidden rolls (not shown to the player) for misfires, ward strength checks, drain outcomes, scrying results |
+| Dice | Hidden rolls (not shown to the player) for ward strength checks, drain outcomes, scrying results |
 | Rounds | Usually 3 rounds. On a draw, keep going until someone is knocked out. |
 | Win | Knock out: energy drained to collapse, pushed off the tile, or otherwise incapacitated |
 | View | Isometric, using an orthographic 3D camera |
@@ -81,7 +81,7 @@ Each caster has a single **Energy** bar, shown both as a bar and as a glow on th
 | Energy level | State |
 | --- | --- |
 | Above the low line | Normal |
-| Below the low line (Drained) | Shaky; misfire chance rises as energy falls |
+| Below the low line (Drained) | Close to collapse; sets up Rebound |
 | Zero | Collapse: knockout, or death in lethal encounters |
 
 1 kcal = 4,184 J. Starting numbers are tuning values; keep them in one config file.
@@ -94,11 +94,11 @@ Every caster has three stats. Each stat sets the size of the passive tied to it.
 | --- | --- | --- | --- |
 | Stores | Glucose and glycogen in the body | **Quick Recovery** | After a spell costing at least a set share of max energy, instantly regain a portion of that cost. |
 | Fitness | Trained heart and muscles | **Rebound** | After being Drained, climbing back above the recovery line grants a boost for a few turns (cheaper spells, faster regen). |
-| Mind | Focus and discipline | **Composure** | Lowers misfire chance while Drained; strengthens mind defense against scrying. |
+| Mind | Focus and discipline | **Composure** | Strengthens mind defense against scrying. |
 
 Stores also sets max energy and base regen. All thresholds, portions, durations and cooldowns are tuning values.
 
-Passives are meant to be gamed: big single spells beat many small ones (Quick Recovery), and dipping low on purpose before recovering sets up a Rebound, at the risk of misfires and collapse while Drained.
+Passives are meant to be gamed: big single spells beat many small ones (Quick Recovery), and dipping low on purpose before recovering sets up a Rebound, at the risk of collapse while Drained.
 
 ### 3.3 Spell costs
 
@@ -121,7 +121,7 @@ Costs come from physics, then multiply by inefficiency.
 
 - A spell may cost more than the caster can safely spend. Casting into the Drained zone is allowed; reaching zero means collapse.
 - Sustained spells (holding a boulder up, keeping a ward active against pressure) drain every turn until the caster releases or cancels them.
-- Example: Energy 40, holding a boulder costs 15 a turn. Two turns later the caster is Drained and misfires get likelier. Drop it, cancel it, or keep paying. If energy reaches 0, the caster collapses (or dies) holding it.
+- Example: Energy 40, holding a boulder costs 15 a turn. Two turns later the caster is Drained and close to collapse. Drop it, cancel it, or keep paying. If energy reaches 0, the caster collapses (or dies) holding it.
 
 ---
 
@@ -155,10 +155,9 @@ Many more runes will be added. The rune system must be data driven (one definiti
 - Stacked verbs fire left to right on the same target: "heat push stone" heats the stone, then throws it.
 - Modifiers apply to the whole spell.
 
-### 4.3 Misfires
+### 4.3 Vague spells
 
-- Vague spells take the broadest reading ("heat water" heats all nearby water).
-- Being Drained and fatigue raise misfire chance (hidden roll); Composure reduces it.
+- Vague spells take the broadest reading ("heat water" heats all nearby water). There are no misfires: a spell always does what it says.
 
 ### 4.4 Saved and custom spells
 
