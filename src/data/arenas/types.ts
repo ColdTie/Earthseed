@@ -13,8 +13,8 @@ export interface PropDef {
   mass: number; // kg (engine and physics)
   temperature: number; // °C
   position: Point;
-  shape: 'boulder' | 'rock' | 'log' | 'barrel' | 'puddle';
-  /** Visual and collider size: radius for round things, length for logs. */
+  shape: 'boulder' | 'rock' | 'log' | 'barrel' | 'puddle' | 'deadTree' | 'bridge';
+  /** Visual and collider size: radius for round things, length for logs, height for dead trees. */
   size: number;
   /** Rotation about the vertical axis, radians. */
   rotation?: number;
@@ -29,7 +29,7 @@ export interface HouseDef {
 }
 
 export interface TreeDef {
-  type: 'pine' | 'dead';
+  type: 'pine';
   position: Point;
   height: number;
 }

@@ -52,11 +52,11 @@ export const RUNES: RuneDef[] = [
   },
   {
     id: 'heat', type: 'verb', word: 'heat', flavor: 'Vecta', glyph: 'M12 3l6 9-6 9-6-9z M12 9v7 M9 13l3 3 3-3',
-    costModel: 'thermal', power: { min: 1, max: 150, unit: '°C' }, heatSign: 1, onCaster: 'elemental', targets: 'required',
+    costModel: 'thermal', power: { min: 1, max: 300, unit: '°C' }, heatSign: 1, onCaster: 'elemental', targets: 'required',
   },
   {
     id: 'cool', type: 'verb', word: 'cool', flavor: 'Apso', glyph: 'M12 3v18 M4.5 7.5l15 9 M19.5 7.5l-15 9 M9 4l3 2 3-2',
-    costModel: 'thermal', power: { min: 1, max: 150, unit: '°C' }, heatSign: -1, onCaster: 'elemental', targets: 'required',
+    costModel: 'thermal', power: { min: 1, max: 60, unit: '°C' }, heatSign: -1, onCaster: 'elemental', targets: 'required',
   },
   {
     id: 'stop', type: 'verb', word: 'stop', flavor: 'Hya', glyph: 'M4 12h16 M8 5v14 M16 5v14',
@@ -68,6 +68,8 @@ export const RUNES: RuneDef[] = [
   },
   { id: 'stone', type: 'target', word: 'stone', flavor: 'Calcus', glyph: 'M12 3l7 9-7 9-7-9z M8 12h8', matches: ['stone'] },
   { id: 'water', type: 'target', word: 'water', flavor: 'Laqwa', glyph: 'M3 9l4.5-3 4.5 3 4.5-3 4.5 3 M3 16l4.5-3 4.5 3 4.5-3 4.5 3', matches: ['water'] },
+  { id: 'wood', type: 'target', word: 'wood', flavor: 'Silva', glyph: 'M12 21V3 M12 9l-5-4 M12 9l5-4 M12 15l-5-4 M12 15l5-4', matches: ['log', 'tree', 'bridge'] },
+  { id: 'metal', type: 'target', word: 'metal', flavor: 'Ferra', glyph: 'M5 8l7-4 7 4v8l-7 4-7-4z M12 4v16 M5 8l14 8', matches: ['metal'] },
   { id: 'slowly', type: 'modifier', word: 'slowly', flavor: 'Ala', glyph: 'M12 3v18 M12 7L7 10 M12 12l5 3 M12 17l-4 3', effect: 'spread' },
 ];
 

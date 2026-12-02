@@ -1,5 +1,5 @@
 import type { EncounterSetup } from '../engine/turns';
-import { arenaObjects } from '../world/layout';
+import { arenaObjects, arenaRiver } from '../world/layout';
 import { VILLAGE } from './arenas/village';
 
 /** Chapter 1 sample: the player against a Wildcaster and an add at the river bridge. */
@@ -12,7 +12,14 @@ export const SAMPLE_ENCOUNTER: EncounterSetup = {
     { id: 'wild', name: 'Wildcaster', side: 'enemy', stats: { stores: 5, fitness: 4, mind: 3 }, position: VILLAGE.starts.wild! },
     { id: 'add', name: 'Hedge mage', side: 'enemy', stats: { stores: 3, fitness: 3, mind: 2 }, position: VILLAGE.starts.add! },
   ],
-  objects: arenaObjects(VILLAGE),
+  objects: [
+    ...arenaObjects(VILLAGE),
+    // Worn metal: heating it is the efficient way to use heat (spec 4.4).
+    { id: 'player-bracelet', name: "Wren's silver bracelet", kind: 'metal', material: 'silver', mass: 0.04, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'player' },
+    { id: 'wild-necklace', name: "Wildcaster's iron torc", kind: 'metal', material: 'iron', mass: 0.15, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'wild' },
+    { id: 'add-buckle', name: "hedge mage's belt buckle", kind: 'metal', material: 'iron', mass: 0.09, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'add' },
+  ],
+  river: arenaRiver(VILLAGE),
 };
 
 /** Scripted actions for the sample duel; actors without a scripted move pass. */

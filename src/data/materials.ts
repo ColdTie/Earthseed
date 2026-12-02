@@ -6,6 +6,10 @@ export interface Material {
   boilPoint: number; // °C
   latentFusion: number; // J/kg
   latentVaporization: number; // J/kg
+  /** Burns once a spot reaches this temperature (°C). */
+  ignitionPoint?: number;
+  /** Mass (kg) of the spot that must be heated to set it alight. */
+  ignitionMass?: number;
 }
 
 export const MATERIALS: Record<string, Material> = {
@@ -28,10 +32,28 @@ export const MATERIALS: Record<string, Material> = {
   wood: {
     id: 'wood',
     specificHeat: { solid: 1700, liquid: 1700, gas: 1700 },
-    meltPoint: 10_000, // wood burns rather than melts; fire arrives in Milestone 5
+    meltPoint: 10_000, // wood burns rather than melts
     boilPoint: 20_000,
     latentFusion: 0,
     latentVaporization: 0,
+    ignitionPoint: 260,
+    ignitionMass: 0.2,
+  },
+  iron: {
+    id: 'iron',
+    specificHeat: { solid: 450, liquid: 820, gas: 820 },
+    meltPoint: 1538,
+    boilPoint: 2862,
+    latentFusion: 247_000,
+    latentVaporization: 6_090_000,
+  },
+  silver: {
+    id: 'silver',
+    specificHeat: { solid: 235, liquid: 310, gas: 310 },
+    meltPoint: 962,
+    boilPoint: 2162,
+    latentFusion: 105_000,
+    latentVaporization: 2_390_000,
   },
   flesh: {
     id: 'flesh',

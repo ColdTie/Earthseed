@@ -131,6 +131,23 @@ export const TUNING = {
     flingMaxRange: 30, // m
   },
 
+  /** The world reacting to spells (Milestone 5). */
+  world: {
+    iceFriction: 0.06, // sliding friction on a frozen puddle
+    fireRounds: 3, // rounds a wood object burns before it is gone
+    fireDamage: 4_000, // J lost at the start of a turn next to a fire (wards don't help)
+    fireReach: 1.0, // m beyond the burning object's footprint
+    toppleHitRadius: 0.7, // m either side of a falling tree's line
+    wornHeatShare: 0.25, // share of a worn item's real heat (vs body temperature) that reaches the wearer
+    bodyTemperature: 37,
+    riverCurrentChance: 0.5, // hidden roll: the current catches a dunked mage
+    riverDamage: 6_000, // J lost when the current catches you
+    riverCarryMargin: 1.2, // m past the far bank where the current drops you
+    riverScrambleMargin: 0.4, // m past the near bank when you scramble out
+    soakedTurns: 1,
+    soakedWaste: 1.0, // added to the waste multiplier while Soaked
+  },
+
   rounds: {
     count: 3,
     winMargin: 0.15, // energy-share lead needed to win after the last round
