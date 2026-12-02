@@ -1,7 +1,7 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
 import {
-  createEncounter, currentActor, distance, parseSpell, previewCast, step,
+  createEncounter, currentActor, previewCast, step,
   type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup,
 } from '../engine';
 
@@ -64,32 +64,12 @@ export class GameSession {
     return this.state.phase === 'combat' && currentActor(this.state)?.id === this.playerId;
   }
 
-  /** Fill in stopgap parameters until targeting arrives (Milestone 4). */
-  resolveParams(runes: readonly string[], params: CastParams): CastParams {
-    const parsed = parseSpell(runes, this.registry);
-    if (!parsed.ok) return params;
-    const out = { ...params };
-    if (!parsed.spell.target && parsed.spell.verbs.some((v) => v.noTarget === 'air') && !out.aimAt) {
-      const target = this.nearestEnemy();
-      if (target) out.aimAt = target;
-    }
-    return out;
-  }
-
-  nearestEnemy(): string | null {
-    const me = this.player;
-    const foes = this.state.casters
-      .filter((c) => c.side !== me.side && c.knockedOut === null)
-      .sort((a, b) => distance(me.position, a.position) - distance(me.position, b.position) || (a.id < b.id ? -1 : 1));
-    return foes[0]?.id ?? null;
-  }
-
   preview(runes: readonly string[], params: CastParams): CastPreview {
-    return previewCast(this.state, this.playerId, runes, this.resolveParams(runes, params), this.registry);
+    return previewCast(this.state, this.playerId, runes, params, this.registry);
   }
 
   cast(runes: readonly string[], params: CastParams): { ok: true } | { ok: false; error: string } {
-    return this.act({ type: 'cast', casterId: this.playerId, runes: [...runes], params: this.resolveParams(runes, params) });
+    return this.act({ type: 'cast', casterId: this.playerId, runes: [...runes], params });
   }
 
   release(sustainedId: string) {

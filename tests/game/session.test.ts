@@ -16,31 +16,38 @@ describe('GameSession', () => {
     expect(s.state.round).toBe(round + 1);
     expect(s.state.log.some((l) => l.text.includes('Wildcaster waits'))).toBe(true);
   });
-  it('an untargeted push aims at the nearest standing enemy', () => {
+  it('an untargeted push needs an aim, and the aim reaches the engine', () => {
     const s = new GameSession();
-    expect(s.resolveParams(['push'], { power: 0.5 }).aimAt).toBe(s.nearestEnemy());
-    expect(s.nearestEnemy()).toBe('add');
-    const before = s.state.casters.find((c) => c.id === 'add')!.position.x;
-    s.cast(['push'], { power: 1 });
-    expect(s.state.casters.find((c) => c.id === 'add')!.position.x).toBeGreaterThan(before);
+    expect(s.cast(['push'], { power: 1 })).toEqual({ ok: false, error: 'Pushing the air needs something to aim at.' });
+    const before = s.state.casters.find((c) => c.id === 'wild')!.position.x;
+    expect(s.cast(['push'], { power: 1, aimAt: 'wild' }).ok).toBe(true);
+    expect(s.state.casters.find((c) => c.id === 'wild')!.position.x).toBeGreaterThan(before);
+  });
+  it('explicit targets reach the engine', () => {
+    const s = new GameSession();
+    s.cast(['lift', 'stone'], { power: 0.2, targetIds: ['rock-1'] });
+    expect(s.player.sustained[0]!.targetIds).toEqual(['rock-1']);
   });
   it('previews without changing anything', () => {
     const s = new GameSession();
     const snap = JSON.stringify(s.state);
-    const pv = s.preview(['push'], { power: 0.5 });
+    const pv = s.preview(['push'], { power: 0.5, aimAt: 'add' });
     expect(pv.ok).toBe(true);
     expect(JSON.stringify(s.state)).toBe(snap);
   });
   it('refuses to cast after the fight is over', () => {
     const s = new GameSession();
-    for (let k = 0; k < 20 && s.state.phase !== 'over'; k++) s.cast(['push'], { power: 1 });
+    for (let k = 0; k < 20 && s.state.phase !== 'over'; k++) {
+      const foe = s.state.casters.find((c) => c.side === 'enemy' && !c.knockedOut);
+      s.cast(['push'], { power: 1, aimAt: foe!.id });
+    }
     expect(s.state.phase).toBe('over');
-    expect(s.cast(['push'], { power: 1 })).toEqual({ ok: false, error: 'The fight is over.' });
+    expect(s.cast(['push'], { power: 1, aimAt: 'wild' })).toEqual({ ok: false, error: 'The fight is over.' });
   });
   it('restart returns to the same starting state', () => {
     const s = new GameSession();
     const start = JSON.stringify(s.state);
-    s.cast(['push'], { power: 1 });
+    s.cast(['push'], { power: 1, aimAt: 'wild' });
     s.restart();
     expect(JSON.stringify(s.state)).toBe(start);
   });

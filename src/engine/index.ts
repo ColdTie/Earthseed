@@ -11,4 +11,5 @@ export * from './spells';
 export * from './knockout';
 export * from './turns';
 export * from './preview';
+export * from './targeting';
 export { kj } from './log';
