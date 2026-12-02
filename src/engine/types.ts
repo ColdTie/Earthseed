@@ -76,6 +76,26 @@ export interface Caster {
   knockedOut: KnockoutReason | null;
   /** Turns left Soaked (extra waste) after being dunked in the river. */
   soakedTurns: number;
+  /** AI profile id for computer-controlled mages (see data/enemies). */
+  profile?: string;
+}
+
+/** What an AI mage has committed to do on its turn this round. */
+export interface Intent {
+  action: Action;
+  round: number;
+}
+
+/** What one mage has learned about another by scrying. */
+export interface Knowledge {
+  /** Ward strength (for the whole fight). */
+  wards?: boolean;
+  /** Stats and passives (for the whole fight). */
+  stats?: boolean;
+  /** Energy, true for this round only. */
+  energyRound?: number;
+  /** Intent, true until the target acts. */
+  intentRound?: number;
 }
 
 export type Phase = 'solid' | 'liquid' | 'gas';
@@ -150,6 +170,12 @@ export interface Encounter {
   result: EncounterResult | null;
   log: LogEntry[];
   nextId: number;
+  /** Each AI mage's intent for the current round. */
+  intents: Record<string, Intent>;
+  /** knowledge[observer][target]. */
+  knowledge: Record<string, Record<string, Knowledge>>;
+  /** The turn in which the current actor last scried (once per turn). */
+  scried: { round: number; turnIndex: number } | null;
 }
 
 /** Settings chosen alongside the runes (power slider, aim, ward type). */
@@ -169,6 +195,7 @@ export type Action =
   | { type: 'beginCombat' }
   | { type: 'cast'; casterId: string; runes: string[]; params: CastParams }
   | { type: 'release'; casterId: string; sustainedId: string }
-  | { type: 'pass'; casterId: string };
+  | { type: 'pass'; casterId: string }
+  | { type: 'scry'; casterId: string; targetId: string; spend: number };
 
 export type StepResult = { ok: true; state: Encounter } | { ok: false; error: string };

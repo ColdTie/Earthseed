@@ -9,6 +9,34 @@ import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, encounterResult, energyShare } from './knockout';
 import { article, kj, log, newId } from './log';
 import { endOfRoundBurn, startOfTurnHazards, syncWorn } from './hazards';
+import { canScry, forgetIntent, scry } from './scry';
+import { intentStillValid, planMove } from './ai';
+
+/** Registry used for AI planning inside a step (set per step call). */
+const REGISTRY = new WeakMap<Encounter, RuneRegistry>();
+function registryFor(state: Encounter): RuneRegistry {
+  return REGISTRY.get(state) ?? RUNE_REGISTRY;
+}
+
+/** Every standing AI mage commits to one move for the round. */
+export function planIntents(state: Encounter, registry: RuneRegistry = RUNE_REGISTRY): void {
+  state.intents = {};
+  for (const c of state.casters) {
+    if (!c.profile || c.knockedOut) continue;
+    const { action, rng } = planMove(state, c.id, registry);
+    state.rng = rng;
+    state.intents[c.id] = { action, round: state.round };
+  }
+}
+
+/** The move the current AI mage makes now: its intent, or a fresh plan if that is no longer possible. */
+export function aiAction(state: Encounter, registry: RuneRegistry = RUNE_REGISTRY): Action | null {
+  const actor = currentActor(state);
+  if (!actor || !actor.profile) return null;
+  const intent = state.intents[actor.id];
+  if (intent && intent.round === state.round && intentStillValid(state, intent.action, registry)) return intent.action;
+  return planMove(structuredClone(state), actor.id, registry).action;
+}
 
 export interface CasterSetup {
   id: string;
@@ -18,6 +46,7 @@ export interface CasterSetup {
   position: Vec2;
   waste?: number;
   gems?: Gem[];
+  profile?: string;
 }
 
 export interface EncounterSetup {
@@ -47,6 +76,7 @@ export function createCaster(setup: CasterSetup): Caster {
     installments: [],
     knockedOut: null,
     soakedTurns: 0,
+    ...(setup.profile ? { profile: setup.profile } : {}),
   };
 }
 
@@ -70,6 +100,9 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     result: null,
     log: [],
     nextId: 0,
+    intents: {},
+    knowledge: {},
+    scried: null,
   };
   syncWorn(state);
   return state;
@@ -88,6 +121,7 @@ export function currentActor(state: Encounter): Caster | null {
 export function step(input: Encounter, action: Action, registry: RuneRegistry = RUNE_REGISTRY): StepResult {
   if (input.phase === 'over') return { ok: false, error: 'The encounter is over.' };
   const state = structuredClone(input);
+  REGISTRY.set(state, registry);
 
   switch (action.type) {
     case 'setWard': {
@@ -101,6 +135,18 @@ export function step(input: Encounter, action: Action, registry: RuneRegistry = 
       if (state.phase !== 'prefight') return { ok: false, error: 'Combat has already begun.' };
       beginCombat(state);
       return { ok: true, state };
+    case 'scry': {
+      if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
+      const actor = currentActor(state);
+      if (!actor || actor.id !== action.casterId) return { ok: false, error: `It is not ${action.casterId}'s turn.` };
+      const err = canScry(state, actor.id, action.targetId);
+      if (err) return { ok: false, error: err };
+      if (!(action.spend > 0)) return { ok: false, error: 'Scrying needs some energy.' };
+      scry(state, actor, action.targetId, action.spend);
+      // Scrying does not end the turn, but it can still exhaust the scryer.
+      settle(state);
+      return { ok: true, state };
+    }
     case 'cast':
     case 'release':
     case 'pass': {
@@ -115,6 +161,7 @@ export function step(input: Encounter, action: Action, registry: RuneRegistry = 
       } else {
         log(state, actor.id, `${actor.name} waits.`);
       }
+      forgetIntent(state, actor.id);
       // Soaked lasts for the turn after the dunking, then dries off.
       const me = state.casters.find((c) => c.id === actor.id);
       if (me && me.soakedTurns > 0 && !soakedThisTurn(input, me.id)) me.soakedTurns -= 1;
@@ -163,6 +210,7 @@ function beginCombat(state: Encounter): void {
   state.round = 1;
   state.turnIndex = 0;
   log(state, null, `Round 1. Order: ${state.order.map((id) => state.casters.find((c) => c.id === id)?.name ?? id).join(', ')}.`);
+  planIntents(state, registryFor(state));
   startTurnOrSkip(state);
 }
 
@@ -199,6 +247,7 @@ function startTurnOrSkip(state: Encounter): void {
       if (state.phase !== 'combat') return;
       state.round += 1;
       state.turnIndex = 0;
+      planIntents(state, registryFor(state));
       log(state, null, `Round ${state.round}${state.suddenDeath ? ' (sudden death)' : ''}.`);
     }
     const actor = currentActor(state);

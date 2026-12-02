@@ -184,6 +184,8 @@ function wornHeat(state: Encounter, o: Encounter['objects'][number], before: num
   if (Math.abs(o.temperature - body) <= Math.abs(before - body)) return; // no worse than it was
   const energy = thermalCost(material, o.mass, body, o.temperature) * TUNING.world.wornHeatShare;
   hit(state, wearer, 'elemental', energy, `The ${o.temperature > body ? 'searing' : 'freezing'} ${objectName(o)}`);
+  // The wearer tears it away from the skin and it settles back to body heat: one hit per spell, never a build-up.
+  o.temperature = body;
 }
 
 /** Push a standing tree over: it falls away from the caster (or toward the aim) and hits whoever is in the way. */

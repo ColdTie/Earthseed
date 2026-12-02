@@ -14,4 +14,6 @@ export * from './preview';
 export * from './targeting';
 export * from './hazards';
 export * from './geometry';
+export * from './ai';
+export * from './scry';
 export { kj } from './log';

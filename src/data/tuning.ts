@@ -153,6 +153,36 @@ export const TUNING = {
     soakedWaste: 1.0, // added to the waste multiplier while Soaked
   },
 
+  /** Enemy decisions (Milestone 6). */
+  ai: {
+    powers: [0.35, 0.65, 1] as readonly number[], // slider settings the AI tries
+    damageWeight: 1, // per joule of energy a foe loses
+    wardWeight: 0.6, // per joule of ward strength a foe loses (wearing wards down)
+    knockoutBonus: 200_000,
+    edgeBonus: 30_000, // value of shoving a foe from the middle right to the edge
+    edgeScale: 2.5, // m: how quickly edge danger rises
+    riverBonus: 8_000, // shoving a foe into the river
+    blockValue: 12_000, // re-raising a missing ward
+    blockPower: 0.15,
+    releaseValue: 1.5, // × the upkeep a release saves
+    waitValue: 500,
+    safetyMargin: 0.08, // share of max energy kept above the low line
+    cheapShare: 0.08, // when low, only spells below this share of max
+    pickBand: 0.1, // choose randomly among options within 10% of the best
+    stepPauseMs: 900, // pause between enemy actions on screen
+  },
+
+  /** Scrying and mind defense (spec 7). */
+  scry: {
+    joulesPerGuard: 250, // one reveal step costs Guard × this
+    rollSpread: 0.15, // hidden roll: effective spend ±15%
+    layers: 4, // wards, energy, intent, stats
+    defaultSpend: 15_000,
+    glowGuardFree: 30, // Guard up to this does not dim the glow
+    glowGuardSpan: 40, // Guard above that dims the glow over this range
+    glowMaxDim: 0.75,
+  },
+
   rounds: {
     count: 3,
     winMargin: 0.15, // energy-share lead needed to win after the last round

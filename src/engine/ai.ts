@@ -1,0 +1,161 @@
+/**
+ * Enemy decisions. Pure: every option is priced and judged with the same
+ * preview the player sees, and choices among near-equal options use the
+ * seeded RNG, so the same seed always plays the same way.
+ */
+import { TUNING } from '../data/tuning';
+import { ENEMY_PROFILES, type EnemyProfile, type TemplateId } from '../data/enemies';
+import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
+import type { Action, CastParams, Caster, Encounter, RngState, Vec2, VerbRune, WardType } from './types';
+import { previewCast } from './preview';
+import { canAffect } from './binding';
+import { distance } from './physics';
+import { lowLine } from './energy';
+import { wardBudget } from './wards';
+import { next } from './rng';
+
+const AI = TUNING.ai;
+
+export interface Option {
+  action: Action;
+  score: number;
+  /** Protective moves are allowed even when low. */
+  protective: boolean;
+}
+
+export function profileOf(c: Caster): EnemyProfile | null {
+  return c.profile ? ENEMY_PROFILES[c.profile] ?? null : null;
+}
+
+/** Prefight wards from the profile, within the ward budget. */
+export function prefightWards(state: Encounter, casterId: string): Action[] {
+  const c = state.casters.find((x) => x.id === casterId);
+  const p = c && profileOf(c);
+  if (!c || !p) return [];
+  const budget = wardBudget(c);
+  return p.wards.map((w) => ({
+    type: 'setWard' as const,
+    casterId,
+    wardType: w.type,
+    pool: Math.floor((budget * w.share) / TUNING.wards.setupWaste),
+  }));
+}
+
+function edgeDistance(state: Encounter, p: Vec2): number {
+  return Math.min(state.tile.width / 2 - Math.abs(p.x), state.tile.depth / 2 - Math.abs(p.y));
+}
+
+/** 0 far from the edge, rising toward 1 at it. */
+export function edgeDanger(state: Encounter, p: Vec2): number {
+  return Math.exp(-Math.max(0, edgeDistance(state, p)) / AI.edgeScale);
+}
+
+/** Every move the profile allows, filled in with real targets and power levels. */
+export function listOptions(state: Encounter, me: Caster, profile: EnemyProfile): { runes: string[]; params: CastParams; tag: TemplateId }[] {
+  const foes = state.casters.filter((c) => c.side !== me.side && !c.knockedOut);
+  const out: { runes: string[]; params: CastParams; tag: TemplateId }[] = [];
+  const range = TUNING.distance.maxRange;
+  const objects = state.objects.filter((o) => !o.destroyed && distance(me.position, o.position) <= range);
+  const has = (t: TemplateId) => profile.templates.includes(t);
+  const pushVerbs = [RUNE_REGISTRY.get('push') as VerbRune];
+
+  for (const foe of foes) {
+    if (has('throwStone')) {
+      for (const o of objects.filter((x) => x.kind === 'stone' && canAffect(x, me.id, pushVerbs))) {
+        for (const power of AI.powers) out.push({ runes: ['push', 'stone'], params: { power, targetIds: [o.id], aimAt: foe.id }, tag: 'throwStone' });
+      }
+    }
+    if (has('airPush')) {
+      for (const power of AI.powers) out.push({ runes: ['push'], params: { power, aimAt: foe.id }, tag: 'airPush' });
+    }
+    if (has('heatMetal')) {
+      for (const o of state.objects.filter((x) => x.wornBy === foe.id && x.kind === 'metal')) {
+        for (const power of AI.powers) out.push({ runes: ['heat', 'metal'], params: { power, targetIds: [o.id] }, tag: 'heatMetal' });
+      }
+    }
+    if (has('toppleTree')) {
+      for (const o of objects.filter((x) => x.fallLength && distance(x.position, foe.position) <= (x.fallLength ?? 0) + TUNING.world.toppleHitRadius)) {
+        out.push({ runes: ['push', 'wood'], params: { power: 0.5, targetIds: [o.id], aimAt: foe.id }, tag: 'toppleTree' });
+      }
+    }
+    if (has('burnWood')) {
+      for (const o of objects.filter((x) => (x.kind === 'log' || x.kind === 'bridge' || x.kind === 'tree') && !x.burning)) {
+        if (distance(o.position, foe.position) <= (o.radius ?? 0.5) + TUNING.world.fireReach) {
+          out.push({ runes: ['heat', 'wood'], params: { power: 1, targetIds: [o.id] }, tag: 'burnWood' });
+        }
+      }
+    }
+  }
+  if (has('block')) {
+    const covered = new Set(me.wards.filter((w) => !w.broken).map((w) => w.type));
+    for (const t of ['object', 'elemental'] as WardType[]) {
+      if (!covered.has(t) && profile.wards.some((w) => w.type === t)) {
+        out.push({ runes: ['block'], params: { power: AI.blockPower, wardType: t }, tag: 'block' });
+      }
+    }
+  }
+  return out;
+}
+
+/** Score every option for `me`. Moves that would collapse it are never offered. */
+export function scoreOptions(state: Encounter, casterId: string, registry: RuneRegistry = RUNE_REGISTRY): Option[] {
+  const me = state.casters.find((c) => c.id === casterId);
+  const profile = me && profileOf(me);
+  if (!me || !profile) return [{ action: { type: 'pass', casterId }, score: 0, protective: true }];
+
+  const floor = lowLine(me) + me.maxEnergy * (AI.safetyMargin + profile.safety);
+  const low = me.energy < floor;
+  const options: Option[] = [];
+
+  for (const o of listOptions(state, me, profile)) {
+    const pv = previewCast(state, casterId, o.runes, o.params, registry);
+    if (!pv.ok || pv.collapses || pv.knockouts.some((k) => k.id === casterId)) continue;
+    const net = pv.energyBefore - pv.energyAfter;
+    const protective = o.tag === 'block';
+    if (!protective && pv.energyAfter < floor) continue;
+    if (low && !protective && net > me.maxEnergy * AI.cheapShare) continue;
+
+    let gain = 0;
+    for (const foe of state.casters.filter((c) => c.side !== me.side && !c.knockedOut)) {
+      gain += Math.max(0, foe.energy - (pv.energies[foe.id] ?? foe.energy)) * AI.damageWeight;
+      gain += (pv.wardLoss[foe.id] ?? 0) * AI.wardWeight;
+      if (pv.knockouts.some((k) => k.id === foe.id)) gain += AI.knockoutBonus;
+      if (pv.plunges.includes(foe.id)) gain += AI.riverBonus;
+      const move = pv.moves.find((m) => m.id === foe.id);
+      // Danger grows sharply near the edge: a shove there is worth far more than one from the middle.
+      if (move) gain += AI.edgeBonus * (edgeDanger(state, move.to) - edgeDanger(state, move.from));
+    }
+    if (o.tag === 'block') gain += AI.blockValue;
+    options.push({ action: { type: 'cast', casterId, runes: o.runes, params: o.params }, score: gain - net * profile.costWeight, protective });
+  }
+
+  for (const s of me.sustained) {
+    options.push({ action: { type: 'release', casterId, sustainedId: s.id }, score: s.upkeep * AI.releaseValue, protective: true });
+  }
+  options.push({ action: { type: 'pass', casterId }, score: AI.waitValue, protective: true });
+  return options;
+}
+
+/** Pick a move: the best, or one of those within the pick band of it (seeded). */
+export function planMove(state: Encounter, casterId: string, registry: RuneRegistry = RUNE_REGISTRY): { action: Action; rng: RngState } {
+  const options = scoreOptions(state, casterId, registry).sort((a, b) => b.score - a.score);
+  const best = options[0]!;
+  const band = Math.abs(best.score) * AI.pickBand;
+  const near = options.filter((o) => o.score >= best.score - band);
+  const [r, rng] = next(state.rng);
+  return { action: near[Math.min(near.length - 1, Math.floor(r * near.length))]!.action, rng };
+}
+
+/** Whether a committed intent can still be carried out as planned. */
+export function intentStillValid(state: Encounter, action: Action, registry: RuneRegistry = RUNE_REGISTRY): boolean {
+  if (action.type === 'pass') return true;
+  if (action.type !== 'cast' && action.type !== 'release') return false;
+  const me = state.casters.find((c) => c.id === action.casterId);
+  if (!me) return false;
+  if (action.type === 'release') return me.sustained.some((s) => s.id === action.sustainedId);
+  if (action.type !== 'cast') return false;
+  const pv = previewCast(state, action.casterId, action.runes, action.params, registry);
+  if (!pv.ok || pv.collapses) return false;
+  if (action.params.aimAt && state.casters.find((c) => c.id === action.params.aimAt)?.knockedOut) return false;
+  return true;
+}

@@ -1,4 +1,5 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
+import { TUNING } from '../data/tuning';
 import type { CastParams, Encounter, KnockoutReason, Vec2 } from './types';
 import type { SpellPrice } from './cost';
 import { castSpell } from './spells';
@@ -28,6 +29,10 @@ export type CastPreview =
       knockouts: { id: string; reason: KnockoutReason }[];
       /** Mages shoved into the river. Where they end up is a hidden roll, so it is not shown. */
       plunges: string[];
+      /** Energy each mage ends with (river damage left out: it is a hidden roll). */
+      energies: Record<string, number>;
+      /** Ward strength each mage loses. */
+      wardLoss: Record<string, number>;
     }
   | { ok: false; error: string };
 
@@ -76,8 +81,23 @@ export function previewCast(
     const k = knockouts.findIndex((x) => x.id === e.id && x.reason === 'offTile');
     if (k >= 0) knockouts.splice(k, 1);
   }
+  const energies: Record<string, number> = {};
+  for (const c of copy.casters) {
+    const was = state.casters.find((x) => x.id === c.id)!;
+    // Hide the river roll's damage too.
+    energies[c.id] = plunges.includes(c.id) ? Math.min(was.energy, c.energy + TUNING.world.riverDamage) : c.energy;
+  }
+  const wardLoss: Record<string, number> = {};
+  for (const c of copy.casters) {
+    const was = state.casters.find((x) => x.id === c.id)!;
+    const before = was.wards.reduce((sum, w) => sum + (w.broken ? 0 : w.pool), 0);
+    const after = c.wards.filter((w) => was.wards.some((x) => x.id === w.id)).reduce((sum, w) => sum + (w.broken ? 0 : w.pool), 0);
+    wardLoss[c.id] = Math.max(0, before - after);
+  }
   return {
     ok: true,
+    energies,
+    wardLoss,
     plunges,
     moves,
     flings,
