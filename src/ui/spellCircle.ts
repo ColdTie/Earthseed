@@ -10,6 +10,8 @@ export interface CircleHandlers {
   onRune(id: string): void;
   onWardType(t: WardType): void;
   onCast(): void;
+  onUndo(): void;
+  onClear(): void;
 }
 
 const TYPE_CLASS: Record<RuneDef['type'], string> = { verb: 'verb', target: 'target', modifier: 'modifier' };
@@ -77,10 +79,23 @@ export class SpellCircle {
     clear(this.center);
     const c = RING_SIZE / 2;
     if (builder.isEmpty) {
-      this.center.append(svg('text', { x: c, y: c - 6, class: 'center-hint', text: 'pick a verb' }));
-      this.center.append(svg('text', { x: c, y: c + 16, class: 'center-sub', text: 'then a target' }));
+      this.center.append(svg('text', { x: c, y: c - 10, class: 'center-hint', text: 'pick a verb' }));
+      this.center.append(svg('text', { x: c, y: c + 12, class: 'center-sub', text: 'or click the ground' }));
+      this.center.append(svg('text', { x: c, y: c + 28, class: 'center-sub', text: 'to move' }));
       return;
     }
+    // Undo the last rune / clear the spell.
+    const mini = (x: number, label: string, title: string, on: () => void) => {
+      const b = svg('g', { class: 'mini-btn', transform: `translate(${x} ${c - 74})`, role: 'button', 'aria-label': title });
+      b.append(svg('circle', { r: 13 }), svg('text', { y: 5, text: label }));
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        on();
+      });
+      this.center.append(b);
+    };
+    mini(c - 20, '↶', 'Undo last rune (Backspace)', () => this.handlers.onUndo());
+    mini(c + 20, '×', 'Clear spell (Esc or right-click)', () => this.handlers.onClear());
     this.center.append(svg('text', { x: c, y: c - 40, class: 'center-label', text: builder.label }));
 
     if (builder.needsWardType) {

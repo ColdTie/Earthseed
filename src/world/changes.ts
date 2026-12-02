@@ -9,7 +9,7 @@ export type WorldChange =
   | { type: 'fling'; id: string; speed: number }
   | { type: 'lift'; id: string; height: number }
   | { type: 'drop'; id: string }
-  | { type: 'slide'; id: string; from: Vec2; to: Vec2; plunged: boolean }
+  | { type: 'slide'; id: string; from: Vec2; to: Vec2; plunged: boolean; walked: boolean }
   | { type: 'topple'; id: string; base: Vec2; to: Vec2 }
   | { type: 'ignite'; id: string }
   | { type: 'extinguish'; id: string }
@@ -48,7 +48,9 @@ export function diffWorld(prev: Encounter, next: Encounter): WorldChange[] {
     const p = prev.casters.find((x) => x.id === c.id);
     if (!p) continue;
     if (moved(p.position, c.position)) {
-      out.push({ type: 'slide', id: c.id, from: { ...p.position }, to: { ...c.position }, plunged: c.soakedTurns > p.soakedTurns });
+      const fresh = next.log.slice(prev.log.length).map((l) => l.text);
+      const walked = fresh.some((t) => t.startsWith(`${c.name} moves `));
+      out.push({ type: 'slide', id: c.id, from: { ...p.position }, to: { ...c.position }, plunged: c.soakedTurns > p.soakedTurns, walked });
     }
     for (const w of c.wards) {
       const pw = p.wards.find((x) => x.id === w.id);

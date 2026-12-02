@@ -132,6 +132,7 @@ export const TUNING = {
     animThrow: 0.7, // s
     animLift: 0.6,
     animSlide: 0.55,
+    walkSpeed: 3.2, // m/s on screen
     animTopple: 0.9,
     animBurnAway: 0.8,
   },

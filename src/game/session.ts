@@ -1,7 +1,7 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
 import {
-  aiAction, createEncounter, currentActor, prefightWards, previewCast, step,
+  aiAction, canWalk, createEncounter, currentActor, prefightWards, previewCast, step,
   type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup,
 } from '../engine';
 
@@ -78,6 +78,17 @@ export class GameSession {
 
   release(sustainedId: string) {
     return this.act({ type: 'release', casterId: this.playerId, sustainedId });
+  }
+
+  /** Walk somewhere within reach (does not end the turn; can be redone until you act). */
+  move(to: { x: number; y: number }) {
+    return this.act({ type: 'move', casterId: this.playerId, to });
+  }
+
+  /** Whether the player could walk to `to` right now, and why not. */
+  canMove(to: { x: number; y: number }): { ok: true } | { ok: false; reason: string } {
+    if (!this.isPlayersTurn) return { ok: false, reason: 'not your turn' };
+    return canWalk(this.state, this.player, to);
   }
 
   pass() {

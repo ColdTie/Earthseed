@@ -71,6 +71,8 @@ export class Hud {
         this.refresh();
       },
       onCast: () => this.cast(),
+      onUndo: () => this.setBuilder(this.builder.undo()),
+      onClear: () => this.setBuilder(this.builder.clear()),
     });
     this.sigils = new SigilBar(this.circle.layout, {
       onLoad: (s) => this.setBuilder(this.builder.load(s.runes)),
@@ -108,6 +110,26 @@ export class Hud {
   /** The spell being built, for the glow preview. */
   get currentPreview(): CastPreview | null {
     return this.preview;
+  }
+
+  /** Nothing being built: a ground click means "walk there". */
+  get idle(): boolean {
+    return this.session.isPlayersTurn && this.builder.isEmpty && !this.scryPanel.open && !this.overlap.open;
+  }
+
+  /** Right-click: back out one level (list, targets, spell, scry panel). */
+  cancel(): void {
+    if (this.overlap.open) this.overlap.hide();
+    else if (this.targeting.targetIds.length > 0 || this.targeting.aimAt) this.targeting = NO_TARGETING;
+    else if (!this.builder.isEmpty) this.builder = this.builder.clear();
+    else if (this.scryPanel.open) this.scryPanel.toggle(false);
+    this.refresh();
+  }
+
+  /** Show a short message in the feed (e.g. why you can't walk somewhere). */
+  say(text: string): void {
+    this.message = text;
+    this.refresh();
   }
 
   /** Candidates, chosen targets and aim, for the scene highlight and picker. */
