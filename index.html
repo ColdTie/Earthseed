@@ -12,11 +12,12 @@
       #stage canvas { display: block; }
       .caption { position: fixed; left: 16px; top: 14px; opacity: 0.75; pointer-events: none; }
       .caption b { font-weight: 600; }
+      @media (max-width: 860px) { .caption { display: none; } #stage { bottom: 352px; top: 64px; } }
     </style>
   </head>
   <body>
     <div id="stage"></div>
-    <div class="caption"><b>Milestone 2</b>: arena preview · scroll to zoom · Q / E to rotate</div>
+    <div class="caption"><b>Milestone 3</b> · scroll to zoom · Q / E rotate</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
