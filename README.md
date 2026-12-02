@@ -8,7 +8,7 @@ The design spec and working rules live in [CLAUDE.md](CLAUDE.md). Ideas set asid
 
 ```bash
 npm ci             # install pinned dependencies
-npm run dev        # dev server (currently a text log of a sample duel)
+npm run dev        # dev server: the 3D arena preview (scroll to zoom, Q/E to rotate)
 npm test           # unit tests
 npm run typecheck  # strict TypeScript check
 npm run build      # typecheck + production build
@@ -17,5 +17,8 @@ npm run build      # typecheck + production build
 ## Layout
 
 - `src/engine/`: all game rules. Pure TypeScript, no DOM, Three.js or Rapier.
+- `src/world/`: arena layout helpers shared by engine, physics and render.
+- `src/physics/`: Rapier world for rocks and logs.
+- `src/render/`: Three.js scene, camera, lights and low-poly models.
 - `src/data/`: runes, materials, wards, sample casters and every tuning number (`tuning.ts`).
 - `tests/engine/`: Vitest tests for the engine.

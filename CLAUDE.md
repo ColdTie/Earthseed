@@ -17,6 +17,8 @@ The design spec below is the source of truth for rules, UI, art direction and mi
 - `src/render/`: Three.js scene, camera, models, effects. Reads engine state; never decides rules.
 - `src/ui/`: spell circle, bars, timeline, slider.
 - `src/data/`: runes, wards, enemies, chapters, tuning numbers. Adding a rune must be a data change.
+- `src/world/`: pure arena layout helpers (terrain, coordinates, validation) shared by engine, physics and render.
+- `src/physics/`: the Rapier world. Never imported by the engine.
 - All randomness goes through one seeded RNG so hidden rolls are reproducible in tests.
 
 ## Code standards
