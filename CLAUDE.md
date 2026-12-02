@@ -195,6 +195,19 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 - A hidden **life debt** tracks everything drained across the campaign. High debt withers the forest on later maps, makes sources scarcer, and changes the ending.
 - Theme: use it only when necessary.
 
+### 6.1 How it is introduced
+
+- An old mentor teaches the player the secret in a quiet story scene, starting with the small life around them: grass, insects, a tree.
+- The first time the player draws, they feel the life leave the source, as if they were dying themselves. The screen dims, sound falls away and a heartbeat slows, then the energy rushes in.
+- Every later draw that kills its source replays a short version of this feeling, so killing never becomes routine.
+
+### 6.2 Breaking a mind
+
+- Unlocked later in the story. If the player wins a mind duel against an enemy whose mind is open (Drained), that enemy's mind **breaks**.
+- The player can then pay for any spell with the broken enemy's energy instead of their own.
+- Each draw from a person uses the same hidden death roll as other sources and adds heavily to life debt.
+- Only the player can do this. Enemies react with fear and confusion when they see it.
+
 ---
 
 ## 7. Scrying and mind defense
@@ -213,10 +226,11 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 
 ### 7.3 Mind duels
 
-- At close range, a caster can start a mind duel. Both sides secretly commit energy at once.
+- At close range, a caster can start a mind duel. Mind duels arrive in chapter 3. Both sides secretly commit energy at once.
 - Each side's strength is committed energy plus current Guard. Higher strength wins. Both pay what they committed.
 - The loser's **intent is revealed**: their planned move shows unblurred on the turn timeline. A tie reveals nothing.
 - Energy committed to a duel does not trigger Quick Recovery.
+- Once the player has learned it (see 6.2), winning a duel against an open mind breaks that mind.
 - The tension: committing a lot can Drain you, which opens your mind and lowers your Guard for the next duel or scry.
 
 ---
