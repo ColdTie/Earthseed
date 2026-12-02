@@ -94,3 +94,49 @@ export function spellLabel(spell: ParsedSpell): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/**
+ * Runes that may legally come next after `runeIds`, such that the spell can
+ * still be completed. Returns [] if the prefix itself is already broken.
+ */
+export function nextAllowed(runeIds: readonly string[], registry: RuneRegistry): string[] {
+  const seq = runeIds.map((id) => registry.get(id));
+  if (seq.some((r) => !r)) return [];
+  const verbs = seq.filter((r): r is VerbRune => r?.type === 'verb');
+  const targetIdx = seq.findIndex((r) => r?.type === 'target');
+  const modIdx = seq.findIndex((r) => r?.type === 'modifier');
+  const hasTarget = targetIdx >= 0;
+  const inModifiers = modIdx >= 0;
+
+  // The prefix must itself follow the grammar order.
+  const order = seq.map((r) => (r!.type === 'verb' ? 0 : r!.type === 'target' ? 1 : 2));
+  for (let i = 1; i < order.length; i++) if (order[i]! < order[i - 1]!) return [];
+  if (seq.filter((r) => r?.type === 'target').length > 1) return [];
+  if (seq.length > 0 && verbs.length === 0) return [];
+
+  const needsTarget = verbs.some((v) => v.targets === 'required');
+  const refusesTarget = verbs.some((v) => v.targets === 'none');
+  if (needsTarget && refusesTarget) return [];
+  if (hasTarget && refusesTarget) return [];
+  if (inModifiers && !hasTarget && needsTarget) return [];
+
+  const out: string[] = [];
+  for (const rune of registry.values()) {
+    switch (rune.type) {
+      case 'verb': {
+        if (hasTarget || inModifiers) break;
+        if (rune.targets === 'required' && refusesTarget) break;
+        if (rune.targets === 'none' && needsTarget) break;
+        out.push(rune.id);
+        break;
+      }
+      case 'target':
+        if (verbs.length > 0 && !hasTarget && !inModifiers && !refusesTarget) out.push(rune.id);
+        break;
+      case 'modifier':
+        if (verbs.length > 0 && (hasTarget || !needsTarget)) out.push(rune.id);
+        break;
+    }
+  }
+  return out;
+}

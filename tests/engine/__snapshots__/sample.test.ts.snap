@@ -58,7 +58,7 @@ exports[`sample duel > matches the recorded outcome (update only on purpose) 1`]
     "A wall of air hits Hedge mage.",
     "Hedge mage slides 4.2 m.",
     "Hedge mage is pushed off the edge.",
-    "The player side wins (knockout).",
+    "The player side wins by knockout.",
   ],
   "result": {
     "reason": "knockout",

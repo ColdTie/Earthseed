@@ -4,7 +4,7 @@ import { TUNING } from '../../src/data/tuning';
 import { kj, lowLine, quickRecoveryRefund, step } from '../../src/engine';
 import { duel, find, ok, turnOf } from './helpers';
 
-const WITH_FOE = makeRegistry([...RUNES, { id: 'foe', type: 'target', word: 'foe', matches: ['caster'] }]);
+const WITH_FOE = makeRegistry([...RUNES, { id: 'foe', type: 'target', word: 'foe', glyph: 'M12 4v16 M6 9h12', matches: ['caster'] }]);
 
 describe('casting', () => {
   it('pays the price and applies the effect', () => {

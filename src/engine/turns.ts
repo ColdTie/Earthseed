@@ -170,7 +170,7 @@ function settle(state: Encounter): void {
 function finish(state: Encounter, result: NonNullable<Encounter['result']>): void {
   state.result = result;
   state.phase = 'over';
-  log(state, null, result.winner ? `The ${result.winner} side wins (${result.reason}).` : 'Nobody is left standing.');
+  log(state, null, result.winner ? `The ${result.winner} side wins ${result.reason === 'knockout' ? 'by knockout' : 'on energy'}.` : 'Nobody is left standing.');
 }
 
 /** Move to the next standing caster, closing rounds as needed. */

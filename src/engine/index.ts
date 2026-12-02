@@ -10,4 +10,5 @@ export * from './wards';
 export * from './spells';
 export * from './knockout';
 export * from './turns';
+export * from './preview';
 export { kj } from './log';

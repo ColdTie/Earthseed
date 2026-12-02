@@ -74,3 +74,30 @@ export function guard(caster: Caster): number {
   const g = baseGuard(caster);
   return isDrained(caster) ? g * composureKeepShare(caster) : g;
 }
+
+// ── Snapshot for the HUD ──────────────────────────────────────────────────
+
+export type ReboundPhase = 'idle' | 'primed' | 'active' | 'cooldown';
+
+export interface PassiveStatus {
+  quickRecovery: { threshold: number; share: number; qualifies: boolean };
+  rebound: { phase: ReboundPhase; turns: number; wasteCut: number };
+  composure: { guard: number; baseGuard: number; open: boolean };
+}
+
+/** Everything the passive indicators need. `previewCost` is the spell being built, if any. */
+export function passiveStatus(caster: Caster, previewCost = 0): PassiveStatus {
+  const threshold = caster.maxEnergy * P.quickRecovery.thresholdShare;
+  const rb = caster.rebound;
+  const phase: ReboundPhase =
+    rb.activeTurns > 0 ? 'active' : rb.cooldownTurns > 0 ? 'cooldown' : rb.wasDrained || isDrained(caster) ? 'primed' : 'idle';
+  return {
+    quickRecovery: { threshold, share: quickRecoveryShare(caster), qualifies: previewCost >= threshold && previewCost > 0 },
+    rebound: {
+      phase,
+      turns: phase === 'active' ? rb.activeTurns : phase === 'cooldown' ? rb.cooldownTurns : 0,
+      wasteCut: reboundWasteCut(caster),
+    },
+    composure: { guard: guard(caster), baseGuard: baseGuard(caster), open: isDrained(caster) },
+  };
+}
