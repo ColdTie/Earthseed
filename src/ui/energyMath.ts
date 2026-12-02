@@ -31,6 +31,13 @@ export function barSegments(energy: number, max: number, payNow = 0, refund = 0)
   };
 }
 
+/** How much a guarded mind dims its glow (1 = not at all). Spec 7.2. */
+export function guardDim(guardValue: number): number {
+  const { glowGuardFree, glowGuardSpan, glowMaxDim } = TUNING.scry;
+  const over = Math.min(1, Math.max(0, (guardValue - glowGuardFree) / glowGuardSpan));
+  return 1 - glowMaxDim * over;
+}
+
 /** Glow strength for a mage: follows energy share, flickers while Drained. */
 export function glowIntensity(energy: number, max: number, timeSeconds: number, previewDrop = 0): number {
   const { glowMin, glowMax, glowFlickerDepth, flickerHz } = TUNING.ui;

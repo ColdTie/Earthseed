@@ -161,3 +161,13 @@ describe('glow maths', () => {
     expect(glowIntensity(20, 100, 0, 30)).toBe(0);
   });
 });
+
+describe('mind defense dims the glow', () => {
+  it('low Guard glows fully; high Guard dims, never below the floor', async () => {
+    const { guardDim } = await import('../../src/ui/energyMath');
+    expect(guardDim(10)).toBe(1);
+    expect(guardDim(TUNING.scry.glowGuardFree)).toBe(1);
+    expect(guardDim(TUNING.scry.glowGuardFree + TUNING.scry.glowGuardSpan / 2)).toBeCloseTo(1 - TUNING.scry.glowMaxDim / 2);
+    expect(guardDim(1000)).toBeCloseTo(1 - TUNING.scry.glowMaxDim);
+  });
+});

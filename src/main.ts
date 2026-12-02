@@ -81,6 +81,14 @@ async function start(): Promise<void> {
     return t.active ? projectCandidates(view, rig.camera, renderer.domElement, t.targets, t.aims) : [];
   };
   renderer.domElement.addEventListener('click', (e) => {
+    if (hud.scryPanel.open) {
+      const foes = session.state.casters.filter((c) => c.side !== session.player.side && !c.knockedOut).map((c) => c.id);
+      const hit = pickAt(projectCandidates(view, rig.camera, renderer.domElement, [], foes), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx)[0];
+      if (hit) {
+        hud.scryPanel.pick(hit.id);
+        return;
+      }
+    }
     const hits = pickAt(candidatesOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx);
     if (hits.length === 1) hud.pick(hits[0]!.id, e.shiftKey);
     else if (hits.length > 1) hud.showOverlap(hits.map((h) => h.id), e.clientX, e.clientY, e.shiftKey);
@@ -90,6 +98,21 @@ async function start(): Promise<void> {
     e.preventDefault();
     rig.zoomBy(e.deltaY < 0 ? TUNING.scene.zoomStep : 1 / TUNING.scene.zoomStep);
   }, { passive: false });
+
+  // Enemy turns play out one at a time, each after the last has finished animating.
+  let enemyWait = 0;
+  const driveEnemies = (dt: number) => {
+    if (!session.enemyToAct) {
+      enemyWait = 0;
+      return;
+    }
+    if (animator.busy) return;
+    enemyWait += dt * 1000;
+    if (enemyWait >= TUNING.ai.stepPauseMs) {
+      enemyWait = 0;
+      session.stepEnemy();
+    }
+  };
 
   const step = TUNING.physics3d.fixedStep;
   let last = performance.now();
@@ -102,6 +125,7 @@ async function start(): Promise<void> {
       physics.step();
       acc -= step;
     }
+    driveEnemies(dt);
     animator.update(session.state, dt);
     if (animator.pending.length > 0) {
       const changes = animator.pending.splice(0);

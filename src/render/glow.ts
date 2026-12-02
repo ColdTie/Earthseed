@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
 import type { Encounter } from '../engine/types';
-import { glowIntensity } from '../ui/energyMath';
+import { glowIntensity, guardDim } from '../ui/energyMath';
+import { baseGuard } from '../engine/passives';
 
 interface MageGlow {
   halo: THREE.Sprite;
@@ -52,7 +53,8 @@ export class GlowLayer {
       const g = this.glows.get(c.id);
       if (!g) continue;
       const drop = preview && preview.casterId === c.id ? preview.drop : 0;
-      const i = c.knockedOut ? 0 : glowIntensity(c.energy, c.maxEnergy, time + c.id.length, drop);
+      const dim = c.side === 'enemy' ? guardDim(baseGuard(c)) : 1;
+      const i = c.knockedOut ? 0 : glowIntensity(c.energy, c.maxEnergy, time + c.id.length, drop) * dim;
       const show = visible && i > 0;
       g.halo.visible = show;
       g.ring.visible = show;

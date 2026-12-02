@@ -15,6 +15,9 @@ import { PowerSlider } from './powerSlider';
 import { OverlapList, type OverlapItem } from './overlapList';
 import { clickCandidate, NO_TARGETING, syncTargeting, toParams, type Targeting } from './targeting';
 import { stepPower } from './power';
+import { Timeline } from './timeline';
+import { ScryPanel } from './scryPanel';
+import { currentActor } from '../engine/turns';
 
 export type EnergyDisplay = 'both' | 'bar' | 'glow';
 const DISPLAYS: EnergyDisplay[] = ['both', 'bar', 'glow'];
@@ -39,6 +42,9 @@ export class Hud {
     this.refresh();
   });
   readonly overlap = new OverlapList();
+  readonly scryPanel: ScryPanel;
+  private readonly timeline: Timeline;
+  private readonly scryBtn = el('button', { class: 'chip-btn', type: 'button', text: 'scry · S' });
 
   private readonly circle: SpellCircle;
   private readonly energy = new EnergyBar();
@@ -76,14 +82,17 @@ export class Hud {
     });
 
     const energyBox = el('div', { class: 'panel energy-box' }, this.energy.root, this.passives.root, this.held);
-    const top = el('div', { class: 'top-bar' }, this.turn, this.feed);
-    const tools = el('div', { class: 'tools' }, this.waitBtn, this.displayBtn);
+    this.timeline = new Timeline(registry, session.playerId, (id) => this.scryPanel.pick(id));
+    this.scryPanel = new ScryPanel(session, () => this.refresh());
+    const top = el('div', { class: 'top-bar' }, this.turn, this.timeline.root, this.feed);
+    const tools = el('div', { class: 'tools' }, this.scryBtn, this.waitBtn, this.displayBtn);
+    this.scryBtn.addEventListener('click', () => this.scryPanel.toggle());
     const bottom = el('div', { class: 'bottom' },
       energyBox,
       el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root),
       el('div', { class: 'panel sigil-box' }, this.sigils.root),
     );
-    this.root.append(top, tools, bottom, this.result, this.overlap.root);
+    this.root.append(top, tools, bottom, this.result, this.overlap.root, this.scryPanel.root);
 
     this.displayBtn.addEventListener('click', () => this.cycleDisplay());
     this.waitBtn.addEventListener('click', () => this.wait());
@@ -226,6 +235,8 @@ export class Hud {
       this.setBuilder(this.builder.clear());
     } else if (k === 'b' || k === 'B') {
       this.cycleDisplay();
+    } else if (k === 's' || k === 'S') {
+      this.scryPanel.toggle();
     } else if (k === 'w' || k === 'W') {
       this.wait();
     } else if ((k === 'r' || k === 'R') && this.session.state.phase === 'over') {
@@ -258,6 +269,8 @@ export class Hud {
     this.sigils.update(this.store.list(), this.builder.isValid);
     this.renderHeld(player.sustained);
     this.renderTurn(state);
+    this.timeline.update(state, this.scryPanel.selected);
+    this.scryPanel.update(state);
     this.renderFeed(state);
     this.renderResult(state);
 
@@ -304,9 +317,11 @@ export class Hud {
 
   private renderTurn(state: Encounter): void {
     const round = state.suddenDeath ? `Round ${state.round} · sudden death` : `Round ${state.round} of ${TUNING.rounds.count}`;
-    const who = state.phase === 'over' ? 'the fight is over' : this.session.isPlayersTurn ? 'your turn' : 'waiting';
+    const actor = currentActor(state);
+    const who = state.phase === 'over' ? 'the fight is over' : this.session.isPlayersTurn ? 'your turn' : `${actor?.name ?? 'enemy'}'s turn`;
     this.turn.textContent = `${round} · ${who}`;
   }
+
 
   private renderFeed(state: Encounter): void {
     clear(this.feed);
