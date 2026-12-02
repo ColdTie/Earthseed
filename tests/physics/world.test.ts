@@ -60,3 +60,28 @@ describe('arena physics', () => {
     for (const id of a.ph.ids()) expect(a.ph.bodyPose(id)).toEqual(b.ph.bodyPose(id));
   });
 });
+
+describe('animation hand-off', () => {
+  it('an animated body goes where it is put, then falls when handed back', () => {
+    const { ph } = settled();
+    ph.setAnimated('rock-1', true);
+    expect(ph.isAnimated('rock-1')).toBe(true);
+    ph.setPose('rock-1', { x: -4, y: 3, z: -1 });
+    ph.stepMany(2);
+    expect(ph.bodyPose('rock-1')!.position.y).toBeCloseTo(3, 1);
+    ph.stepMany(30);
+    expect(ph.bodyPose('rock-1')!.position.y).toBeCloseTo(3, 1); // held while animated
+    ph.setAnimated('rock-1', false);
+    ph.stepMany(120);
+    expect(ph.bodyPose('rock-1')!.position.y).toBeLessThan(1);
+  });
+  it('removing a body and the bridge', () => {
+    const { ph } = settled();
+    ph.remove('log-1');
+    expect(ph.ids()).not.toContain('log-1');
+    expect(ph.bodyPose('log-1')).toBeNull();
+    expect(ph.hasBridge()).toBe(true);
+    ph.removeBridge();
+    expect(ph.hasBridge()).toBe(false);
+  });
+});

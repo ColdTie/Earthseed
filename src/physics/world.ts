@@ -22,13 +22,23 @@ export interface ArenaPhysics {
   nudge(id: string, impulse: Vec3): boolean;
   isSleeping(id: string): boolean;
   ids(): string[];
+  /** Hand a body to the animator (kinematic) or back to physics (dynamic). */
+  setAnimated(id: string, animated: boolean): void;
+  isAnimated(id: string): boolean;
+  /** Place an animated body. */
+  setPose(id: string, position: Vec3, quaternion?: { x: number; y: number; z: number; w: number }): void;
+  /** Take a body out of the world (burned away). */
+  remove(id: string): void;
+  /** The bridge burned: its deck and rails are gone. */
+  removeBridge(): void;
+  hasBridge(): boolean;
 }
 
 const P = TUNING.physics3d;
 
 /** Physics shapes for dynamic props; puddles have no body. */
 export function propIsDynamic(prop: PropDef): boolean {
-  return prop.shape !== 'puddle';
+  return prop.shape !== 'puddle' && prop.shape !== 'deadTree' && prop.shape !== 'bridge';
 }
 
 /** Resting height of a prop's centre above the ground. */
@@ -42,6 +52,8 @@ export function propCenterHeight(prop: PropDef): number {
     case 'barrel':
       return barrelHalfHeight(prop);
     case 'puddle':
+    case 'deadTree':
+    case 'bridge':
       return 0;
   }
 }
@@ -113,8 +125,49 @@ export function createPhysics(R: Rapier, arena: ArenaDef, terrain: Terrain): Are
     bodies.set(prop.id, body);
   }
 
+  const animated = new Set<string>();
+  let bridgeBody: RAPIER_NS.RigidBody | null = deckBody;
+
   return {
     world,
+    setAnimated: (id, on) => {
+      const body = bodies.get(id);
+      if (!body) return;
+      if (on) {
+        body.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
+        animated.add(id);
+      } else {
+        body.setBodyType(R.RigidBodyType.Dynamic, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        animated.delete(id);
+      }
+    },
+    isAnimated: (id) => animated.has(id),
+    setPose: (id, p, q) => {
+      const body = bodies.get(id);
+      if (!body) return;
+      if (animated.has(id)) {
+        body.setNextKinematicTranslation(p);
+        if (q) body.setNextKinematicRotation(q);
+      } else {
+        body.setTranslation(p, true);
+        if (q) body.setRotation(q, true);
+      }
+    },
+    remove: (id) => {
+      const body = bodies.get(id);
+      if (!body) return;
+      world.removeRigidBody(body);
+      bodies.delete(id);
+      animated.delete(id);
+    },
+    removeBridge: () => {
+      if (bridgeBody) world.removeRigidBody(bridgeBody);
+      bridgeBody = null;
+      for (const body of bodies.values()) body.wakeUp();
+    },
+    hasBridge: () => bridgeBody !== null,
     step: () => world.step(),
     stepMany: (n: number) => {
       for (let k = 0; k < n; k++) world.step();
@@ -151,6 +204,8 @@ function colliderFor(R: Rapier, prop: PropDef): RAPIER_NS.ColliderDesc {
     case 'barrel':
       return R.ColliderDesc.cylinder(barrelHalfHeight(prop), prop.size);
     case 'puddle':
+    case 'deadTree':
+    case 'bridge':
       return R.ColliderDesc.ball(0.01);
   }
 }

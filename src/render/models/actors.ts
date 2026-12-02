@@ -6,6 +6,7 @@ import { next, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { barrelHalfHeight, logRadius } from '../../physics/world';
 import { hashSeed, merge, part, prep } from '../geometry';
+import { deadTreeGeometry } from './nature';
 
 function makeRand(seed: number): () => number {
   let rng: RngState = seedRng(seed);
@@ -89,6 +90,13 @@ export function propGeometry(prop: PropDef): THREE.BufferGeometry {
       return barrelGeometry(prop);
     case 'puddle':
       return puddleGeometry(prop);
+    case 'deadTree': {
+      const g = deadTreeGeometry();
+      g.scale(prop.size * 1.2, prop.size, prop.size * 1.2);
+      return g;
+    }
+    case 'bridge':
+      return new THREE.BufferGeometry(); // drawn by buildBridge
   }
 }
 

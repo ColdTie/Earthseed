@@ -54,7 +54,8 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
   scene.add(mesh(buildGround(arena, terrain), mat.flat, 'ground', false, true));
   scene.add(mesh(buildSoil(arena, terrain), mat.flat, 'soil', false, false));
   scene.add(mesh(buildWater(arena, terrain), mat.water, 'water', false, true));
-  scene.add(mesh(buildBridge(arena, terrain), mat.flat, 'bridge'));
+  const bridgeMesh = mesh(buildBridge(arena, terrain), mat.flat, 'bridge');
+  scene.add(bridgeMesh);
   scene.add(mesh(buildHouses(arena, terrain), mat.flat, 'houses'));
   for (const trees of buildTrees(arena, terrain)) scene.add(trees);
   scene.add(buildCobbles(arena, terrain));
@@ -63,6 +64,10 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
   const props = new Map<string, THREE.Mesh>();
   const allProps = new Map<string, THREE.Mesh>();
   for (const prop of arena.props) {
+    if (prop.shape === 'bridge') {
+      allProps.set(prop.id, bridgeMesh);
+      continue;
+    }
     const m = mesh(propGeometry(prop), mat.flat, prop.id, prop.shape !== 'puddle', true);
     const ground = surfaceHeight(arena, terrain, prop.position);
     m.position.set(prop.position.x, prop.shape === 'puddle' ? ground + 0.03 : ground, prop.position.y);
