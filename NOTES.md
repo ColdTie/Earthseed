@@ -32,3 +32,11 @@ Ideas and loose ends kept out of the current milestone.
 - **Energy display test:** B cycles Bar / Glow / Both. Decide which reads best in playtesting, then remove the toggle.
 - **The ring will crowd as runes are added.** Nine runes fit easily. Past about 16 the ring will need paging or a second ring for targets, with recent and saved spells up front, as the spec asks.
 - **Untargeted "lift stone" at 0.5 power** lifts every stone in range about 3 m. Its upkeep can collapse a careless caster within two turns. That is good for teaching, but watch it in playtests.
+
+## From Milestone 4
+
+- **Throws land on their target whatever the power.** The engine moves a thrown object straight onto the victim; power only changes the cost and the impact. Real flight (and misses at low speed) can come with Rapier in Milestone 5.
+- **Clicking a target adds its rune.** After "push", clicking a rock adds `stone`. With a target rune but no click, the spell still hits everything in range, and the hint says so.
+- **One power setting for the whole spell**, matching the engine. Stacked verbs share it. If playtests want separate dials (heat a lot, throw gently), the engine needs a power per verb.
+- **Phones:** the tile is small, so targets are hard to tap. Consider pinch-zoom and a larger pick radius on touch screens.
+- **Highlight shells** use each mesh's own shape, so small rocks get thin outlines. If they are hard to see, add a ground ring under each candidate.

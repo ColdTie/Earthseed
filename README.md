@@ -8,7 +8,7 @@ The design spec and working rules live in [CLAUDE.md](CLAUDE.md). Ideas set asid
 
 ```bash
 npm ci             # install pinned dependencies
-npm run dev        # play: build spells on the circle, Space to cast, W to wait, B energy display
+npm run dev        # play: build spells, click targets to aim, [ ] power, Space to cast
 npm test           # unit tests
 npm run typecheck  # strict TypeScript check
 npm run build      # typecheck + production build
