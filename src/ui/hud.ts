@@ -3,12 +3,18 @@ import type { RuneRegistry } from '../data/runes';
 import type { CastParams, Encounter, WardType } from '../engine/types';
 import { kj } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
+import { targetCandidates, type Candidates } from '../engine/targeting';
+import type { VerbRune } from '../data/runes';
 import type { GameSession } from '../game/session';
 import { clear, el } from './dom';
 import { SpellBuilder } from './spellBuilder';
 import { SpellCircle } from './spellCircle';
 import { EnergyBar, PassiveIcons, SigilBar } from './panels';
 import type { SigilStore } from './sigilStore';
+import { PowerSlider } from './powerSlider';
+import { OverlapList, type OverlapItem } from './overlapList';
+import { clickCandidate, NO_TARGETING, syncTargeting, toParams, type Targeting } from './targeting';
+import { stepPower } from './power';
 
 export type EnergyDisplay = 'both' | 'bar' | 'glow';
 const DISPLAYS: EnergyDisplay[] = ['both', 'bar', 'glow'];
@@ -25,6 +31,14 @@ export class Hud {
   private display: EnergyDisplay = 'both';
   private preview: CastPreview | null = null;
   private message = '';
+  private power: number = TUNING.ui.defaultPower;
+  private targeting: Targeting = NO_TARGETING;
+  private cands: Candidates = { targets: [], aims: [], needsAim: false };
+  private readonly slider = new PowerSlider((p) => {
+    this.power = p;
+    this.refresh();
+  });
+  readonly overlap = new OverlapList();
 
   private readonly circle: SpellCircle;
   private readonly energy = new EnergyBar();
@@ -66,10 +80,10 @@ export class Hud {
     const tools = el('div', { class: 'tools' }, this.waitBtn, this.displayBtn);
     const bottom = el('div', { class: 'bottom' },
       energyBox,
-      el('div', { class: 'circle-wrap' }, this.circle.root),
+      el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root),
       el('div', { class: 'panel sigil-box' }, this.sigils.root),
     );
-    this.root.append(top, tools, bottom, this.result);
+    this.root.append(top, tools, bottom, this.result, this.overlap.root);
 
     this.displayBtn.addEventListener('click', () => this.cycleDisplay());
     this.waitBtn.addEventListener('click', () => this.wait());
@@ -87,15 +101,67 @@ export class Hud {
     return this.preview;
   }
 
+  /** Candidates, chosen targets and aim, for the scene highlight and picker. */
+  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null } {
+    const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0);
+    return {
+      active,
+      targets: this.cands.targets.map((c) => c.id),
+      aims: this.cands.aims,
+      chosen: [...this.targeting.targetIds, ...(this.targeting.aimAt ? [this.targeting.aimAt] : [])],
+      aimAt: this.targeting.aimAt,
+    };
+  }
+
   private params(): CastParams {
-    return { power: TUNING.ui.defaultPower, ...(this.wardType ? { wardType: this.wardType } : {}) };
+    return toParams(this.targeting, this.power, this.wardType);
+  }
+
+  private candidatesFor(b: SpellBuilder): Candidates {
+    return targetCandidates(this.session.state, this.session.playerId, b.runes, this.registry);
   }
 
   private setBuilder(b: SpellBuilder): void {
+    const before = this.builder;
     this.builder = b;
+    this.cands = this.candidatesFor(b);
+    this.targeting = syncTargeting(before, b, this.targeting, this.cands);
     if (!b.needsWardType) this.wardType = null;
     this.message = '';
+    this.overlap.hide();
     this.refresh();
+  }
+
+  /** A click on a scene candidate (from the picker or the overlap list). */
+  pick(id: string, shift = false): void {
+    if (!this.session.isPlayersTurn) return;
+    const r = clickCandidate(this.builder, this.targeting, this.cands, id, shift);
+    const before = this.builder;
+    this.builder = r.builder;
+    this.cands = this.candidatesFor(r.builder);
+    this.targeting = before === r.builder ? r.targeting : { ...r.targeting, aimAt: r.targeting.aimAt && this.cands.aims.includes(r.targeting.aimAt) ? r.targeting.aimAt : null };
+    this.refresh();
+  }
+
+  /** Several candidates under the cursor: let the player choose. */
+  showOverlap(ids: string[], x: number, y: number, shift: boolean): void {
+    const items: OverlapItem[] = ids.map((id) => this.describe(id));
+    this.overlap.show(items, x, y, (id) => this.pick(id, shift));
+  }
+
+  private describe(id: string): OverlapItem {
+    const c = this.session.state.casters.find((x) => x.id === id);
+    if (c) return { id, label: c.name, detail: 'aim', role: 'aim' };
+    const o = this.session.state.objects.find((x) => x.id === id);
+    const name = this.names.get(id) ?? id;
+    return { id, label: name, detail: o ? `${o.kind} · ${o.mass} kg` : '', role: 'target' };
+  }
+
+  private names = new Map<string, string>();
+
+  /** Display names for props (from the arena data). */
+  setNames(names: ReadonlyMap<string, string>): void {
+    this.names = new Map(names);
   }
 
   addRune(id: string): void {
@@ -115,6 +181,8 @@ export class Hud {
     }
     this.builder = this.builder.clear();
     this.wardType = null;
+    this.targeting = NO_TARGETING;
+    this.cands = this.candidatesFor(this.builder);
     this.message = `Cast "${label}".`;
     this.refresh();
   }
@@ -137,6 +205,17 @@ export class Hud {
   private onKey(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement) return;
     const k = e.key;
+    if (this.overlap.key(k)) return;
+    if (k === '[' || k === ']') {
+      this.power = stepPower(this.power, k === ']' ? 1 : -1);
+      this.refresh();
+      return;
+    }
+    if (k === 'Escape' && (this.targeting.targetIds.length > 0 || this.targeting.aimAt)) {
+      this.targeting = NO_TARGETING;
+      this.refresh();
+      return;
+    }
     if (k === ' ') {
       e.preventDefault();
       this.cast();
@@ -165,11 +244,15 @@ export class Hud {
   refresh(): void {
     const state = this.session.state;
     const player = this.session.player;
+    this.cands = this.candidatesFor(this.builder);
+    this.targeting = syncTargeting(this.builder, this.builder, this.targeting, this.cands);
     const ready = this.builder.isValid && (!this.builder.needsWardType || this.wardType !== null);
     this.preview = ready && this.session.isPlayersTurn ? this.session.preview(this.builder.runes, this.params()) : null;
     const canCast = !!this.preview?.ok && this.session.isPlayersTurn;
 
-    this.circle.update(this.builder, this.preview, this.wardType, canCast, performance.now() / 1000);
+    this.circle.update(this.builder, this.preview, this.wardType, canCast, performance.now() / 1000, this.hint());
+    const verb = this.builder.runes.map((id) => this.registry.get(id)).find((r): r is VerbRune => r?.type === 'verb' && r.power.unit !== 'none') ?? null;
+    this.slider.update(this.session.isPlayersTurn ? verb : null, this.power, this.preview?.ok ? this.preview.payNow : null);
     this.energy.update(player, this.preview);
     this.passives.update(player, this.preview?.ok ? this.preview.price.total : 0);
     this.sigils.update(this.store.list(), this.builder.isValid);
@@ -182,6 +265,24 @@ export class Hud {
     this.root.dataset.display = this.display;
     this.root.classList.toggle('locked', !this.session.isPlayersTurn);
     (this.waitBtn as HTMLButtonElement).disabled = !this.session.isPlayersTurn;
+  }
+
+  /** One short line for the circle centre: what to do next, or what the spell will cause. */
+  private hint(): string | null {
+    if (!this.session.isPlayersTurn || this.builder.isEmpty) return null;
+    if (this.cands.needsAim && !this.targeting.aimAt) return 'click a mage to aim';
+    const p = this.preview;
+    if (p?.ok) {
+      const ko = p.knockouts.find((k) => k.id !== this.session.playerId);
+      if (ko) {
+        const name = this.session.state.casters.find((c) => c.id === ko.id)?.name ?? ko.id;
+        return ko.reason === 'offTile' ? `${name} off the edge!` : `${name} collapses!`;
+      }
+    }
+    if (this.builder.isValid && this.targeting.targetIds.length === 0 && this.cands.targets.length > 1 && !this.cands.needsAim) {
+      return `all ${this.cands.targets.length} in range · click to choose`;
+    }
+    return null;
   }
 
   private renderHeld(sustained: Encounter['casters'][number]['sustained']): void {

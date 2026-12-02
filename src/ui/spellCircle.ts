@@ -63,7 +63,7 @@ export class SpellCircle {
     this.root.append(this.center);
   }
 
-  update(builder: SpellBuilder, preview: CastPreview | null, wardType: WardType | null, canCast: boolean, time: number): void {
+  update(builder: SpellBuilder, preview: CastPreview | null, wardType: WardType | null, canCast: boolean, time: number, hint: string | null = null): void {
     const allowed = new Set(builder.allowed);
     const chosen = new Set(builder.runes);
     for (const [id, g] of this.runeEls) {
@@ -101,12 +101,16 @@ export class SpellCircle {
         ? `then ${kj(preview.price.spread.perTurn)} × ${preview.price.spread.turns - 1} turns`
         : preview.refund > 0 ? `+${kj(preview.refund)} back` : '';
       if (sub) this.center.append(svg('text', { x: c, y: y + 20, class: 'center-sub refund', text: sub }));
-    } else if (preview && !preview.ok) {
+    } else if (preview && !preview.ok && !hint) {
       this.center.append(svg('text', { x: c, y, class: 'center-sub warn', text: shortError(preview.error) }));
     } else if (!builder.isValid) {
       this.center.append(svg('text', { x: c, y, class: 'center-sub', text: builder.needsWardType ? 'choose a ward' : 'add a target' }));
     }
 
+    if (hint) {
+      const danger = hint.endsWith('!');
+      this.center.append(svg('text', { x: c, y: y + (preview?.ok ? 40 : 0) + (builder.needsWardType ? 0 : 0), class: `center-sub ${danger ? 'warn' : 'hint'}`, text: hint }));
+    }
     if (canCast) {
       const btn = svg('g', { class: 'cast-btn', transform: `translate(${c} ${c + 66})`, role: 'button', 'aria-label': 'Cast' });
       btn.append(svg('rect', { x: -44, y: -15, width: 88, height: 30, rx: 15 }), svg('text', { y: 5, text: 'cast · space' }));
