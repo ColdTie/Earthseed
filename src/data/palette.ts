@@ -40,6 +40,8 @@ export const PALETTE = {
   robeAdd: '#9a7b4f',
   hat: '#3e3a35',
 
+  glow: '#ffc96b',
+
   // Lighting
   sky: '#fff1d6',
   groundBounce: '#6b6a3e',

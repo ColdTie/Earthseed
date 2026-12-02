@@ -5,6 +5,8 @@ export type CostModel = 'lift' | 'kinetic' | 'thermal' | 'stop' | 'ward';
 interface RuneBase {
   id: string;
   word: string; // English word shown under the glyph
+  /** Original stroke glyph: SVG path data in a 24×24 box. */
+  glyph: string;
   flavor?: string; // optional spoken word
 }
 
@@ -41,32 +43,32 @@ export type RuneDef = VerbRune | TargetRune | ModifierRune;
 
 export const RUNES: RuneDef[] = [
   {
-    id: 'lift', type: 'verb', word: 'lift', flavor: 'Vara',
+    id: 'lift', type: 'verb', word: 'lift', flavor: 'Vara', glyph: 'M12 21V4 M6 10l6-6 6 6 M8 21h8',
     costModel: 'lift', power: { min: 0.5, max: 6, unit: 'm' }, onCaster: 'body', sustained: true, targets: 'required',
   },
   {
-    id: 'push', type: 'verb', word: 'push', flavor: 'Pato',
+    id: 'push', type: 'verb', word: 'push', flavor: 'Pato', glyph: 'M4 6v12 M4 12h15 M13 6l6 6-6 6',
     costModel: 'kinetic', power: { min: 2, max: 40, unit: 'm/s' }, onCaster: 'body', targets: 'optional', noTarget: 'air',
   },
   {
-    id: 'heat', type: 'verb', word: 'heat', flavor: 'Vecta',
+    id: 'heat', type: 'verb', word: 'heat', flavor: 'Vecta', glyph: 'M12 3l6 9-6 9-6-9z M12 9v7 M9 13l3 3 3-3',
     costModel: 'thermal', power: { min: 1, max: 150, unit: '°C' }, heatSign: 1, onCaster: 'elemental', targets: 'required',
   },
   {
-    id: 'cool', type: 'verb', word: 'cool', flavor: 'Apso',
+    id: 'cool', type: 'verb', word: 'cool', flavor: 'Apso', glyph: 'M12 3v18 M4.5 7.5l15 9 M19.5 7.5l-15 9 M9 4l3 2 3-2',
     costModel: 'thermal', power: { min: 1, max: 150, unit: '°C' }, heatSign: -1, onCaster: 'elemental', targets: 'required',
   },
   {
-    id: 'stop', type: 'verb', word: 'stop', flavor: 'Hya',
+    id: 'stop', type: 'verb', word: 'stop', flavor: 'Hya', glyph: 'M4 12h16 M8 5v14 M16 5v14',
     costModel: 'stop', power: { min: 0, max: 0, unit: 'none' }, onCaster: 'body', targets: 'required',
   },
   {
-    id: 'block', type: 'verb', word: 'block', flavor: 'Altu',
+    id: 'block', type: 'verb', word: 'block', flavor: 'Altu', glyph: 'M12 3l8 4v7l-8 7-8-7V7z M12 7v10',
     costModel: 'ward', power: { min: 1_000, max: 40_000, unit: 'J' }, onCaster: 'body', targets: 'none', noTarget: 'ward',
   },
-  { id: 'stone', type: 'target', word: 'stone', flavor: 'Calcus', matches: ['stone'] },
-  { id: 'water', type: 'target', word: 'water', flavor: 'Laqwa', matches: ['water'] },
-  { id: 'slowly', type: 'modifier', word: 'slowly', flavor: 'Ala', effect: 'spread' },
+  { id: 'stone', type: 'target', word: 'stone', flavor: 'Calcus', glyph: 'M12 3l7 9-7 9-7-9z M8 12h8', matches: ['stone'] },
+  { id: 'water', type: 'target', word: 'water', flavor: 'Laqwa', glyph: 'M3 9l4.5-3 4.5 3 4.5-3 4.5 3 M3 16l4.5-3 4.5 3 4.5-3 4.5 3', matches: ['water'] },
+  { id: 'slowly', type: 'modifier', word: 'slowly', flavor: 'Ala', glyph: 'M12 3v18 M12 7L7 10 M12 12l5 3 M12 17l-4 3', effect: 'spread' },
 ];
 
 export type RuneRegistry = ReadonlyMap<string, RuneDef>;

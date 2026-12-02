@@ -110,6 +110,20 @@ export const TUNING = {
     dropHeight: 0.05, // m above the ground when spawned
   },
 
+  /** HUD and spell UI. */
+  ui: {
+    defaultPower: 0.5, // until the power slider (Milestone 4)
+    ringRadius: 150, // SVG units in a 400×400 circle
+    runeRadius: 24,
+    groupGapDeg: 22, // gap between verb, target and modifier arcs
+    flickerHz: 3, // cost preview and Drained glow flicker
+    glowMin: 0.15,
+    glowMax: 1.6,
+    glowFlickerDepth: 0.45,
+    feedLines: 3,
+    maxSigils: 9,
+  },
+
   rounds: {
     count: 3,
     winMargin: 0.15, // energy-share lead needed to win after the last round
