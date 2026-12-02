@@ -203,8 +203,10 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 
 ### 6.2 Breaking a mind
 
-- Unlocked later in the story. If the player wins a mind duel against an enemy whose mind is open (Drained), that enemy's mind **breaks**.
-- The player can then pay for any spell with the broken enemy's energy instead of their own.
+- Unlocked later in the story. Once learned, every mind duel the player wins **breaks** the loser's mind.
+- For a few turns (tuning value), the player can pay for any spell with the broken enemy's energy instead of their own. Then the break wears off.
+- The player may drain a broken enemy to zero, which knocks them out (or kills them in lethal encounters).
+- The player always chooses exactly which source to draw from; draws never spill onto allies.
 - Each draw from a person uses the same hidden death roll as other sources and adds heavily to life debt.
 - Only the player can do this. Enemies react with fear and confusion when they see it.
 
@@ -230,7 +232,7 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 - Each side's strength is committed energy plus current Guard. Higher strength wins. Both pay what they committed.
 - The loser's **intent is revealed**: their planned move shows unblurred on the turn timeline. A tie reveals nothing.
 - Energy committed to a duel does not trigger Quick Recovery.
-- Once the player has learned it (see 6.2), winning a duel against an open mind breaks that mind.
+- Once the player has learned it (see 6.2), winning a duel also breaks the loser's mind for a few turns.
 - The tension: committing a lot can Drain you, which opens your mind and lowers your Guard for the next duel or scry.
 
 ---
