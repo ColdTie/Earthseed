@@ -129,6 +129,11 @@ export const TUNING = {
     ghostDash: 0.25, // m
     flingAngleDeg: 30, // launch angle for an unaimed throw ghost
     flingMaxRange: 30, // m
+    animThrow: 0.7, // s
+    animLift: 0.6,
+    animSlide: 0.55,
+    animTopple: 0.9,
+    animBurnAway: 0.8,
   },
 
   /** The world reacting to spells (Milestone 5). */

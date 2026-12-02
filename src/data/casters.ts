@@ -15,9 +15,9 @@ export const SAMPLE_ENCOUNTER: EncounterSetup = {
   objects: [
     ...arenaObjects(VILLAGE),
     // Worn metal: heating it is the efficient way to use heat (spec 4.4).
-    { id: 'player-bracelet', name: "Wren's silver bracelet", kind: 'metal', material: 'silver', mass: 0.04, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'player' },
-    { id: 'wild-necklace', name: "Wildcaster's iron torc", kind: 'metal', material: 'iron', mass: 0.15, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'wild' },
-    { id: 'add-buckle', name: "hedge mage's belt buckle", kind: 'metal', material: 'iron', mass: 0.09, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'add' },
+    { id: 'player-bracelet', name: 'silver bracelet', kind: 'metal', material: 'silver', mass: 0.04, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'player' },
+    { id: 'wild-necklace', name: 'iron torc', kind: 'metal', material: 'iron', mass: 0.15, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'wild' },
+    { id: 'add-buckle', name: 'belt buckle', kind: 'metal', material: 'iron', mass: 0.09, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'add' },
   ],
   river: arenaRiver(VILLAGE),
 };

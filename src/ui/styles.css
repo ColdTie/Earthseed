@@ -185,3 +185,5 @@
   .power-readout { min-width: 0; font-size: 12px; }
   .power-label { display: none; }
 }
+
+.soaked-chip { font-size: 12px; background: rgba(142, 197, 216, 0.25); border: 1px solid rgba(80, 140, 165, 0.5); color: #2f5e70; border-radius: 8px; padding: 4px 8px; }

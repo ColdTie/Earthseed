@@ -9,7 +9,7 @@ import { materials } from './materials';
 import { buildGround, buildSoil, buildWater } from './models/tile';
 import { buildBridge, buildHouses } from './models/structures';
 import { buildCobbles, buildDecor, buildTrees } from './models/nature';
-import { mageGeometry, propGeometry } from './models/actors';
+import { mageGeometry, propGeometry, wornItemMesh } from './models/actors';
 import { buildLights } from './lights';
 
 export interface ArenaView {
@@ -31,19 +31,6 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, name: string, cast
   m.castShadow = cast;
   m.receiveShadow = receive;
   return m;
-}
-
-/** Move mages to their engine positions; knocked-out mages tip over. Reads state only. */
-export function updateMages(view: ArenaView, arena: ArenaDef, terrain: Terrain, encounter: Encounter): void {
-  for (const c of encounter.casters) {
-    const m = view.mages.get(c.id);
-    if (!m) continue;
-    const onTile = Math.abs(c.position.x) <= arena.tile.width / 2 && Math.abs(c.position.y) <= arena.tile.depth / 2;
-    const ground = onTile ? surfaceHeight(arena, terrain, c.position) : -arena.tile.soilDepth - 2;
-    m.position.set(c.position.x, ground, c.position.y);
-    m.visible = onTile;
-    m.rotation.z = c.knockedOut === 'collapse' ? Math.PI / 2.2 : 0;
-  }
 }
 
 /** Build the whole diorama from arena data plus the encounter's casters. */
@@ -87,6 +74,16 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
     m.rotation.y = c.position.x < 0 ? Math.PI / 2 : -Math.PI / 2;
     mages.set(c.id, m);
     scene.add(m);
+  }
+
+  // Worn metal sits on its wearer and can be highlighted and picked.
+  for (const o of encounter.objects) {
+    if (!o.wornBy) continue;
+    const wearer = mages.get(o.wornBy);
+    if (!wearer) continue;
+    const item = wornItemMesh(o.id, o.material);
+    wearer.add(item);
+    allProps.set(o.id, item);
   }
 
   const extent = Math.max(arena.tile.width, arena.tile.depth) * 0.75;

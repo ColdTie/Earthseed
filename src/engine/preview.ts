@@ -60,6 +60,7 @@ export function previewCast(
   const flings: { id: string; speed: number }[] = [];
   const lifts: { id: string; height: number }[] = [];
   for (const o of copy.objects) {
+    if (o.wornBy) continue; // jewelry just rides along with its wearer
     const was = state.objects.find((x) => x.id === o.id)!;
     if (was.position.x !== o.position.x || was.position.y !== o.position.y) moves.push({ id: o.id, from: { ...was.position }, to: { ...o.position } });
     if (o.speed > was.speed) flings.push({ id: o.id, speed: o.speed });

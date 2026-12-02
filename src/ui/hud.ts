@@ -273,6 +273,11 @@ export class Hud {
     if (this.cands.needsAim && !this.targeting.aimAt) return 'click a mage to aim';
     const p = this.preview;
     if (p?.ok) {
+      const dunk = p.plunges.find((id) => id !== this.session.playerId);
+      if (dunk) {
+        const name = this.session.state.casters.find((c) => c.id === dunk)?.name ?? dunk;
+        return `${name} into the river!`;
+      }
       const ko = p.knockouts.find((k) => k.id !== this.session.playerId);
       if (ko) {
         const name = this.session.state.casters.find((c) => c.id === ko.id)?.name ?? ko.id;
@@ -287,6 +292,9 @@ export class Hud {
 
   private renderHeld(sustained: Encounter['casters'][number]['sustained']): void {
     clear(this.held);
+    if (this.session.player.soakedTurns > 0) {
+      this.held.append(el('div', { class: 'soaked-chip', title: 'Dunked in the river: spells waste more this turn', text: 'Soaked · spells waste more this turn' }));
+    }
     for (const s of sustained) {
       const btn = el('button', { class: 'held-chip', type: 'button', title: 'Release this spell' }, `holding "${s.label}" · −${kj(s.upkeep)}/turn · release`);
       btn.addEventListener('click', () => this.session.release(s.id));

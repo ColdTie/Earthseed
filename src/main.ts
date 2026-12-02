@@ -14,7 +14,11 @@ import './ui/styles.css';
 import { buildTerrain } from './world/layout';
 import { createPhysics } from './physics/world';
 import { createRenderer } from './render/renderer';
-import { buildScene, updateMages } from './render/scene';
+import { buildScene } from './render/scene';
+import { syncWorn } from './engine';
+import { Animator } from './render/animator';
+import { Effects } from './render/effects';
+import { WardShells } from './render/wardShells';
 import { CameraRig } from './render/camera';
 import { syncProps } from './render/sync';
 
@@ -28,6 +32,7 @@ declare global {
       render(): void;
       session: GameSession;
       screenOf(id: string): { x: number; y: number } | null;
+      place(id: string, x: number, y: number): void;
       drawCalls(): number;
       frameTime(frames?: number): number;
     };
@@ -66,6 +71,10 @@ async function start(): Promise<void> {
   const highlighter = new Highlighter(view);
   const ghost = new Ghost(VILLAGE, terrain, view);
   view.scene.add(ghost.group);
+  const animator = new Animator(VILLAGE, terrain, view, physics);
+  const effects = new Effects(VILLAGE, terrain, view);
+  view.scene.add(effects.group);
+  const wards = new WardShells(view);
 
   const candidatesOnScreen = () => {
     const t = hud.targetingView;
@@ -93,8 +102,15 @@ async function start(): Promise<void> {
       physics.step();
       acc -= step;
     }
+    animator.update(session.state, dt);
+    if (animator.pending.length > 0) {
+      const changes = animator.pending.splice(0);
+      effects.trigger(changes, session.state);
+      wards.trigger(changes);
+    }
     syncProps(physics, view.props);
-    updateMages(view, VILLAGE, terrain, session.state);
+    effects.update(session.state, now / 1000, dt);
+    wards.update(session.state, dt);
     const p = hud.currentPreview;
     glow.update(session.state, now / 1000, hud.energyDisplay !== 'bar', p?.ok ? { casterId: session.playerId, drop: p.energyBefore - p.energyAfter } : null);
     const t = hud.targetingView;
@@ -116,6 +132,15 @@ async function start(): Promise<void> {
     zoom: (f) => rig.zoomBy(f),
     render,
     session,
+    place: (id, x, y) => {
+      // Debug only: move a mage for screenshots and checks.
+      const c = session.state.casters.find((m) => m.id === id);
+      if (!c) return;
+      c.position = { x, y };
+      syncWorn(session.state);
+      animator.reset();
+      hud.refresh();
+    },
     screenOf: (id) => {
       const t = hud.targetingView;
       const pts = projectCandidates(view, rig.camera, renderer.domElement, [id], t.aims.includes(id) ? [id] : []);

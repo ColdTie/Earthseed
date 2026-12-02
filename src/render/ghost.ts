@@ -79,6 +79,17 @@ export class Ghost {
         const danger = out.has(m.id);
         paths.push({ pts: slidePath(from, to), danger });
         this.copyOf(mage, to, danger ? this.red : this.amber, copy++);
+      } else if (state.objects.find((o) => o.id === m.id)?.fallLength) {
+        // A toppling tree: show where it will lie.
+        const o = state.objects.find((x) => x.id === m.id)!;
+        const len = o.fallLength ?? 0;
+        const dx = m.to.x - m.from.x;
+        const dy = m.to.y - m.from.y;
+        const l = Math.hypot(dx, dy) || 1;
+        const tip = { x: m.from.x + (dx / l) * len, y: m.from.y + (dy / l) * len };
+        paths.push({ pts: slidePath({ ...from, y: from.y + 0.1 }, { x: tip.x, y: this.ground(tip) + 0.1, z: tip.y }), danger: false });
+        this.marker.position.set(tip.x, this.ground(tip) + 0.05, tip.y);
+        this.marker.visible = true;
       } else {
         const fling = preview.flings.find((f) => f.id === m.id);
         const speed = fling?.speed ?? 15;

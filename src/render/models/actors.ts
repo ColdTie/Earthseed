@@ -119,3 +119,30 @@ export function mageGeometry(caster: Pick<Caster, 'side' | 'id'>, isAdd = false)
 }
 
 export { prep };
+
+/** A small worn metal item placed on a mage by its id (bracelet, necklace or torc, buckle). */
+export function wornItemMesh(id: string, material: string): THREE.Mesh {
+  const color = material === 'silver' ? PALETTE.silver : PALETTE.iron;
+  const mat = new THREE.MeshStandardMaterial({ color, flatShading: true, metalness: 0.6, roughness: 0.35, emissive: '#000000' });
+  let geo: THREE.BufferGeometry;
+  let at: [number, number, number];
+  let rot: [number, number, number] = [0, 0, 0];
+  if (/bracelet/.test(id)) {
+    geo = new THREE.TorusGeometry(0.075, 0.025, 5, 10);
+    at = [0.3, 0.66, 0.1];
+    rot = [Math.PI / 2, 0, 0.3];
+  } else if (/buckle/.test(id)) {
+    geo = new THREE.BoxGeometry(0.14, 0.1, 0.05);
+    at = [0, 0.62, 0.27];
+  } else {
+    geo = new THREE.TorusGeometry(0.14, 0.03, 5, 12);
+    at = [0, 1.04, 0];
+    rot = [Math.PI / 2, 0, 0];
+  }
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(...at);
+  m.rotation.set(...rot);
+  m.name = id;
+  m.castShadow = false;
+  return m;
+}

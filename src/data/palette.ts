@@ -42,6 +42,14 @@ export const PALETTE = {
 
   glow: '#ffc96b',
   danger: '#d2452c',
+  flame: '#ff7417',
+  flameCore: '#ffae3d',
+  ice: '#dceff5',
+  silver: '#d9dde0',
+  iron: '#6f6a64',
+  wardObject: '#b9c7d3',
+  wardElemental: '#f08a4b',
+  wardBody: '#a68ad8',
 
   // Lighting
   sky: '#fff1d6',

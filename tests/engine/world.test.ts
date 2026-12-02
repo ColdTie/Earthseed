@@ -190,7 +190,7 @@ describe('ice', () => {
     expect(d(iced)).toBeGreaterThan(d(grass) * 3);
   });
   it('freezing a thin puddle is a big but possible spell', () => {
-    const pv = previewCast(village(), 'player', ['cool', 'water'], { power: 0.2, targetIds: ['puddle-1'] });
+    const pv = previewCast(village(), 'player', ['cool', 'water'], { power: 0.2, targetIds: ['puddle-2'] });
     const max = mage(village(), 'player').maxEnergy;
     expect(pv.ok && pv.price.total).toBeGreaterThan(max * 0.25);
     expect(pv.ok && pv.price.total).toBeLessThan(max);
