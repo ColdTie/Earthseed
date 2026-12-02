@@ -60,3 +60,19 @@ Ideas and loose ends kept out of the current milestone.
 - **The scry preview shows the reach before the roll.** A spend right at a threshold can come up one layer short. That is the hidden roll working as intended, but it could feel unfair. Consider showing "likely" versus "certain".
 - **The hedge mage is timid:** cheap pokes and blocks only.
 - **AI profiles live in `src/data/enemies.ts`.** Add new enemy types there.
+
+## Fix pass (after playtesting the live build)
+
+Agreed with Steve, in this order:
+
+1. **Movement.** Done.
+2. **Ward weight.** While a ward is up, physical wards (object, body) slow your energy regen and elemental wards lower your Guard. Warding becomes a trade-off, and stalled fights get shorter.
+3. **The sword.** A magical blade carved with protection runes: many small wards that guard it against being manipulated by other mages (heated, pulled, frozen). Its pommel gem pays for those wards (ward source: gem). Draining or stealing the gem leaves the sword open. Add a physical sword strike (½mv², blocked by object wards, needs to be close).
+4. **Air push.** It is still the strongest move. Since movement arrived, enemies step back after each push, so pushing alone no longer wins, but decide whether body wards should catch it.
+5. **Fights end decisively.** Sudden death still drags on when everyone just pokes.
+6. **Clearer hit feedback.** Floating numbers, and a one-line "why".
+
+Movement notes:
+- Clicking the ground with no spell being built walks there. Right-click backs out one level (overlap list, then targets, then spell, then scry panel). The circle has ↶ undo and × clear buttons.
+- The AI judges spots by what it can do from there, plus edge and river danger and its range preference. River danger uses its own short scale (1 m), so mages don't shun the whole middle of the map.
+- Ground picking only counts upward-facing surfaces, and only the bridge deck, not the top of a rail.
