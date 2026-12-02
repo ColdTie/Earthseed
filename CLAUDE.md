@@ -63,9 +63,9 @@ This file is the source of truth. If anything here conflicts with older notes, t
 | --- | --- |
 | Genre | Turn based tactical magic duels inside a short story campaign |
 | Encounters | The player mage vs 1 to 2 enemy mages, plus adds (weaker minions) |
-| Turns | Initiative order like BG3 or D&D. Each character acts on its own turn. |
+| Turns | Initiative order like BG3 or D&D (d20 + Fitness). Each character takes exactly one action on its turn: cast one spell, release a held spell, or pass. |
 | Dice | Hidden rolls (not shown to the player) for ward strength checks, drain outcomes, scrying results |
-| Rounds | Usually 3 rounds. On a draw, keep going until someone is knocked out. |
+| Rounds | Usually 3 rounds. After round 3, a side with a clear energy lead (set margin) wins. Otherwise sudden death: keep going until someone is knocked out. |
 | Win | Knock out: energy drained to collapse, pushed off the tile, or otherwise incapacitated |
 | View | Isometric, using an orthographic 3D camera |
 | Platform | Browser |
@@ -114,7 +114,7 @@ Costs come from physics, then multiply by inefficiency.
 
 ### 3.4 Per turn budget and recovery
 
-- Each turn has an energy budget (tiers TBD, configurable).
+- No per-turn energy cap for now: one action per turn already limits spending. A config slot is kept in case playtesting needs one.
 - Small regen each turn, plus sources on the map.
 
 ### 3.5 Overcasting and sustained spells
@@ -172,7 +172,10 @@ Before round 1, every mage spends a ward budget to set defensive wards.
 
 - A ward costs energy to set, then drains only when it stops something.
 - Each ward has a strength pool. A hit drains the pool first, then the ward's source (caster or gem).
+- A caster pays for their ward only down to their low line; a ward can never drain its caster into collapse.
 - If neither can pay, the ward breaks and the rest of the hit goes through.
+- A rock or heat that gets through drains the target's energy (scaled by a tuning factor). A push that gets through shoves them.
+- `block` cast in combat raises a lasting ward on the caster's own turn. It is not a reaction.
 - Each ward guards one kind of threat.
 
 | Ward | Stops | Does not stop |
@@ -331,10 +334,9 @@ Do one milestone per session. Each must leave the game runnable and tests green.
 
 ## 13. Open questions
 
-- Energy per turn: how many tiers, and how big?
 - Passive numbers: thresholds, refund size, Rebound boost and duration, cooldowns.
+- Energy scale: real heat costs dwarf motion costs (heating a bucket of water costs far more than a caster holds). Keep real physics and accept heat as rare, or add a separate tuning factor for heat?
 - Knockout: what counts besides collapse and falling off the tile?
-- Block: lasting ward cast on your turn, or also a reaction?
 - Do wordless casting or true names exist in this world?
 - Project name.
 
