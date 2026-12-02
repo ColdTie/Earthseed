@@ -27,7 +27,7 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
   },
   hedgeMage: {
     id: 'hedgeMage',
-    costWeight: 1.3,
+    costWeight: 0.9,
     safety: 0.1,
     templates: ['throwStone', 'airPush', 'heatMetal', 'block', 'release', 'wait'],
     wards: [{ type: 'object', share: 0.9 }],

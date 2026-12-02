@@ -50,3 +50,13 @@ Ideas and loose ends kept out of the current milestone.
 - **Physics shows the result; the engine decides it.** A thrown rock flies along the ghost arc and then settles under physics, so where it ends up on screen can differ a little from its engine position.
 - **Flames, splashes and drips are simple placeholders.** Proper effects come in Milestone 9.
 - **A debug hook, `__magic.place(id, x, y)`,** moves a mage. It exists for screenshots and checks only.
+
+## From Milestone 6
+
+- **Air push is the strongest move, and nothing blocks it.** The spec says no ward stops an air push, and mages can't move, so a push race decides many fights. Options: let the body ward also catch air aimed at you, add a brace or anchor rune, or make each shove cost more. Needs a decision.
+- **Regen outpaces chip damage.** With about 6 kJ back each turn, small pokes never finish a fight, so sudden death can last forever if nobody pushes. Consider a round limit, growing costs in sudden death, or less regen.
+- **Enemies spam the best-value move.** Right now that's heating your bracelet (about 1.6 kJ for 2 kJ of damage) until you raise an elemental ward. Add some variety (a penalty for repeating a move) if it feels samey.
+- **Worn metal cools back to body heat after it hits.** One hit per spell, never a build-up. Otherwise a bracelet could be heated to 2,000 °C over a few turns.
+- **The scry preview shows the reach before the roll.** A spend right at a threshold can come up one layer short. That is the hidden roll working as intended, but it could feel unfair. Consider showing "likely" versus "certain".
+- **The hedge mage is timid:** cheap pokes and blocks only.
+- **AI profiles live in `src/data/enemies.ts`.** Add new enemy types there.

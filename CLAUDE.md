@@ -236,11 +236,19 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 
 ### 7.2 Scrying
 
-- Scrying spends energy against the target's Guard. Each step of Guard the spend beats reveals one more layer, in order: wards, energy, intent, stats and passives.
+- Scrying spends energy against the target's Guard. Each step of Guard the spend beats reveals one more layer, in order: ward strength, energy, intent, stats and passives. A hidden roll makes the spend waver a little.
+- Scrying costs energy but not your turn, at most once per turn.
+- What you learn lasts while it stays true: ward strength and stats for the fight, energy for the round, intent until that mage acts.
 - An open (Drained) mind has less Guard, so the same spend reveals more.
 - Enemies glow according to their energy. A mage guarding their mind (defensive or support role) has high Guard and dims their glow.
 
-### 7.3 Mind duels
+### 7.3 Enemy intent
+
+- At the start of every round, each enemy commits to one move (shown blurred on the turn timeline). On its turn it does exactly that, unless the move has become impossible, in which case it chooses again.
+- Enemies choose by the same preview the player sees: damage, knockouts and shoves toward the edge or the river, against what it costs them. They keep a safety margin above their low line and never pick a move that collapses them.
+- Chapter 1 enemies do not scry the player.
+
+### 7.4 Mind duels
 
 - At close range, a caster can start a mind duel. Mind duels arrive in chapter 3. Both sides secretly commit energy at once.
 - Each side's strength is committed energy plus current Guard. Higher strength wins. Both pay what they committed.
