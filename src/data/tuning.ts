@@ -16,7 +16,7 @@ export const TUNING = {
      * motion costs (a bucket of water vs. a thrown rock), so heat gets its own dial.
      * 1 = real physics.
      */
-    heatScale: 0.01,
+    heatScale: 0.1,
   },
 
   energy: {

@@ -143,6 +143,7 @@ Starting runes:
 | block | verb | Create a ward |
 | stone | target | Rocks and boulders |
 | water | target | River, puddles, barrels |
+| metal | target | Worn items (necklaces, bracelets, buckles, gem settings) and metal objects. Arrives with Milestone 5. |
 | slowly | modifier | Lower draw rate, spread cost over time |
 
 Many more runes will be added. The rune system must be data driven (one definition per rune) so adding one is a data change, not a code change.
@@ -159,7 +160,14 @@ Many more runes will be added. The rune system must be data driven (one definiti
 
 - Vague spells take the broadest reading ("heat water" heats all nearby water). There are no misfires: a spell always does what it says.
 
-### 4.4 Saved and custom spells
+### 4.4 Heating worn metal
+
+- Metal needs little energy per degree, and jewelry is light, so heating what an enemy wears is far cheaper than heating the enemy. This is the efficient way to use heat.
+- Enemies wear metal items (necklaces, bracelets, buckles, gem settings), targeted with the `metal` rune.
+- Heating or cooling a worn item counts as heat aimed at the wearer's body: the elemental ward takes it first.
+- Whatever gets through drains the wearer once, when the spell lands. There is no burn over time.
+
+### 4.5 Saved and custom spells
 
 - Players can save rune combos as named sigils and reuse them.
 - Late in the campaign, players can invent new spells by combining effects freely.
