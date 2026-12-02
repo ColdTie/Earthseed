@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import type { Caster } from './types';
-import { isDrained, recoveryLine } from './energy';
+import { guardWeight, isDrained, recoveryLine } from './energy';
 
 const P = TUNING.passives;
 
@@ -71,7 +71,7 @@ export function composureKeepShare(caster: Caster): number {
 
 /** Current mind defense. Drained (open) minds keep only the Composure share. */
 export function guard(caster: Caster): number {
-  const g = baseGuard(caster);
+  const g = baseGuard(caster) * (1 - guardWeight(caster));
   return isDrained(caster) ? g * composureKeepShare(caster) : g;
 }
 

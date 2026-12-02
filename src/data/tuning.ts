@@ -73,6 +73,14 @@ export const TUNING = {
     setupWaste: 1.5, // energy paid per joule of ward pool
   },
 
+  /** Ward weight (fix pass): standing wards cost something while they are up. */
+  wardWeight: {
+    regenCutPerShare: 1.5, // physical ward strength (as a share of max energy) × this = share of regen lost
+    regenCutMax: 0.8, // regen never drops by more than this
+    guardCutPerShare: 2.0, // elemental ward strength (share of max energy) × this = share of Guard lost
+    guardCutMax: 0.6,
+  },
+
   hits: {
     energyFactor: 3.0, // energy lost per joule of hit that gets through (the body pays to absorb the blow)
   },

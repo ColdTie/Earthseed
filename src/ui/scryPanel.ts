@@ -2,6 +2,7 @@ import { TUNING } from '../data/tuning';
 import type { Encounter } from '../engine/types';
 import { kj } from '../engine/log';
 import { baseGuard, composureKeepShare, guard, quickRecoveryShare, reboundWasteCut } from '../engine/passives';
+import { guardWeight, isDrained, regenFor, regenWeight } from '../engine/energy';
 import { canScry, knownLayers, LAYERS, layersFor, scryCost } from '../engine/scry';
 import type { GameSession } from '../game/session';
 import { clear, el } from './dom';
@@ -21,7 +22,9 @@ export class ScryPanel {
   private readonly body = el('div', { class: 'scry-body' });
 
   constructor(private readonly session: GameSession, private readonly onChange: () => void) {
-    this.root.append(el('div', { class: 'scry-title', text: 'Scry · read a mind' }), this.body);
+    const close = el('button', { class: 'scry-close', type: 'button', title: 'Close (S or right-click)', text: '×' });
+    close.addEventListener('click', () => this.toggle(false));
+    this.root.append(el('div', { class: 'scry-title' }, el('span', { text: 'Scry · read a mind' }), close), this.body);
   }
 
   get open(): boolean {
@@ -81,7 +84,7 @@ export class ScryPanel {
       this.onChange();
     });
     this.body.append(
-      el('div', { class: 'scry-row' }, el('span', { class: 'scry-target', text: t.name }), el('span', { class: 'scry-guard', text: `Guard ${Math.round(guard(t))}${guard(t) < baseGuard(t) ? ' (open mind)' : ''}` })),
+      el('div', { class: 'scry-row' }, el('span', { class: 'scry-target', text: t.name }), el('span', { class: 'scry-guard', text: `Guard ${Math.round(guard(t))}${isDrained(t) ? ' (open mind)' : guardWeight(t) > 0.005 ? ` (wards −${Math.round(guardWeight(t) * 100)}%)` : ''}` })),
       slider,
       steps,
       el('div', { class: 'scry-note', text: 'The spend wavers a little: a hidden roll. Scrying does not use your turn.' }),
@@ -105,7 +108,7 @@ export class ScryPanel {
     } else line('energy', unknown);
     line('intent', known.has('intent') ? 'see the timeline' : unknown);
     line('stats', known.has('stats')
-      ? `stores ${t.stats.stores} · fitness ${t.stats.fitness} · mind ${t.stats.mind} · refund ${Math.round(quickRecoveryShare(t) * 100)}% · rebound −${Math.round(reboundWasteCut(t) * 100)}% waste · keeps ${Math.round(composureKeepShare(t) * 100)}% Guard`
+      ? `stores ${t.stats.stores} · fitness ${t.stats.fitness} · mind ${t.stats.mind} · regen +${kj(regenFor(t))}${regenWeight(t) > 0.005 ? ` (wards −${Math.round(regenWeight(t) * 100)}%)` : ''} · refund ${Math.round(quickRecoveryShare(t) * 100)}% · rebound −${Math.round(reboundWasteCut(t) * 100)}% waste · keeps ${Math.round(composureKeepShare(t) * 100)}% Guard`
       : unknown);
     this.body.append(card);
   }
