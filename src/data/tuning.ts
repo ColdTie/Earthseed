@@ -77,6 +77,39 @@ export const TUNING = {
     energyFactor: 3.0, // energy lost per joule of hit that gets through (the body pays to absorb the blow)
   },
 
+  /** 3D scene: camera, lights, terrain and decoration. */
+  scene: {
+    cameraYawDeg: 45,
+    cameraPitchDeg: 35.264, // true isometric
+    fitMargin: 1.06, // breathing room around the tile
+    zoomMin: 0.7,
+    zoomMax: 3,
+    zoomStep: 1.15,
+    rotateEaseSeconds: 0.45,
+    hemiIntensity: 1.6,
+    sunIntensity: 2.4,
+    sunDirection: { x: -0.55, y: 1, z: 0.35 },
+    shadowMapSize: 2048,
+    terrainCell: 0.5, // m per terrain grid cell
+    terrainJitter: 0.05, // m of random bump on the grass
+    underside: 1.1, // extra jagged depth below the soil bands
+    grassTufts: 260,
+    pebbles: 80,
+    decorClearance: 0.5, // m kept clear around props, trees and mages
+  },
+
+  /** Rapier physics for the arena (visual only until Milestone 5). */
+  physics3d: {
+    gravity: -9.81,
+    fixedStep: 1 / 60,
+    friction: 0.8,
+    restitution: 0.05,
+    linearDamping: 0.15,
+    angularDamping: 0.6,
+    settleSteps: 240,
+    dropHeight: 0.05, // m above the ground when spawned
+  },
+
   rounds: {
     count: 3,
     winMargin: 0.15, // energy-share lead needed to win after the last round

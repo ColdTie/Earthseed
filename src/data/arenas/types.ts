@@ -1,0 +1,55 @@
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** A movable or static prop that is also an engine world object. */
+export interface PropDef {
+  id: string;
+  kind: string; // engine kind, matched by target runes ('stone', 'water', 'log')
+  material: string; // engine material id
+  mass: number; // kg (engine and physics)
+  temperature: number; // °C
+  position: Point;
+  shape: 'boulder' | 'rock' | 'log' | 'barrel' | 'puddle';
+  /** Visual and collider size: radius for round things, length for logs. */
+  size: number;
+  /** Rotation about the vertical axis, radians. */
+  rotation?: number;
+}
+
+export interface HouseDef {
+  position: Point;
+  width: number; // along x before rotation
+  depth: number; // along y before rotation
+  height: number; // wall height
+  rotation: number; // radians
+}
+
+export interface TreeDef {
+  type: 'pine' | 'dead';
+  position: Point;
+  height: number;
+}
+
+export interface ArenaDef {
+  id: string;
+  name: string;
+  tile: { width: number; depth: number; soilDepth: number };
+  river: {
+    points: Point[]; // centre line, south to north
+    width: number; // flat bed width
+    bankSlope: number; // horizontal run of each sloped bank
+    bedDepth: number; // depth of the bed below the banks
+    waterLevel: number; // height of the water surface
+  };
+  bridge: { center: Point; length: number; width: number; deckHeight: number };
+  path: { points: Point[]; width: number };
+  houses: HouseDef[];
+  trees: TreeDef[];
+  props: PropDef[];
+  /** Start points by caster id. */
+  starts: Record<string, Point>;
+  /** Seed for decoration and terrain jitter. */
+  decorSeed: number;
+}
