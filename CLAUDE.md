@@ -106,7 +106,7 @@ Costs come from physics, then multiply by inefficiency.
 
 - Lift: mass × 9.8 × height
 - Push or throw: ½ × mass × velocity²
-- Heat or cool: mass × specific heat × temperature change. Phase changes (melt, freeze, boil) add latent heat.
+- Heat or cool: mass × specific heat × temperature change. Phase changes (melt, freeze, boil) add latent heat. Then multiply by a separate heat scale (tuning value), because real heat costs dwarf motion costs.
 - Push air: priced as a volume of air moved at a speed
 - Distance: cost multiplier grows with range (curve configurable)
 - Efficiency: the caster pays more than the physics; skill and progression lower the waste
@@ -335,7 +335,6 @@ Do one milestone per session. Each must leave the game runnable and tests green.
 ## 13. Open questions
 
 - Passive numbers: thresholds, refund size, Rebound boost and duration, cooldowns.
-- Energy scale: real heat costs dwarf motion costs (heating a bucket of water costs far more than a caster holds). Keep real physics and accept heat as rare, or add a separate tuning factor for heat?
 - Knockout: what counts besides collapse and falling off the tile?
 - Do wordless casting or true names exist in this world?
 - Project name.

@@ -11,6 +11,12 @@ export const TUNING = {
     airCoupling: 0.5, // share of moving air's energy that reaches a body
     groundFriction: 0.5, // sliding friction, turns a shove into a slide distance
     casterMass: 70, // kg
+    /**
+     * Heat and cool pay this share of the real thermal energy. Real heat costs dwarf
+     * motion costs (a bucket of water vs. a thrown rock), so heat gets its own dial.
+     * 1 = real physics.
+     */
+    heatScale: 0.01,
   },
 
   energy: {

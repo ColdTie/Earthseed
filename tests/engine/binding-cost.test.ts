@@ -64,7 +64,7 @@ describe('cost', () => {
     // power 1 = +150 °C per verb: 5 → 155 → 305, crossing boiling once.
     const price = priceSpell(s, p, sp, bound.targets, { power: 1 });
     const expected = thermalCost(MATERIALS.water!, 0.2, 5, 155) + thermalCost(MATERIALS.water!, 0.2, 155, 305);
-    expect(price.physics).toBeCloseTo(expected);
+    expect(price.physics).toBeCloseTo(expected * TUNING.physics.heatScale);
     expect(price.lines.map((l) => l.verb)).toEqual(['heat', 'heat']);
   });
   it('heat push stone prices heating then throwing', () => {
@@ -74,7 +74,7 @@ describe('cost', () => {
     const bound = bindTargets(s, p, sp, ['rock']);
     if (!bound.ok) throw new Error();
     const price = priceSpell(s, p, sp, bound.targets, { power: 0 });
-    expect(price.physics).toBeCloseTo(thermalCost(MATERIALS.stone!, 10, 10, 11) + kineticCost(10, 2));
+    expect(price.physics).toBeCloseTo(thermalCost(MATERIALS.stone!, 10, 10, 11) * TUNING.physics.heatScale + kineticCost(10, 2));
   });
   it('slowly adds a surcharge and spreads the cost', () => {
     const s = duel();

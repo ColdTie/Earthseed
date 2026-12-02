@@ -59,7 +59,7 @@ export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps:
       const t0 = temps.get(id) ?? temperatureOf(target);
       const t1 = t0 + (verb.heatSign ?? 1) * value;
       temps.set(id, t1);
-      return thermalCost(materialOf(target), mass, t0, t1);
+      return thermalCost(materialOf(target), mass, t0, t1) * TUNING.physics.heatScale;
     }
     case 'stop': {
       const speed = target.kind === 'object' ? target.object.speed : 0;
