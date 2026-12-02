@@ -176,6 +176,18 @@ export interface Encounter {
   knowledge: Record<string, Record<string, Knowledge>>;
   /** The turn in which the current actor last scried (once per turn). */
   scried: { round: number; turnIndex: number } | null;
+  /** Where the current actor stood when its turn began (moves are measured from here). */
+  turnStart: { casterId: string; position: Vec2 } | null;
+  /** Solid footprints nobody can walk through (houses). */
+  obstacles: Obstacle[];
+}
+
+/** A rotated rectangle on the tile. */
+export interface Obstacle {
+  center: Vec2;
+  halfX: number;
+  halfY: number;
+  rotation: number; // radians, counter-clockwise in tile coordinates
 }
 
 /** Settings chosen alongside the runes (power slider, aim, ward type). */
@@ -196,6 +208,7 @@ export type Action =
   | { type: 'cast'; casterId: string; runes: string[]; params: CastParams }
   | { type: 'release'; casterId: string; sustainedId: string }
   | { type: 'pass'; casterId: string }
-  | { type: 'scry'; casterId: string; targetId: string; spend: number };
+  | { type: 'scry'; casterId: string; targetId: string; spend: number }
+  | { type: 'move'; casterId: string; to: Vec2 };
 
 export type StepResult = { ok: true; state: Encounter } | { ok: false; error: string };

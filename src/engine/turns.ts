@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
-import type { Action, Caster, Encounter, Gem, RiverInfo, Side, Stats, StepResult, Tile, Vec2, WardType, WorldObject } from './types';
+import type { Action, Caster, Encounter, Gem, Obstacle, RiverInfo, Side, Stats, StepResult, Tile, Vec2, WardType, WorldObject } from './types';
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
@@ -10,7 +10,8 @@ import { checkKnockouts, encounterResult, energyShare } from './knockout';
 import { article, kj, log, newId } from './log';
 import { endOfRoundBurn, startOfTurnHazards, syncWorn } from './hazards';
 import { canScry, forgetIntent, scry } from './scry';
-import { intentStillValid, planMove } from './ai';
+import { canWalk } from './movement';
+import { intentStillValid, planMove, planPosition } from './ai';
 
 /** Registry used for AI planning inside a step (set per step call). */
 const REGISTRY = new WeakMap<Encounter, RuneRegistry>();
@@ -33,9 +34,16 @@ export function planIntents(state: Encounter, registry: RuneRegistry = RUNE_REGI
 export function aiAction(state: Encounter, registry: RuneRegistry = RUNE_REGISTRY): Action | null {
   const actor = currentActor(state);
   if (!actor || !actor.profile) return null;
+  // First, maybe walk somewhere better (only once: after moving, it acts).
+  const start = state.turnStart?.casterId === actor.id ? state.turnStart.position : actor.position;
+  const moved = start.x !== actor.position.x || start.y !== actor.position.y;
+  if (!moved) {
+    const spot = planPosition(state, actor.id, registry);
+    if (spot) return { type: 'move', casterId: actor.id, to: spot };
+  }
   const intent = state.intents[actor.id];
   if (intent && intent.round === state.round && intentStillValid(state, intent.action, registry)) return intent.action;
-  return planMove(structuredClone(state), actor.id, registry).action;
+  return planMove({ ...structuredClone(state), log: [] }, actor.id, registry).action;
 }
 
 export interface CasterSetup {
@@ -56,6 +64,7 @@ export interface EncounterSetup {
   casters: CasterSetup[];
   objects: Omit<WorldObject, 'height' | 'speed' | 'heldBy'>[];
   river?: RiverInfo | null;
+  obstacles?: Obstacle[];
 }
 
 export function createCaster(setup: CasterSetup): Caster {
@@ -103,6 +112,8 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     intents: {},
     knowledge: {},
     scried: null,
+    turnStart: null,
+    obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
   };
   syncWorn(state);
   return state;
@@ -135,6 +146,19 @@ export function step(input: Encounter, action: Action, registry: RuneRegistry = 
       if (state.phase !== 'prefight') return { ok: false, error: 'Combat has already begun.' };
       beginCombat(state);
       return { ok: true, state };
+    case 'move': {
+      if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
+      const actor = currentActor(state);
+      if (!actor || actor.id !== action.casterId) return { ok: false, error: `It is not ${action.casterId}'s turn.` };
+      const check = canWalk(state, actor, action.to);
+      if (!check.ok) return { ok: false, error: `Can't move there: ${check.reason}.` };
+      const d = Math.hypot(action.to.x - actor.position.x, action.to.y - actor.position.y);
+      actor.position = { ...action.to };
+      syncWorn(state);
+      log(state, actor.id, `${actor.name} moves ${d.toFixed(1)} m.`);
+      // Walking does not end the turn.
+      return { ok: true, state };
+    }
     case 'scry': {
       if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
       const actor = currentActor(state);
@@ -262,6 +286,7 @@ function startTurnOrSkip(state: Encounter): void {
 
 /** Start-of-turn upkeep: Rebound timers, regen, held spells, `slowly` payments. */
 function beginTurn(state: Encounter, c: Caster): void {
+  state.turnStart = { casterId: c.id, position: { ...c.position } };
   tickRebound(c);
   applyRegen(c);
   for (const s of c.sustained) {

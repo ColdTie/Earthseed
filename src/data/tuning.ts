@@ -161,6 +161,7 @@ export const TUNING = {
     knockoutBonus: 200_000,
     edgeBonus: 30_000, // value of shoving a foe from the middle right to the edge
     edgeScale: 2.5, // m: how quickly edge danger rises
+    riverScale: 1.0, // m: how quickly river danger rises near the bank
     riverBonus: 8_000, // shoving a foe into the river
     blockValue: 12_000, // re-raising a missing ward
     blockPower: 0.15,
@@ -170,6 +171,12 @@ export const TUNING = {
     cheapShare: 0.08, // when low, only spells below this share of max
     pickBand: 0.1, // choose randomly among options within 10% of the best
     stepPauseMs: 900, // pause between enemy actions on screen
+    safetyWeight: 25_000, // how much an AI mage dislikes standing near the edge or the river
+    keepIntentBonus: 3_000, // preference for spots where its committed move still works
+    rangeWeight: 1_500, // per metre outside its preferred distance from foes
+    nearRange: 6, // m: 'near' mages like to be at most this far from a foe
+    farRange: 9, // m: 'far' mages like to be at least this far
+    moveMinGain: 1_000, // only walk if the new spot is clearly better
   },
 
   /** Scrying and mind defense (spec 7). */
@@ -181,6 +188,16 @@ export const TUNING = {
     glowGuardFree: 30, // Guard up to this does not dim the glow
     glowGuardSpan: 40, // Guard above that dims the glow over this range
     glowMaxDim: 0.75,
+  },
+
+  /** Walking (fix pass). Free: distance per turn is the only limit. */
+  movement: {
+    reach: 3, // m from where the turn began
+    soakedShare: 0.5, // Soaked mages reach half as far
+    bodyRadius: 0.4, // m kept clear of obstacles and other mages
+    blockingMass: 50, // kg: props at least this heavy block walking
+    pathStep: 0.1, // m between checked points along a path
+    samples: 16, // spots the AI and the UI consider within reach
   },
 
   rounds: {

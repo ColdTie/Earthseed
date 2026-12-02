@@ -99,8 +99,10 @@ describe('intent', () => {
     while (s.round === 1) s = ok(s, { type: 'pass', casterId: currentActor(s)!.id });
     expect(s.intents.wild!.round).toBe(2);
   });
-  it('the AI carries out its intent', () => {
-    const s = atWild();
+  it('the AI carries out its intent (after any step it takes first)', () => {
+    let s = atWild();
+    const first = aiAction(s)!;
+    if (first.type === 'move') s = ok(s, first);
     expect(aiAction(s)).toEqual(s.intents.wild!.action);
   });
   it('plans again when the intent becomes impossible', () => {

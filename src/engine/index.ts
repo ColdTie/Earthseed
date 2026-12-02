@@ -16,4 +16,5 @@ export * from './hazards';
 export * from './geometry';
 export * from './ai';
 export * from './scry';
+export * from './movement';
 export { kj } from './log';

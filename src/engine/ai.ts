@@ -12,6 +12,9 @@ import { canAffect } from './binding';
 import { distance } from './physics';
 import { lowLine } from './energy';
 import { wardBudget } from './wards';
+import { reachableSamples } from './movement';
+import { distanceToPolyline } from './geometry';
+import { syncWorn } from './hazards';
 import { next } from './rng';
 
 const AI = TUNING.ai;
@@ -158,4 +161,57 @@ export function intentStillValid(state: Encounter, action: Action, registry: Run
   if (!pv.ok || pv.collapses) return false;
   if (action.params.aimAt && state.casters.find((c) => c.id === action.params.aimAt)?.knockedOut) return false;
   return true;
+}
+
+/** 0 far from the river, rising toward 1 at its bank (0 when the bridge or the bank is far). */
+export function riverDanger(state: Encounter, p: Vec2): number {
+  const r = state.river;
+  if (!r) return 0;
+  const d = Math.max(0, distanceToPolyline(p, r.points) - r.halfWidth);
+  return Math.exp(-d / AI.riverScale);
+}
+
+/** Value of standing at `p` for this mage, ignoring what it will cast. */
+function placeValue(state: Encounter, me: Caster, profile: EnemyProfile, p: Vec2): number {
+  let v = -AI.safetyWeight * (edgeDanger(state, p) + riverDanger(state, p));
+  const foes = state.casters.filter((c) => c.side !== me.side && !c.knockedOut);
+  if (foes.length > 0) {
+    const nearest = Math.min(...foes.map((f) => distance(f.position, p)));
+    v -= AI.rangeWeight * (profile.range === 'near' ? Math.max(0, nearest - AI.nearRange) : Math.max(0, AI.farRange - nearest));
+  }
+  return v;
+}
+
+/**
+ * Where to stand this turn: every reachable spot is judged by what the mage can do
+ * from there (keeping its committed move if it still works), plus safety and range.
+ * Returns null when staying put is best.
+ */
+export function planPosition(state: Encounter, casterId: string, registry: RuneRegistry = RUNE_REGISTRY): Vec2 | null {
+  const me = state.casters.find((c) => c.id === casterId);
+  const profile = me && profileOf(me);
+  if (!me || !profile) return null;
+  // Score on a copy without the log: much cheaper to copy again and again.
+  const base: Encounter = { ...structuredClone(state), log: [] };
+  const intent = state.intents[casterId];
+  let best: { p: Vec2; v: number } | null = null;
+  let here = -Infinity;
+  for (const p of reachableSamples(base, base.casters.find((c) => c.id === casterId)!)) {
+    const s: Encounter = structuredClone(base);
+    const m = s.casters.find((c) => c.id === casterId)!;
+    m.position = { ...p };
+    syncWorn(s);
+    let act: number;
+    if (intent && intent.round === s.round && intentStillValid(s, intent.action, registry)) {
+      const match = scoreOptions(s, casterId, registry).find((o) => JSON.stringify(o.action) === JSON.stringify(intent.action));
+      act = (match?.score ?? 0) + AI.keepIntentBonus;
+    } else {
+      act = Math.max(...scoreOptions(s, casterId, registry).map((o) => o.score));
+    }
+    const v = act + placeValue(s, m, profile, p);
+    if (p.x === me.position.x && p.y === me.position.y) here = v;
+    if (!best || v > best.v) best = { p, v };
+  }
+  if (!best || best.v < here + AI.moveMinGain) return null;
+  return best.p;
 }

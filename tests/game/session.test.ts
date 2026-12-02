@@ -14,10 +14,13 @@ describe('GameSession', () => {
     const s = new GameSession();
     expect(s.cast(['lift', 'stone'], { power: 0.2, targetIds: ['rock-1'] }).ok).toBe(true);
     expect(s.enemyToAct).toBe(true);
-    const first = currentActor(s.state)!.id;
+    const first = currentActor(s.state)!;
     const logLen = s.state.log.length;
     expect(s.stepEnemy()).toBe(true);
-    expect(currentActor(s.state)!.id).not.toBe(first);
+    // One step: either it walked (same mage, new spot) or it acted (next mage).
+    const now = currentActor(s.state)!;
+    const walked = now.id === first.id && (now.position.x !== first.position.x || now.position.y !== first.position.y);
+    expect(walked || now.id !== first.id).toBe(true);
     expect(s.state.log.length).toBeGreaterThan(logLen);
   });
   it('runEnemies brings play back to the player', () => {
