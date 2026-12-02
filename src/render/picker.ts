@@ -25,3 +25,25 @@ export function projectCandidates(
   for (const id of aims) if (!targets.includes(id)) add(id, 'aim');
   return out;
 }
+
+const raycaster = new THREE.Raycaster();
+
+/** Where on the ground (or the bridge) the pointer is, in tile coordinates. */
+export function groundPoint(view: ArenaView, camera: THREE.Camera, canvas: HTMLCanvasElement, clientX: number, clientY: number): { x: number; y: number } | null {
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const targets: THREE.Object3D[] = [];
+  view.scene.traverse((o) => {
+    if (o.name === 'ground' || o.name === 'bridge' || o.name.startsWith('puddle')) if (o.visible) targets.push(o);
+  });
+  // Walkable surfaces face up; bridge rails and posts don't count.
+  const hit = raycaster.intersectObjects(targets, false).find((h) => {
+    const n = h.face?.normal.clone().transformDirection(h.object.matrixWorld);
+    if (n && n.y <= 0.7) return false;
+    // On the bridge, only the deck counts (not the top of a rail).
+    const deck = h.object.userData.deckTop as number | undefined;
+    return deck === undefined || h.point.y <= deck + 0.08;
+  });
+  return hit ? { x: hit.point.x, y: hit.point.z } : null;
+}

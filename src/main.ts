@@ -8,10 +8,13 @@ import { SigilStore, type KeyValueStore } from './ui/sigilStore';
 import { GlowLayer } from './render/glow';
 import { Highlighter } from './render/highlight';
 import { Ghost } from './render/ghost';
-import { projectCandidates } from './render/picker';
+import { groundPoint, projectCandidates } from './render/picker';
+import { MoveGuide } from './render/moveGuide';
+import { moveReach } from './engine';
 import { pickAt } from './ui/picking';
 import './ui/styles.css';
-import { buildTerrain } from './world/layout';
+import { buildTerrain, surfaceHeight } from './world/layout';
+import * as THREE from 'three';
 import { createPhysics } from './physics/world';
 import { createRenderer } from './render/renderer';
 import { buildScene } from './render/scene';
@@ -32,6 +35,7 @@ declare global {
       render(): void;
       session: GameSession;
       screenOf(id: string): { x: number; y: number } | null;
+      screenOfPoint(x: number, y: number): { x: number; y: number };
       place(id: string, x: number, y: number): void;
       drawCalls(): number;
       frameTime(frames?: number): number;
@@ -75,6 +79,13 @@ async function start(): Promise<void> {
   const effects = new Effects(VILLAGE, terrain, view);
   view.scene.add(effects.group);
   const wards = new WardShells(view);
+  const moveGuide = new MoveGuide(VILLAGE, terrain);
+  view.scene.add(moveGuide.group);
+  const tip = document.createElement('div');
+  tip.className = 'move-tip';
+  tip.style.display = 'none';
+  document.body.append(tip);
+  let hover: { x: number; y: number } | null = null;
 
   const candidatesOnScreen = () => {
     const t = hud.targetingView;
@@ -92,7 +103,38 @@ async function start(): Promise<void> {
     const hits = pickAt(candidatesOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx);
     if (hits.length === 1) hud.pick(hits[0]!.id, e.shiftKey);
     else if (hits.length > 1) hud.showOverlap(hits.map((h) => h.id), e.clientX, e.clientY, e.shiftKey);
-    else hud.overlap.hide();
+    else {
+      hud.overlap.hide();
+      // Nothing being built: a ground click walks there (and can be redone until you act).
+      if (hud.idle) {
+        const p = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
+        if (p) {
+          const r = session.move(p);
+          if (!r.ok) hud.say(r.error);
+        }
+      }
+    }
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    hover = hud.idle ? groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY) : null;
+    if (!hover) {
+      tip.style.display = 'none';
+      return;
+    }
+    const check = session.canMove(hover);
+    tip.style.display = check.ok ? 'none' : 'block';
+    tip.className = `move-tip${check.ok ? '' : ' bad'}`;
+    if (!check.ok) tip.textContent = check.reason;
+    tip.style.left = `${e.clientX + 14}px`;
+    tip.style.top = `${e.clientY + 10}px`;
+  });
+  renderer.domElement.addEventListener('pointerleave', () => {
+    hover = null;
+    tip.style.display = 'none';
+  });
+  window.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    hud.cancel();
   });
   container.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -135,6 +177,15 @@ async function start(): Promise<void> {
     syncProps(physics, view.props);
     effects.update(session.state, now / 1000, dt);
     wards.update(session.state, dt);
+    if (hud.idle && !animator.busy) {
+      const me = session.player;
+      const start = session.state.turnStart?.casterId === me.id ? session.state.turnStart.position : me.position;
+      moveGuide.showReach(start, moveReach(me));
+      moveGuide.showHover(me.position, hover, hover ? session.canMove(hover).ok : false);
+    } else {
+      moveGuide.hide();
+      tip.style.display = 'none';
+    }
     const p = hud.currentPreview;
     glow.update(session.state, now / 1000, hud.energyDisplay !== 'bar', p?.ok ? { casterId: session.playerId, drop: p.energyBefore - p.energyAfter } : null);
     const t = hud.targetingView;
@@ -164,6 +215,11 @@ async function start(): Promise<void> {
       syncWorn(session.state);
       animator.reset();
       hud.refresh();
+    },
+    screenOfPoint: (x, y) => {
+      const v = new THREE.Vector3(x, surfaceHeight(VILLAGE, terrain, { x, y }), y).project(rig.camera);
+      const rect = renderer.domElement.getBoundingClientRect();
+      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
     },
     screenOf: (id) => {
       const t = hud.targetingView;

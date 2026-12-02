@@ -65,12 +65,19 @@ This file is the source of truth. If anything here conflicts with older notes, t
 | --- | --- |
 | Genre | Turn based tactical magic duels inside a short story campaign |
 | Encounters | The player mage vs 1 to 2 enemy mages, plus adds (weaker minions) |
-| Turns | Initiative order like BG3 or D&D (d20 + Fitness). Each character takes exactly one action on its turn: cast one spell, release a held spell, or pass. |
+| Turns | Initiative order like BG3 or D&D (d20 + Fitness). On its turn each character may walk a short way, then takes exactly one action: cast one spell, release a held spell, or pass. |
 | Dice | Hidden rolls (not shown to the player) for ward strength checks, drain outcomes, scrying results |
 | Rounds | Usually 3 rounds. After round 3, a side with a clear energy lead (set margin) wins. Otherwise sudden death: keep going until someone is knocked out. |
 | Win | Knock out: energy drained to collapse, pushed off the tile, or otherwise incapacitated |
 | View | Isometric, using an orthographic 3D camera |
 | Platform | Browser |
+
+### 2.1 Movement
+
+- Before acting, a mage may walk up to 3 m (tuning) from where its turn began. Walking is free. You can reposition within that circle as often as you like until you act.
+- Paths are straight. You can't walk off the tile, into the river (cross by the bridge), through houses, boulders, trees or the barrel, or onto another mage. You can't stop on ice.
+- Soaked mages reach half as far.
+- Enemies walk too: they step away from edges and the river, timid ones keep their distance, bold ones close in, and they keep their committed move when it still works from the new spot.
 
 ---
 

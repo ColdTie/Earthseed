@@ -23,6 +23,17 @@ export function inRect(p: P2, center: P2, halfX: number, halfY: number): boolean
   return Math.abs(p.x - center.x) <= halfX && Math.abs(p.y - center.y) <= halfY;
 }
 
+/** Point inside a rectangle rotated by `rotation` (counter-clockwise), grown by `margin`. */
+export function inRotatedRect(p: P2, center: P2, halfX: number, halfY: number, rotation: number, margin = 0): boolean {
+  const dx = p.x - center.x;
+  const dy = p.y - center.y;
+  const c = Math.cos(-rotation);
+  const s = Math.sin(-rotation);
+  const lx = dx * c - dy * s;
+  const ly = dx * s + dy * c;
+  return Math.abs(lx) <= halfX + margin && Math.abs(ly) <= halfY + margin;
+}
+
 export function unit(dx: number, dy: number): P2 {
   const len = Math.hypot(dx, dy) || 1;
   return { x: dx / len, y: dy / len };

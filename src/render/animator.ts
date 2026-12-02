@@ -142,9 +142,12 @@ export class Animator {
         const from = this.magePos.get(c.id) ?? { x: c.from.x, y: c.from.y, drop: 0 };
         const start = { x: from.x, y: from.y };
         const offTile = !isOnTile(this.arena, c.to);
+        const mesh = this.view.mages.get(c.id);
+        if (c.walked && mesh) mesh.rotation.y = Math.atan2(c.to.x - start.x, c.to.y - start.y);
+        const walkTime = Math.hypot(c.to.x - start.x, c.to.y - start.y) / A.walkSpeed;
         this.anims.push({
           t: 0,
-          duration: c.plunged ? A.animSlide * 1.8 : A.animSlide,
+          duration: c.walked ? Math.max(0.2, walkTime) : c.plunged ? A.animSlide * 1.8 : A.animSlide,
           step: (k) => {
             const e = ease(k);
             const p = { x: start.x + (c.to.x - start.x) * e, y: start.y + (c.to.y - start.y) * e };

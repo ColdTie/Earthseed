@@ -1,5 +1,5 @@
 import type { EncounterSetup } from '../engine/turns';
-import { arenaObjects, arenaRiver } from '../world/layout';
+import { arenaObjects, arenaObstacles, arenaRiver } from '../world/layout';
 import { VILLAGE } from './arenas/village';
 
 /** Chapter 1 sample: the player against a Wildcaster and an add at the river bridge. */
@@ -20,6 +20,7 @@ export const SAMPLE_ENCOUNTER: EncounterSetup = {
     { id: 'add-buckle', name: 'belt buckle', kind: 'metal', material: 'iron', mass: 0.09, temperature: 34, position: { x: 0, y: 0 }, wornBy: 'add' },
   ],
   river: arenaRiver(VILLAGE),
+  obstacles: arenaObstacles(VILLAGE),
 };
 
 /** Scripted actions for the sample duel; actors without a scripted move pass. */

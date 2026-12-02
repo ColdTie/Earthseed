@@ -4,7 +4,7 @@
  */
 import { TUNING } from '../data/tuning';
 import type { ArenaDef, HouseDef, Point, PropDef } from '../data/arenas/types';
-import type { RiverInfo, WorldObject } from '../engine/types';
+import type { Obstacle, RiverInfo, WorldObject } from '../engine/types';
 import { next, seedRng } from '../engine/rng';
 
 export interface Vec3 {
@@ -177,6 +177,11 @@ export function propRadius(p: PropDef): number {
     default:
       return p.size;
   }
+}
+
+/** Houses as engine obstacles. Engine rotation matches the arena's (counter-clockwise on the tile). */
+export function arenaObstacles(arena: ArenaDef): Obstacle[] {
+  return arena.houses.map((h) => ({ center: { ...h.position }, halfX: h.width / 2, halfY: h.depth / 2, rotation: h.rotation }));
 }
 
 /** The river and bridge, as the engine needs them. */

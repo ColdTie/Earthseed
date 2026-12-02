@@ -42,6 +42,7 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
   scene.add(mesh(buildSoil(arena, terrain), mat.flat, 'soil', false, false));
   scene.add(mesh(buildWater(arena, terrain), mat.water, 'water', false, true));
   const bridgeMesh = mesh(buildBridge(arena, terrain), mat.flat, 'bridge');
+  bridgeMesh.userData.deckTop = arena.bridge.deckHeight;
   scene.add(bridgeMesh);
   scene.add(mesh(buildHouses(arena, terrain), mat.flat, 'houses'));
   for (const trees of buildTrees(arena, terrain)) scene.add(trees);
