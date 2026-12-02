@@ -22,3 +22,13 @@ Ideas and loose ends kept out of the current milestone.
 - **Bundle size** is about 4.9 MB (1.8 MB gzipped), mostly Rapier's embedded WASM. If load time matters, load Rapier with a dynamic import, or use the non-compat build with a separate .wasm file.
 - **Portrait phones** show the whole tile but small. Consider a closer default zoom on tall screens.
 - **Caster mesh colours:** the first enemy gets the rust robe and later enemies get the ochre "add" robe. Move this to caster data (a role field) once enemies have roles in Milestone 6.
+
+## From Milestone 3
+
+- **Stopgaps until Milestone 4:** power is fixed at 0.5, targets use the broadest reading, an untargeted push aims at the nearest enemy, and `block` picks its ward type from three chips in the circle.
+- **The broadest reading can be costly.** "push stone" with no chosen target throws every stone in range, the 400 kg boulder included, and can collapse the caster. The preview warns about this, but Milestone 4's target picking is what really fixes it.
+- **Enemies only wait** until Milestone 6, so the fight is one-sided for now. It is still useful for feeling out costs and passives.
+- **Saved sigils live in browser storage** (`magic-engine.sigils.v1`), up to 9. Move them into save games in Milestone 8.
+- **Energy display test:** B cycles Bar / Glow / Both. Decide which reads best in playtesting, then remove the toggle.
+- **The ring will crowd as runes are added.** Nine runes fit easily. Past about 16 the ring will need paging or a second ring for targets, with recent and saved spells up front, as the spec asks.
+- **Untargeted "lift stone" at 0.5 power** lifts every stone in range about 3 m. Its upkeep can collapse a careless caster within two turns. That is good for teaching, but watch it in playtests.
