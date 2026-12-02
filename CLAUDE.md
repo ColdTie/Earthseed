@@ -1,0 +1,311 @@
+# CLAUDE.md
+
+## Read first
+
+The design spec below is the source of truth for rules, UI, art direction and milestones. If a request conflicts with the spec, ask before deviating.
+
+## How we work
+
+- One milestone per session, from section 12 of the spec below, in order.
+- Start every milestone in plan mode: list the files, data structures and tests you intend to create. Wait for approval before writing code.
+- Leave the game runnable and all tests passing at the end of every session.
+- Keep changes scoped to the current milestone. Note ideas for later in `NOTES.md` instead of building them.
+
+## Architecture rules
+
+- `src/engine/`: all game rules. Pure TypeScript. Never import Three.js, Rapier or DOM APIs here.
+- `src/render/`: Three.js scene, camera, models, effects. Reads engine state; never decides rules.
+- `src/ui/`: spell circle, bars, timeline, slider.
+- `src/data/`: runes, wards, enemies, chapters, tuning numbers. Adding a rune must be a data change.
+- All randomness goes through one seeded RNG so hidden rolls are reproducible in tests.
+
+## Code standards
+
+- TypeScript strict mode.
+- Vitest tests for every engine function, including edge cases (overcasting into Soul, ward breaking mid hit, draws that kill a source).
+- Energy values are numbers in joules internally; convert only for display.
+- No magic numbers in logic; tuning values live in `src/data/tuning.ts`.
+
+## Commands
+
+- `npm run dev`: start the dev server
+- `npm test`: run tests
+- `npm run build`: production build
+
+(Set these up in Milestone 1 if they don't exist yet.)
+
+## Starting prompt for each session
+
+"Read CLAUDE.md. Plan Milestone N only: files, data structures and tests. No code yet."
+
+---
+
+# Magic Engine: Design Spec
+
+Working title. A short, turn based fantasy campaign where every spell costs real energy, priced by physics and paid from the caster's body. Inspired by the magic of the Inheritance Cycle, but an original world. Personal project, not for sale.
+
+This file is the source of truth. If anything here conflicts with older notes, this file wins.
+
+---
+
+## 1. Core pillars
+
+1. **Magic costs real energy.** Every spell is priced in joules from physics and paid from the caster.
+2. **Clever beats strong.** Wards block direct attacks, so fights are won by finding gaps: the ground, the air, the bridge, the river.
+3. **A dangerous secret.** Only the player can draw life from living things. It is powerful and it has a cost.
+4. **Readable, tactile UI.** Runes and sigils, glowing bodies, visible energy flow.
+
+---
+
+## 2. Format
+
+| Area | Decision |
+| --- | --- |
+| Genre | Turn based tactical magic duels inside a short story campaign |
+| Encounters | The player mage vs 1 to 2 enemy mages, plus adds (weaker minions) |
+| Turns | Initiative order like BG3 or D&D. Each character acts on its own turn. |
+| Dice | Hidden rolls (not shown to the player) for misfires, ward strength checks, drain outcomes, scrying results |
+| Rounds | Usually 3 rounds. On a draw, keep going until someone is knocked out. |
+| Win | Knock out: energy drained to collapse, pushed off the tile, or otherwise incapacitated |
+| View | Isometric, using an orthographic 3D camera |
+| Platform | Browser |
+
+---
+
+## 3. Energy
+
+### 3.1 Reserves
+
+Each caster has three reserves, shown both as bars and as glowing layers on the caster's body (test both, keep what reads best).
+
+| Reserve | Real analog | Role | At zero |
+| --- | --- | --- | --- |
+| Body | Blood glucose | Fast fuel, spent first | Shaky; misfire chance rises |
+| Spirit | Glycogen | Deep stores | Exhausted; heavy misfire chance |
+| Soul | Life itself | Last reserve | Death (or knockout for non lethal encounters) |
+
+1 kcal = 4,184 J. Starting numbers are tuning values; keep them in one config file.
+
+### 3.2 Spell costs
+
+Costs come from physics, then multiply by inefficiency.
+
+- Lift: mass × 9.8 × height
+- Push or throw: ½ × mass × velocity²
+- Heat or cool: mass × specific heat × temperature change. Phase changes (melt, freeze, boil) add latent heat.
+- Push air: priced as a volume of air moved at a speed
+- Distance: cost multiplier grows with range (curve configurable)
+- Efficiency: the caster pays more than the physics; skill and progression lower the waste
+- Power slider: one slider sets speed or force for the spell; cost updates live
+
+### 3.3 Per turn budget and recovery
+
+- Each turn has an energy budget (tiers TBD, configurable).
+- Small regen each turn, plus sources on the map.
+
+### 3.4 Overcasting and sustained spells
+
+- A spell may cost more than Body holds. The remainder is pulled from Spirit, then Soul.
+- Sustained spells (holding a boulder up, keeping a ward active against pressure) drain every turn until the caster releases or cancels them.
+- Example: Body 40, Lift a boulder costing 60 to hold. Body hits 0, Spirit pays 20. Next turn the boulder is still up and draining. Drop it, cancel it, or keep paying. If Soul reaches 0, the caster dies holding it.
+
+---
+
+## 4. Spells
+
+### 4.1 Runes
+
+Spells are built from runes. Each rune is a runic glyph with its English word under it. No invented language is required (optional flavor words exist, see appendix).
+
+Starting runes:
+
+| Rune | Type | Effect |
+| --- | --- | --- |
+| lift | verb | Raise a target against gravity |
+| push | verb | Apply force to a target, or to the air itself |
+| heat | verb | Add heat |
+| cool | verb | Remove heat |
+| stop | verb | Cancel motion |
+| block | verb | Create a ward |
+| stone | target | Rocks and boulders |
+| water | target | River, puddles, barrels |
+| slowly | modifier | Lower draw rate, spread cost over time |
+
+Many more runes will be added. The rune system must be data driven (one definition per rune) so adding one is a data change, not a code change.
+
+### 4.2 Grammar
+
+`[verb] [verb...] [target] [modifier...]`
+
+- Verbs come first, then the target, then modifiers.
+- Stacked verbs fire left to right on the same target: "heat push stone" heats the stone, then throws it.
+- Modifiers apply to the whole spell.
+
+### 4.3 Misfires
+
+- Vague spells take the broadest reading ("heat water" heats all nearby water).
+- Low reserves and fatigue raise misfire chance (hidden roll).
+
+### 4.4 Saved and custom spells
+
+- Players can save rune combos as named sigils and reuse them.
+- Late in the campaign, players can invent new spells by combining effects freely.
+
+---
+
+## 5. Wards and the prefight phase
+
+Before round 1, every mage spends a ward budget to set defensive wards.
+
+- A ward costs energy to set, then drains only when it stops something.
+- Each ward has a strength pool. A hit drains the pool first, then the ward's source (caster or gem).
+- If neither can pay, the ward breaks and the rest of the hit goes through.
+- Each ward guards one kind of threat.
+
+| Ward | Stops | Does not stop |
+| --- | --- | --- |
+| Object ward | Rocks, logs, anything thrown at you | Air pushes, heat, the ground moving under you |
+| Elemental ward | Heat and cold aimed at your body | Burning the bridge you stand on |
+| Body ward | Spells cast directly on you (lift, stop, push) | Spells cast on things near you |
+
+Ways to beat a ward: go around it (environment), wear it down (many cheap hits), overpower it (one huge hit), hit its source (drain or steal the gem).
+
+Players see enemy wards as faint colored shells, but not their remaining strength.
+
+---
+
+## 6. The secret: drawing life
+
+- Only the player character knows how to draw energy from living things. Enemies cannot, and react with confusion when the player keeps going.
+- Sources: trees, plants, animals; later in the story, people (enemies and adds).
+- Each draw makes a hidden roll for whether the source dies. Larger and more complex spells raise the death chance.
+- A hidden **life debt** tracks everything drained across the campaign. High debt withers the forest on later maps, makes sources scarcer, and changes the ending.
+- Theme: use it only when necessary.
+
+---
+
+## 7. Scrying and mind defense
+
+- Scrying spends energy to read an enemy's wards, intent or reserves.
+- Enemies glow according to their reserves, but a mage guarding their mind (defensive or support role) dims their glow and reveals less when scried.
+- Later, scrying a strong mind costs the player extra energy, or fails.
+
+---
+
+## 8. Campaign
+
+Short story campaign, fewer but smarter enemies, with adds. New mechanics arrive chapter by chapter.
+
+### 8.1 Enemy escalation
+
+1. Basic mages and adds; simple, fully readable wards
+2. Mind shields: scrying shows less
+3. Feints: false intent on the turn timeline
+4. Gem carriers: enemies bring stored energy
+5. Ward specialists: wards that also cover the ground and nearby objects
+6. Counter casters: held reactions that cancel spells mid flight
+7. Hazard arenas: fog hides wards, wind pushes everything, ground where some runes fail
+8. Mind duels at close range
+
+### 8.2 Player progression
+
+- Runes unlock chapter by chapter, each introduced through a story moment or a short trial.
+- Rune selection must stay fast as the list grows: grouped by type, with recent and saved spells up front.
+- Reserves grow and efficiency improves.
+
+### 8.3 Factions (draft names)
+
+| Name | Who |
+| --- | --- |
+| Wardkeepers | Village and forest defenders; support mages who specialize in wards |
+| Binders | An order that controls spirits |
+| Hollowed | A Binder taken over by a spirit |
+| Wildcasters | Self taught hedge mages, often the adds |
+| Lifesworn | The player's secret title, tied to drawing life |
+
+---
+
+## 9. Arena and art direction
+
+- **Style:** low poly floating diorama tile with the soil edge showing; soft warm light; muted colors.
+- **First arena:** a small overgrown forest village. A river through the middle, a wooden bridge as the main chokepoint, boulders, pines, dead trees for lumber, a few mossy stone houses with clay roofs, a cobblestone path.
+- **Palette:** olive greens, pale stone, terracotta roofs, icy blue water, cream background.
+- **Spell colors:** amber for verbs, teal for targets, violet for modifiers.
+- The arena keeps its changes within an encounter (frozen river stays frozen, burned bridge stays gone).
+- Pushing someone off the tile edge is a knockout.
+
+---
+
+## 10. UI
+
+- **Spell circle:** runes arranged on a ring, grouped by type. Picking runes draws glowing lines that form the spell's sigil. Saved sigils sit in a quick bar.
+- **Targeting:** after a verb is picked, valid objects in the scene glow and become clickable; everything else dims. A small list appears only when targets overlap.
+- **Power slider:** sets speed or force; shows the energy cost live.
+- **Cost preview:** the energy a spell will take flickers out of the bars and glow before casting.
+- **Trajectory ghost:** push and lift show a faint arc scaled by the power slider.
+- **Turn timeline:** initiative order across the top; enemy intent shown as blurred runes until scried.
+- **Energy display:** Body, Spirit, Soul as bars and as glowing layers on the caster.
+- **Runes in the world:** the sigil burns briefly into the ground under the caster when casting.
+- **Controls:** click runes to build, click targets to aim, Space to cast.
+
+---
+
+## 11. Tech stack
+
+- TypeScript, Vite
+- Three.js with an orthographic isometric camera
+- Rapier (3D physics, WASM)
+- Vitest for tests
+- Low poly models built from simple geometry in code first; real assets later
+- Seeded random number generator for all hidden rolls, so fights are reproducible in tests
+
+### Architecture rules
+
+- `src/engine/` holds all game rules (energy, spells, wards, turns, rolls, AI decisions). Pure TypeScript, no Three.js imports, fully tested.
+- `src/render/` holds the scene, camera, models and effects. It reads engine state and never owns rules.
+- `src/ui/` holds the spell circle, bars, timeline and slider.
+- `src/data/` holds runes, wards, enemies, chapters and tuning numbers as data files.
+
+---
+
+## 12. Milestones
+
+Do one milestone per session. Each must leave the game runnable and tests green.
+
+1. **Engine core.** Reserves (Body, Spirit, Soul), cost formulas, overcasting and sustained spells, spell parser and grammar, seeded dice, initiative and rounds, knockout checks, wards and the prefight phase. Pure TypeScript with full tests. No graphics.
+2. **Arena.** Isometric diorama tile with river, bridge, boulders, pines, dead trees, mossy houses, and placeholder mages. Rapier physics on rocks and logs. Camera and lighting per the art direction.
+3. **Spell UI.** Spell circle with sigil lines, saved sigil bar, bars plus body glow (test both), cost preview, Space to cast.
+4. **Targeting and power.** Highlighted targets after a verb, overlap fallback list, power slider, trajectory ghost.
+5. **Spells in the world.** Lift, push (objects and air), heat, cool, stop, block, wired to the engine, with fire, freezing water, falling trees and persistent arena changes.
+6. **Enemies.** Enemy mage and add AI on separate turns: set wards, cast what they can afford, protect themselves when low. Scrying and mind defense. Turn timeline with intent.
+7. **Drawing life.** Drain trees, plants and animals with hidden death rolls; life debt tracking; enemy confusion reactions.
+8. **Campaign layer.** Chapters, rune unlocks with intro trials, enemy escalation, saved games, life debt consequences.
+9. **Polish.** Spell effects, sigils burning into the ground, sound, round summary.
+
+---
+
+## 13. Open questions
+
+- Energy per turn: how many tiers, and how big?
+- Knockout: what counts besides collapse and falling off the tile?
+- Block: lasting ward cast on your turn, or also a reaction?
+- Do wordless casting or true names exist in this world?
+- Project name.
+
+---
+
+## Appendix: optional flavor words
+
+Spoken aloud on cast, never required.
+
+| Word | Meaning |
+| --- | --- |
+| Vara | lift |
+| Vecta | heat |
+| Apso | cool |
+| Hya | stop |
+| Pato | push |
+| Altu | block |
+| Calcus | stone |
+| Laqwa | water |
+| Ala | slowly |
