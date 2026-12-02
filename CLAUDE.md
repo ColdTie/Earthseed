@@ -203,7 +203,7 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 
 - Every caster has a **Guard** value, set by their Mind stat. Guard is their mind defense.
 - While Drained, a caster's mind is **open**: Guard drops to a share of its normal value. Composure sets how big that share is.
-- An open mind is visible: the caster's glow flickers, and their intent on the turn timeline shows unblurred to everyone.
+- An open mind is visible: the caster's glow flickers. Their intent still needs scrying or a mind duel to read.
 
 ### 7.2 Scrying
 
@@ -215,7 +215,8 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 
 - At close range, a caster can start a mind duel. Both sides secretly commit energy at once.
 - Each side's strength is committed energy plus current Guard. Higher strength wins. Both pay what they committed.
-- The loser is **dazed** and loses their next turn. A tie dazes no one.
+- The loser's **intent is revealed**: their planned move shows unblurred on the turn timeline. A tie reveals nothing.
+- Energy committed to a duel does not trigger Quick Recovery.
 - The tension: committing a lot can Drain you, which opens your mind and lowers your Guard for the next duel or scry.
 
 ---
@@ -228,12 +229,12 @@ Short story campaign, fewer but smarter enemies, with adds. New mechanics arrive
 
 1. Basic mages and adds; simple, fully readable wards
 2. Mind shields: scrying shows less
-3. Feints: false intent on the turn timeline
-4. Gem carriers: enemies bring stored energy
-5. Ward specialists: wards that also cover the ground and nearby objects
-6. Counter casters: held reactions that cancel spells mid flight
-7. Hazard arenas: fog hides wards, wind pushes everything, ground where some runes fail
-8. Mind duels at close range
+3. Mind duels at close range
+4. Feints: false intent on the turn timeline (a won mind duel shows the true intent)
+5. Gem carriers: enemies bring stored energy
+6. Ward specialists: wards that also cover the ground and nearby objects
+7. Counter casters: held reactions that cancel spells mid flight
+8. Hazard arenas: fog hides wards, wind pushes everything, ground where some runes fail
 
 ### 8.2 Player progression
 
