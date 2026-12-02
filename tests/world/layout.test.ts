@@ -26,7 +26,7 @@ describe('village arena', () => {
     expect(VILLAGE.tile.depth).toBe(SAMPLE_ENCOUNTER.tile.depth);
   });
   it('feeds the sample encounter its objects', () => {
-    expect(SAMPLE_ENCOUNTER.objects).toEqual(arenaObjects(VILLAGE));
+    expect(SAMPLE_ENCOUNTER.objects.filter((o) => !o.wornBy)).toEqual(arenaObjects(VILLAGE));
   });
   it('puts every caster on its start point', () => {
     for (const c of SAMPLE_ENCOUNTER.casters) expect(c.position).toEqual(VILLAGE.starts[c.id]);

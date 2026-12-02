@@ -3,6 +3,7 @@ import { RUNE_REGISTRY, type RuneRegistry, type TargetRune } from '../data/runes
 import type { Encounter, VerbRune } from './types';
 import { nextAllowed } from './parser';
 import { distance } from './physics';
+import { canAffect } from './binding';
 
 export interface TargetCandidate {
   id: string;
@@ -48,7 +49,7 @@ export function targetCandidates(
   const targets: TargetCandidate[] = [];
   for (const rune of targetRunes) {
     for (const o of state.objects) {
-      if (rune.matches.includes(o.kind) && inRange(o.position) && !targets.some((t) => t.id === o.id)) {
+      if (rune.matches.includes(o.kind) && canAffect(o, casterId, verbs) && inRange(o.position) && !targets.some((t) => t.id === o.id)) {
         targets.push({ id: o.id, kind: 'object', runeId: rune.id });
       }
     }

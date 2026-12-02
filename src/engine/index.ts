@@ -12,4 +12,6 @@ export * from './knockout';
 export * from './turns';
 export * from './preview';
 export * from './targeting';
+export * from './hazards';
+export * from './geometry';
 export { kj } from './log';

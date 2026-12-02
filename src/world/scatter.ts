@@ -2,7 +2,7 @@ import { TUNING } from '../data/tuning';
 import type { ArenaDef, Point } from '../data/arenas/types';
 import { next, seedRng } from '../engine/rng';
 import type { RngState } from '../engine/types';
-import { isInChannel, isInHouse, isOnPath, isOnTile } from './layout';
+import { isInChannel, isInHouse, isOnPath, isOnTile, propRadius } from './layout';
 
 export interface Decoration {
   position: Point;
@@ -19,7 +19,7 @@ export interface Scatter {
 function blockers(arena: ArenaDef): { p: Point; r: number }[] {
   const clear = TUNING.scene.decorClearance;
   return [
-    ...arena.props.map((p) => ({ p: p.position, r: (p.shape === 'log' ? p.size / 2 : p.size) + clear })),
+    ...arena.props.filter((p) => p.shape !== 'bridge').map((p) => ({ p: p.position, r: propRadius(p) + clear })),
     ...arena.trees.map((t) => ({ p: t.position, r: 0.6 + clear })),
     ...Object.values(arena.starts).map((p) => ({ p, r: 0.4 + clear })),
   ];

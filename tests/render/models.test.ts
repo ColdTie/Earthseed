@@ -17,7 +17,7 @@ describe('scene', () => {
   });
   it('draws trees with one instanced mesh per type', () => {
     const trees = view.scene.children.filter((o) => o.name.startsWith('trees-'));
-    expect(trees.map((o) => o.name).sort()).toEqual(['trees-dead', 'trees-pine']);
+    expect(trees.map((o) => o.name).sort()).toEqual(['trees-pine']);
     for (const t of trees) expect((t as THREE.InstancedMesh).isInstancedMesh).toBe(true);
     const pines = trees.find((o) => o.name === 'trees-pine') as THREE.InstancedMesh;
     expect(pines.count).toBe(VILLAGE.trees.filter((t) => t.type === 'pine').length);
@@ -33,7 +33,7 @@ describe('scene', () => {
     for (const c of SAMPLE_ENCOUNTER.casters) expect(view.mages.has(c.id)).toBe(true);
   });
   it('builds valid geometry for every prop shape', () => {
-    for (const p of VILLAGE.props) {
+    for (const p of VILLAGE.props.filter((x) => x.shape !== 'bridge')) {
       const g = propGeometry(p);
       expect(g.attributes.position!.count).toBeGreaterThan(0);
       expect(g.attributes.color).toBeTruthy();

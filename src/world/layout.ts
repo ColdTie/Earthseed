@@ -3,8 +3,8 @@
  * Engine (x, y) on the tile maps to world (x, height, y); Y is up, 1 unit = 1 m.
  */
 import { TUNING } from '../data/tuning';
-import type { ArenaDef, HouseDef, Point } from '../data/arenas/types';
-import type { WorldObject } from '../engine/types';
+import type { ArenaDef, HouseDef, Point, PropDef } from '../data/arenas/types';
+import type { RiverInfo, WorldObject } from '../engine/types';
 import { next, seedRng } from '../engine/rng';
 
 export interface Vec3 {
@@ -23,21 +23,8 @@ export function toTile(v: Vec3): Point {
 
 // ── Distances ──────────────────────────────────────────────────────────────
 
-export function distanceToSegment(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
-export function distanceToPolyline(p: Point, points: readonly Point[]): number {
-  let best = Infinity;
-  for (let i = 0; i < points.length - 1; i++) {
-    best = Math.min(best, distanceToSegment(p, points[i]!, points[i + 1]!));
-  }
-  return best;
-}
+export { distanceToSegment, distanceToPolyline } from '../engine/geometry';
+import { distanceToPolyline } from '../engine/geometry';
 
 /** Centre-line x of the river at a given y (linear between points). */
 export function riverCenterX(arena: ArenaDef, y: number): number {
@@ -166,12 +153,41 @@ export function surfaceHeight(arena: ArenaDef, t: Terrain, p: Point): number {
 export function arenaObjects(arena: ArenaDef): Omit<WorldObject, 'height' | 'speed' | 'heldBy'>[] {
   return arena.props.map((p) => ({
     id: p.id,
+    name: p.name,
     kind: p.kind,
     material: p.material,
     mass: p.mass,
     temperature: p.temperature,
     position: { ...p.position },
+    radius: propRadius(p),
+    ...(p.shape === 'bridge' ? { fixed: true } : {}),
+    ...(p.shape === 'deadTree' ? { fallLength: p.size } : {}),
   }));
+}
+
+/** Footprint radius of a prop on the ground. */
+export function propRadius(p: PropDef): number {
+  switch (p.shape) {
+    case 'log':
+      return p.size / 2;
+    case 'deadTree':
+      return 0.3;
+    case 'bridge':
+      return p.size / 2;
+    default:
+      return p.size;
+  }
+}
+
+/** The river and bridge, as the engine needs them. */
+export function arenaRiver(arena: ArenaDef): RiverInfo {
+  const bridgeProp = arena.props.find((p) => p.shape === 'bridge');
+  const b = arena.bridge;
+  return {
+    points: arena.river.points.map((p) => ({ ...p })),
+    halfWidth: arena.river.width / 2 + arena.river.bankSlope * 0.5,
+    bridge: bridgeProp ? { id: bridgeProp.id, center: { ...b.center }, halfLength: b.length / 2, halfWidth: b.width / 2 } : null,
+  };
 }
 
 // ── Validation ─────────────────────────────────────────────────────────────
@@ -183,9 +199,11 @@ export function validateArena(arena: ArenaDef): string[] {
   for (const prop of arena.props) {
     if (ids.has(prop.id)) problems.push(`Duplicate prop id ${prop.id}.`);
     ids.add(prop.id);
-    if (!isOnTile(arena, prop.position, prop.shape === 'log' ? prop.size / 2 : prop.size)) problems.push(`${prop.id} is off the tile.`);
-    if (arena.houses.some((h) => isInHouse(h, prop.position, prop.shape === 'log' ? 0.3 : prop.size))) problems.push(`${prop.id} is inside a house.`);
-    if (isInChannel(arena, prop.position, prop.shape === 'log' ? 0.3 : prop.size)) problems.push(`${prop.id} is in the river.`);
+    if (prop.shape === 'bridge') continue; // the bridge is checked below
+    const r = propRadius(prop);
+    if (!isOnTile(arena, prop.position, r)) problems.push(`${prop.id} is off the tile.`);
+    if (arena.houses.some((h) => isInHouse(h, prop.position, prop.shape === 'log' ? 0.3 : r))) problems.push(`${prop.id} is inside a house.`);
+    if (isInChannel(arena, prop.position, prop.shape === 'log' ? 0.3 : r)) problems.push(`${prop.id} is in the river.`);
   }
   for (const [id, p] of Object.entries(arena.starts)) {
     if (!isOnTile(arena, p, 0.5)) problems.push(`Start ${id} is off the tile.`);

@@ -18,7 +18,7 @@ describe('casting', () => {
     let s = turnOf(duel(), 'p');
     s = ok(s, { type: 'cast', casterId: 'p', runes: ['cool', 'water'], params: { power: 0.1, targetIds: ['cup'] } });
     expect(s.objects.find((o) => o.id === 'cup')!.temperature).toBeLessThan(0);
-    expect(s.log.some((l) => l.text.includes('turns solid'))).toBe(true);
+    expect(s.log.some((l) => l.text.includes('freezes solid'))).toBe(true);
   });
   it('a grammar error is rejected and nothing changes', () => {
     const s = turnOf(duel(), 'p');

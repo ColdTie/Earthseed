@@ -1,5 +1,5 @@
 import { TUNING } from '../data/tuning';
-import type { Caster, Encounter, WorldObject } from './types';
+import type { Caster, Encounter, VerbRune, WorldObject } from './types';
 import type { ParsedSpell } from './parser';
 import { distance } from './physics';
 
@@ -13,6 +13,18 @@ export function boundId(b: Bound): string {
 
 export function boundPosition(b: Bound): { x: number; y: number } {
   return b.kind === 'object' ? b.object.position : b.caster.position;
+}
+
+/**
+ * Whether a spell's verbs can act on this object at all: gone things never,
+ * your own jewelry never, and fixed or worn things can't be moved.
+ */
+export function canAffect(o: WorldObject, casterId: string, verbs: readonly VerbRune[]): boolean {
+  if (o.destroyed) return false;
+  if (o.wornBy === casterId) return false;
+  const moves = verbs.some((v) => v.costModel === 'lift' || v.costModel === 'kinetic' || v.costModel === 'stop');
+  if (moves && (o.fixed || o.wornBy)) return false;
+  return true;
 }
 
 /**
@@ -33,7 +45,7 @@ export function bindTargets(
   const range = TUNING.distance.maxRange;
   const candidates: Bound[] = [
     ...state.objects
-      .filter((o) => matches.includes(o.kind))
+      .filter((o) => matches.includes(o.kind) && canAffect(o, caster.id, spell.verbs))
       .map((object): Bound => ({ kind: 'object', object })),
     ...(matches.includes('caster')
       ? state.casters

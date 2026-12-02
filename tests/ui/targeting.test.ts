@@ -88,7 +88,7 @@ describe('power', () => {
     expect(formatPower(verb('lift'), 0)).toBe('0.5 m');
     expect(formatPower(verb('push'), 1)).toBe('40 m/s');
     expect(formatPower(verb('heat'), 0)).toBe('+1 °C');
-    expect(formatPower(verb('cool'), 1)).toBe('−150 °C');
+    expect(formatPower(verb('cool'), 1)).toBe('−60 °C');
     expect(formatPower(verb('block'), 0)).toBe('1.0 kJ ward');
     expect(formatPower(verb('stop'), 0.5)).toBe('');
   });

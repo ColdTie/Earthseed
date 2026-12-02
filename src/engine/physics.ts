@@ -64,10 +64,10 @@ export function distanceMultiplier(distance: number): number {
 }
 
 /** How far a body slides when given kinetic energy `energy`. */
-export function slideDistance(energy: number, mass: number): number {
+export function slideDistance(energy: number, mass: number, friction: number = TUNING.physics.groundFriction): number {
   if (energy <= 0) return 0;
   const speedSq = (2 * energy) / mass;
-  return speedSq / (2 * TUNING.physics.groundFriction * gravity);
+  return speedSq / (2 * friction * gravity);
 }
 
 export function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {

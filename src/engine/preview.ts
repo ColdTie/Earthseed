@@ -26,6 +26,8 @@ export type CastPreview =
       lifts: { id: string; height: number }[];
       /** Anyone the cast would knock out (the caster included). */
       knockouts: { id: string; reason: KnockoutReason }[];
+      /** Mages shoved into the river. Where they end up is a hidden roll, so it is not shown. */
+      plunges: string[];
     }
   | { ok: false; error: string };
 
@@ -63,8 +65,19 @@ export function previewCast(
     if (o.speed > was.speed) flings.push({ id: o.id, speed: o.speed });
     if (o.height > was.height) lifts.push({ id: o.id, height: o.height });
   }
+  // The river roll stays hidden: show the slide into the water, not where the current leaves them.
+  const plunges: string[] = [];
+  for (const e of res.events) {
+    if (e.type !== 'plunge') continue;
+    plunges.push(e.id);
+    const m = moves.find((x) => x.id === e.id);
+    if (m) m.to = { ...e.entry };
+    const k = knockouts.findIndex((x) => x.id === e.id && x.reason === 'offTile');
+    if (k >= 0) knockouts.splice(k, 1);
+  }
   return {
     ok: true,
+    plunges,
     moves,
     flings,
     lifts,

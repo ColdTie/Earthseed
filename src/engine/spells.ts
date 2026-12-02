@@ -4,14 +4,16 @@ import { MATERIALS } from '../data/materials';
 import type { Caster, CastParams, Encounter, Threat, Vec2, VerbRune } from './types';
 import { parseSpell, spellLabel, type ParsedSpell } from './parser';
 import { bindTargets, boundId, type Bound } from './binding';
-import { findPosition, powerValue, priceSpell, verbPhysics, type SpellPrice } from './cost';
+import { findPosition, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
 import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
-import { kineticCost, phaseAt, slideDistance } from './physics';
+import { kineticCost, phaseAt, slideDistance, thermalCost } from './physics';
 import { resolveHit } from './wards';
 import { article, kj, log, newId } from './log';
+import { beginEvents, inRiver, objectName, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
+import { distanceToSegment, unit } from './geometry';
 
-export type CastResult = { ok: true; price: SpellPrice; refund: number } | { ok: false; error: string };
+export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[] } | { ok: false; error: string };
 
 /**
  * Cast a spell for `caster`, mutating `state`. Overcasting is allowed:
@@ -60,8 +62,10 @@ export function castSpell(
     if (refund > 0) log(state, caster.id, `Quick Recovery returns ${kj(refund)}.`);
   }
 
+  beginEvents(state);
   applyEffects(state, caster, spell, bound.targets, params, price, label);
-  return { ok: true, price, refund };
+  syncWorn(state);
+  return { ok: true, price, refund, events: takeEvents(state) };
 }
 
 function checkParams(state: Encounter, caster: Caster, spell: ParsedSpell, params: CastParams): string | null {
@@ -113,43 +117,95 @@ function applyEffects(
 
 function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Bound & { kind: 'object' }, params: CastParams): void {
   const o = target.object;
+  const name = objectName(o);
   const value = powerValue(verb, params.power);
   switch (verb.costModel) {
     case 'lift':
       o.height = value;
       o.heldBy = caster.id;
-      log(state, caster.id, `${o.id} rises ${value.toFixed(1)} m.`);
+      log(state, caster.id, `The ${name} rises ${value.toFixed(1)} m.`);
       break;
     case 'kinetic': {
+      if (o.fallLength) {
+        topple(state, caster, o, params);
+        break;
+      }
       releaseHold(state, o.id);
       o.height = 0;
       o.heldBy = null;
       const victim = params.aimAt ? state.casters.find((c) => c.id === params.aimAt) : undefined;
       if (victim) {
         o.position = { ...victim.position };
-        hit(state, victim, 'object', kineticCost(o.mass, value), `${o.id}`);
+        hit(state, victim, 'object', kineticCost(o.mass, value), `The ${name}`);
       } else {
         o.speed = value;
-        log(state, caster.id, `${o.id} is flung at ${value.toFixed(0)} m/s.`);
+        log(state, caster.id, `The ${name} is flung at ${value.toFixed(0)} m/s.`);
       }
       break;
     }
     case 'thermal': {
       const material = MATERIALS[o.material];
       const before = material ? phaseAt(material, o.temperature) : null;
+      const t0 = o.temperature;
       o.temperature += (verb.heatSign ?? 1) * value;
       const after = material ? phaseAt(material, o.temperature) : null;
-      const change = before !== after && after ? ` and turns ${after === 'solid' ? 'solid' : after === 'liquid' ? 'liquid' : 'to vapour'}` : '';
-      log(state, caster.id, `${o.id} is now ${o.temperature.toFixed(0)} °C${change}.`);
+      const change = before !== after && after
+        ? o.kind === 'water' && after === 'solid' ? ' and freezes solid' : after === 'solid' ? ' and turns solid' : after === 'liquid' ? ' and melts' : ' and boils away'
+        : '';
+      log(state, caster.id, `The ${name} is now ${o.temperature.toFixed(0)} °C${change}.`);
+      if (material?.ignitionPoint !== undefined) {
+        if (!o.burning && o.temperature >= material.ignitionPoint) {
+          o.burning = TUNING.world.fireRounds;
+          recordEvent(state, { type: 'ignite', id: o.id });
+          log(state, caster.id, `The ${name} catches fire!`);
+        } else if (o.burning && o.temperature < material.ignitionPoint) {
+          o.burning = 0;
+          log(state, caster.id, `The fire on the ${name} goes out.`);
+        }
+      }
+      if (o.wornBy && material) wornHeat(state, o, t0);
       break;
     }
     case 'stop':
       o.speed = 0;
-      log(state, caster.id, `${o.id} stops.`);
+      log(state, caster.id, `The ${name} stops.`);
       break;
     case 'ward':
       break;
   }
+}
+
+/** A heated or chilled worn item: one elemental hit on its wearer (spec 4.4). */
+function wornHeat(state: Encounter, o: Encounter['objects'][number], before: number): void {
+  const wearer = state.casters.find((c) => c.id === o.wornBy);
+  const material = MATERIALS[o.material];
+  if (!wearer || !material) return;
+  const body = TUNING.world.bodyTemperature;
+  if (Math.abs(o.temperature - body) <= Math.abs(before - body)) return; // no worse than it was
+  const energy = thermalCost(material, o.mass, body, o.temperature) * TUNING.world.wornHeatShare;
+  hit(state, wearer, 'elemental', energy, `The ${o.temperature > body ? 'searing' : 'freezing'} ${objectName(o)}`);
+}
+
+/** Push a standing tree over: it falls away from the caster (or toward the aim) and hits whoever is in the way. */
+function topple(state: Encounter, caster: Caster, o: Encounter['objects'][number], params: CastParams): void {
+  const length = o.fallLength ?? 0;
+  const aim = params.aimAt ? state.casters.find((c) => c.id === params.aimAt) : undefined;
+  const toward = aim ? aim.position : { x: 2 * o.position.x - caster.position.x, y: 2 * o.position.y - caster.position.y };
+  const dir = unit(toward.x - o.position.x, toward.y - o.position.y);
+  const base = { ...o.position };
+  const tip = { x: base.x + dir.x * length, y: base.y + dir.y * length };
+  log(state, caster.id, `The ${objectName(o)} topples!`);
+  recordEvent(state, { type: 'topple', id: o.id, base, direction: dir });
+  for (const c of state.casters) {
+    if (c.knockedOut || c.id === caster.id) continue;
+    if (distanceToSegment(c.position, base, tip) <= TUNING.world.toppleHitRadius) {
+      hit(state, c, 'object', toppleCost(o.mass, length), `The falling ${objectName(o)}`);
+    }
+  }
+  o.kind = 'log';
+  o.name = `fallen ${objectName(o).replace(/^dead /, '')}`;
+  o.fallLength = undefined;
+  o.position = { x: base.x + (dir.x * length) / 2, y: base.y + (dir.y * length) / 2 };
 }
 
 /** A spell cast directly on another caster: their wards get a say first. */
@@ -188,17 +244,16 @@ function hit(state: Encounter, victim: Caster, threat: Threat, energy: number, w
   return out.through;
 }
 
-/** Slide a caster directly away from `from` using `energy` joules. */
+/** Slide a caster directly away from `from` using `energy` joules. Ice slides farther; the river may take them. */
 function shove(state: Encounter, victim: Caster, from: Vec2, energy: number): void {
-  const d = slideDistance(energy, TUNING.physics.casterMass);
+  const icy = standingOnIce(state, victim.position);
+  const d = slideDistance(energy, TUNING.physics.casterMass, icy ? TUNING.world.iceFriction : TUNING.physics.groundFriction);
   if (d <= 0) return;
-  let dx = victim.position.x - from.x;
-  let dy = victim.position.y - from.y;
-  const len = Math.hypot(dx, dy) || 1;
-  dx /= len;
-  dy /= len;
-  victim.position = { x: victim.position.x + dx * d, y: victim.position.y + dy * d };
-  log(state, victim.id, `${victim.name} slides ${d.toFixed(1)} m.`);
+  const dir = unit(victim.position.x - from.x, victim.position.y - from.y);
+  victim.position = { x: victim.position.x + dir.x * d, y: victim.position.y + dir.y * d };
+  log(state, victim.id, `${victim.name} slides ${d.toFixed(1)} m${icy ? ' across the ice' : ''}.`);
+  syncWorn(state);
+  if (inRiver(state, victim.position)) riverPlunge(state, victim, dir);
 }
 
 function releaseHold(state: Encounter, objectId: string): void {

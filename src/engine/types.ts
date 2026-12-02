@@ -74,12 +74,16 @@ export interface Caster {
   sustained: Sustained[];
   installments: Installment[];
   knockedOut: KnockoutReason | null;
+  /** Turns left Soaked (extra waste) after being dunked in the river. */
+  soakedTurns: number;
 }
 
 export type Phase = 'solid' | 'liquid' | 'gas';
 
 export interface WorldObject {
   id: string;
+  /** Display name for the feed (falls back to the id). */
+  name?: string;
   kind: string; // matched by target runes, e.g. 'stone', 'water'
   material: string; // key into MATERIALS
   mass: number; // kg
@@ -88,6 +92,26 @@ export interface WorldObject {
   height: number; // m above ground (lifted objects)
   speed: number; // m/s, for stop
   heldBy: string | null; // caster id holding it up
+  /** Footprint radius (m), for standing on it (ice) and being near it (fire). */
+  radius?: number;
+  /** Fixed in place (the bridge): cannot be lifted, pushed or stopped. */
+  fixed?: boolean;
+  /** Standing height of something that topples when pushed (dead trees). */
+  fallLength?: number;
+  /** Worn by this caster (jewelry); moves with them. */
+  wornBy?: string;
+  /** Rounds left burning. */
+  burning?: number;
+  /** Burned away or otherwise gone for the rest of the encounter. */
+  destroyed?: boolean;
+}
+
+/** The river and the bridge that crosses it. */
+export interface RiverInfo {
+  points: Vec2[];
+  /** A mage within this distance of the centre line is in the water. */
+  halfWidth: number;
+  bridge: { id: string; center: Vec2; halfLength: number; halfWidth: number } | null;
 }
 
 export interface Tile {
@@ -115,6 +139,7 @@ export interface Encounter {
   tile: Tile;
   casters: Caster[];
   objects: WorldObject[];
+  river: RiverInfo | null;
   /** Initiative order of caster ids. */
   order: string[];
   initiative: Record<string, number>;

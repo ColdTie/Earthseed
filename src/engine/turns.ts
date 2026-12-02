@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
-import type { Action, Caster, Encounter, Gem, Side, Stats, StepResult, Tile, Vec2, WardType, WorldObject } from './types';
+import type { Action, Caster, Encounter, Gem, RiverInfo, Side, Stats, StepResult, Tile, Vec2, WardType, WorldObject } from './types';
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
@@ -8,6 +8,7 @@ import { castSpell, releaseSustained } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, encounterResult, energyShare } from './knockout';
 import { article, kj, log, newId } from './log';
+import { endOfRoundBurn, startOfTurnHazards, syncWorn } from './hazards';
 
 export interface CasterSetup {
   id: string;
@@ -25,6 +26,7 @@ export interface EncounterSetup {
   tile: Tile;
   casters: CasterSetup[];
   objects: Omit<WorldObject, 'height' | 'speed' | 'heldBy'>[];
+  river?: RiverInfo | null;
 }
 
 export function createCaster(setup: CasterSetup): Caster {
@@ -44,12 +46,13 @@ export function createCaster(setup: CasterSetup): Caster {
     sustained: [],
     installments: [],
     knockedOut: null,
+    soakedTurns: 0,
   };
 }
 
 /** A new encounter in the prefight phase. */
 export function createEncounter(setup: EncounterSetup): Encounter {
-  return {
+  const state: Encounter = {
     seed: setup.seed,
     rng: seedRng(setup.seed),
     phase: 'prefight',
@@ -57,6 +60,7 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     tile: { ...setup.tile },
     casters: setup.casters.map(createCaster),
     objects: setup.objects.map((o) => ({ ...o, position: { ...o.position }, height: 0, speed: 0, heldBy: null })),
+    river: setup.river ? structuredClone(setup.river) : null,
     order: [],
     initiative: {},
     turnIndex: 0,
@@ -67,6 +71,8 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     log: [],
     nextId: 0,
   };
+  syncWorn(state);
+  return state;
 }
 
 export function currentActor(state: Encounter): Caster | null {
@@ -109,6 +115,9 @@ export function step(input: Encounter, action: Action, registry: RuneRegistry = 
       } else {
         log(state, actor.id, `${actor.name} waits.`);
       }
+      // Soaked lasts for the turn after the dunking, then dries off.
+      const me = state.casters.find((c) => c.id === actor.id);
+      if (me && me.soakedTurns > 0 && !soakedThisTurn(input, me.id)) me.soakedTurns -= 1;
       settle(state);
       if (state.phase === 'combat') advance(state);
       return { ok: true, state };
@@ -183,6 +192,9 @@ function startTurnOrSkip(state: Encounter): void {
   // Bounded loop: each pass either starts a turn or moves the index.
   for (let guard = 0; guard < 1000 && state.phase === 'combat'; guard++) {
     if (state.turnIndex >= state.order.length) {
+      endOfRoundBurn(state);
+      settle(state);
+      if (state.phase !== 'combat') return;
       endRound(state);
       if (state.phase !== 'combat') return;
       state.round += 1;
@@ -212,7 +224,13 @@ function beginTurn(state: Encounter, c: Caster): void {
     p.turnsLeft -= 1;
   }
   c.installments = c.installments.filter((p) => p.turnsLeft > 0);
+  startOfTurnHazards(state, c);
   settle(state);
+}
+
+/** True if this caster was already Soaked before the action (so the action spends it). */
+function soakedThisTurn(before: Encounter, id: string): boolean {
+  return (before.casters.find((c) => c.id === id)?.soakedTurns ?? 0) === 0;
 }
 
 /** After the last scheduled round: a clear energy lead wins, otherwise sudden death. */

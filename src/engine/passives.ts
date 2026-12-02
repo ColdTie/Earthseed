@@ -54,7 +54,7 @@ export function tickRebound(caster: Caster): void {
  * Rebound only trims the waste on top of it.
  */
 export function wasteMultiplier(caster: Caster): number {
-  const base = Math.max(TUNING.waste.min, caster.waste);
+  const base = Math.max(TUNING.waste.min, caster.waste) + (caster.soakedTurns > 0 ? TUNING.world.soakedWaste : 0);
   if (caster.rebound.activeTurns <= 0) return base;
   return 1 + (base - 1) * (1 - reboundWasteCut(caster));
 }

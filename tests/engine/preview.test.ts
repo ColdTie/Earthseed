@@ -12,8 +12,8 @@ describe('nextAllowed', () => {
     expect(next([])).toEqual(VERBS);
   });
   it('after a verb: more verbs, a target, or a modifier', () => {
-    expect(next(['lift'])).toEqual(['cool', 'heat', 'lift', 'push', 'stone', 'stop', 'water'].sort());
-    expect(next(['push'])).toEqual(['cool', 'heat', 'lift', 'push', 'slowly', 'stone', 'stop', 'water', 'block'].sort());
+    expect(next(['lift'])).toEqual(['cool', 'heat', 'lift', 'metal', 'push', 'stone', 'stop', 'water', 'wood'].sort());
+    expect(next(['push'])).toEqual(['cool', 'heat', 'lift', 'metal', 'push', 'slowly', 'stone', 'stop', 'water', 'wood', 'block'].sort());
   });
   it('after a target: only modifiers', () => {
     expect(next(['lift', 'stone'])).toEqual(['slowly']);

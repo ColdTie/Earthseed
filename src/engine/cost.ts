@@ -45,6 +45,11 @@ function materialOf(b: Bound) {
   return m;
 }
 
+/** Work to tip a standing object over: raise its centre of mass, m·g·h/2. */
+export function toppleCost(mass: number, height: number): number {
+  return (mass * TUNING.physics.gravity * height) / 2;
+}
+
 /** Physics energy for one verb on one bound target. `temps` tracks heat changes from earlier verbs. */
 export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps: Map<string, number>): number {
   const value = powerValue(verb, power);
@@ -53,13 +58,17 @@ export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps:
     case 'lift':
       return liftCost(mass, value);
     case 'kinetic':
+      if (target.kind === 'object' && target.object.fallLength) return toppleCost(target.object.mass, target.object.fallLength);
       return kineticCost(mass, value);
     case 'thermal': {
       const id = boundId(target);
       const t0 = temps.get(id) ?? temperatureOf(target);
       const t1 = t0 + (verb.heatSign ?? 1) * value;
       temps.set(id, t1);
-      return thermalCost(materialOf(target), mass, t0, t1) * TUNING.physics.heatScale;
+      const material = materialOf(target);
+      // Wood catches from a small hot spot: only that spot is heated.
+      const heated = target.kind === 'object' && material.ignitionMass ? Math.min(mass, material.ignitionMass) : mass;
+      return thermalCost(material, heated, t0, t1) * TUNING.physics.heatScale;
     }
     case 'stop': {
       const speed = target.kind === 'object' ? target.object.speed : 0;

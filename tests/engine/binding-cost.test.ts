@@ -61,9 +61,9 @@ describe('cost', () => {
     const sp = spell(['heat', 'heat', 'water']);
     const bound = bindTargets(s, p, sp, ['cup']);
     if (!bound.ok) throw new Error();
-    // power 1 = +150 °C per verb: 5 → 155 → 305, crossing boiling once.
+    // power 1 = +300 °C per verb: 5 → 305 → 605, crossing boiling once.
     const price = priceSpell(s, p, sp, bound.targets, { power: 1 });
-    const expected = thermalCost(MATERIALS.water!, 0.2, 5, 155) + thermalCost(MATERIALS.water!, 0.2, 155, 305);
+    const expected = thermalCost(MATERIALS.water!, 0.2, 5, 305) + thermalCost(MATERIALS.water!, 0.2, 305, 605);
     expect(price.physics).toBeCloseTo(expected * TUNING.physics.heatScale);
     expect(price.lines.map((l) => l.verb)).toEqual(['heat', 'heat']);
   });
