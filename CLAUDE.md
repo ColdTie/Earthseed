@@ -81,7 +81,7 @@ Each caster has a single **Energy** bar, shown both as a bar and as a glow on th
 | Energy level | State |
 | --- | --- |
 | Above the low line | Normal |
-| Below the low line (Drained) | Close to collapse; sets up Rebound |
+| Below the low line (Drained) | Mind is open: Guard drops (see 7). Close to collapse; sets up Rebound |
 | Zero | Collapse: knockout, or death in lethal encounters |
 
 1 kcal = 4,184 J. Starting numbers are tuning values; keep them in one config file.
@@ -93,8 +93,8 @@ Every caster has three stats. Each stat sets the size of the passive tied to it.
 | Stat | Real analog | Passive | Effect |
 | --- | --- | --- | --- |
 | Stores | Glucose and glycogen in the body | **Quick Recovery** | After a spell costing at least a set share of max energy, instantly regain a portion of that cost. |
-| Fitness | Trained heart and muscles | **Rebound** | After being Drained, climbing back above the recovery line grants a boost for a few turns (cheaper spells, faster regen). |
-| Mind | Focus and discipline | **Composure** | Strengthens mind defense against scrying. |
+| Fitness | Trained heart and muscles | **Rebound** | After being Drained, climbing back above the recovery line grants better efficiency (less waste) for a few turns. Physics cost never changes; only the waste on top of it drops. Has a cooldown. |
+| Mind | Focus and discipline | **Composure** | Sets how much Guard the caster keeps while Drained. |
 
 Stores also sets max energy and base regen. All thresholds, portions, durations and cooldowns are tuning values.
 
@@ -199,9 +199,24 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 
 ## 7. Scrying and mind defense
 
-- Scrying spends energy to read an enemy's wards, intent, energy or stats.
-- Enemies glow according to their energy, but a mage guarding their mind (defensive or support role) dims their glow and reveals less when scried.
-- Later, scrying a strong mind costs the player extra energy, or fails.
+### 7.1 Guard
+
+- Every caster has a **Guard** value, set by their Mind stat. Guard is their mind defense.
+- While Drained, a caster's mind is **open**: Guard drops to a share of its normal value. Composure sets how big that share is.
+- An open mind is visible: the caster's glow flickers, and their intent on the turn timeline shows unblurred to everyone.
+
+### 7.2 Scrying
+
+- Scrying spends energy against the target's Guard. Each step of Guard the spend beats reveals one more layer, in order: wards, energy, intent, stats and passives.
+- An open (Drained) mind has less Guard, so the same spend reveals more.
+- Enemies glow according to their energy. A mage guarding their mind (defensive or support role) has high Guard and dims their glow.
+
+### 7.3 Mind duels
+
+- At close range, a caster can start a mind duel. Both sides secretly commit energy at once.
+- Each side's strength is committed energy plus current Guard. Higher strength wins. Both pay what they committed.
+- The loser is **dazed** and loses their next turn. A tie dazes no one.
+- The tension: committing a lot can Drain you, which opens your mind and lowers your Guard for the next duel or scry.
 
 ---
 
