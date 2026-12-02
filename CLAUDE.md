@@ -22,7 +22,7 @@ The design spec below is the source of truth for rules, UI, art direction and mi
 ## Code standards
 
 - TypeScript strict mode.
-- Vitest tests for every engine function, including edge cases (overcasting into Soul, ward breaking mid hit, draws that kill a source).
+- Vitest tests for every engine function, including edge cases (overcasting to collapse, passives triggering, ward breaking mid hit, draws that kill a source).
 - Energy values are numbers in joules internally; convert only for display.
 - No magic numbers in logic; tuning values live in `src/data/tuning.ts`.
 
@@ -74,19 +74,33 @@ This file is the source of truth. If anything here conflicts with older notes, t
 
 ## 3. Energy
 
-### 3.1 Reserves
+### 3.1 One energy bar
 
-Each caster has three reserves, shown both as bars and as glowing layers on the caster's body (test both, keep what reads best).
+Each caster has a single **Energy** bar, shown both as a bar and as a glow on the caster's body (test both, keep what reads best).
 
-| Reserve | Real analog | Role | At zero |
-| --- | --- | --- | --- |
-| Body | Blood glucose | Fast fuel, spent first | Shaky; misfire chance rises |
-| Spirit | Glycogen | Deep stores | Exhausted; heavy misfire chance |
-| Soul | Life itself | Last reserve | Death (or knockout for non lethal encounters) |
+| Energy level | State |
+| --- | --- |
+| Above the low line | Normal |
+| Below the low line (Drained) | Shaky; misfire chance rises as energy falls |
+| Zero | Collapse: knockout, or death in lethal encounters |
 
 1 kcal = 4,184 J. Starting numbers are tuning values; keep them in one config file.
 
-### 3.2 Spell costs
+### 3.2 Stats and passives
+
+Every caster has three stats. Each stat sets the size of the passive tied to it. Enemies have them too, and scrying can reveal them.
+
+| Stat | Real analog | Passive | Effect |
+| --- | --- | --- | --- |
+| Stores | Glucose and glycogen in the body | **Quick Recovery** | After a spell costing at least a set share of max energy, instantly regain a portion of that cost. |
+| Fitness | Trained heart and muscles | **Rebound** | After being Drained, climbing back above the recovery line grants a boost for a few turns (cheaper spells, faster regen). |
+| Mind | Focus and discipline | **Composure** | Lowers misfire chance while Drained; strengthens mind defense against scrying. |
+
+Stores also sets max energy and base regen. All thresholds, portions, durations and cooldowns are tuning values.
+
+Passives are meant to be gamed: big single spells beat many small ones (Quick Recovery), and dipping low on purpose before recovering sets up a Rebound, at the risk of misfires and collapse while Drained.
+
+### 3.3 Spell costs
 
 Costs come from physics, then multiply by inefficiency.
 
@@ -98,16 +112,16 @@ Costs come from physics, then multiply by inefficiency.
 - Efficiency: the caster pays more than the physics; skill and progression lower the waste
 - Power slider: one slider sets speed or force for the spell; cost updates live
 
-### 3.3 Per turn budget and recovery
+### 3.4 Per turn budget and recovery
 
 - Each turn has an energy budget (tiers TBD, configurable).
 - Small regen each turn, plus sources on the map.
 
-### 3.4 Overcasting and sustained spells
+### 3.5 Overcasting and sustained spells
 
-- A spell may cost more than Body holds. The remainder is pulled from Spirit, then Soul.
+- A spell may cost more than the caster can safely spend. Casting into the Drained zone is allowed; reaching zero means collapse.
 - Sustained spells (holding a boulder up, keeping a ward active against pressure) drain every turn until the caster releases or cancels them.
-- Example: Body 40, Lift a boulder costing 60 to hold. Body hits 0, Spirit pays 20. Next turn the boulder is still up and draining. Drop it, cancel it, or keep paying. If Soul reaches 0, the caster dies holding it.
+- Example: Energy 40, holding a boulder costs 15 a turn. Two turns later the caster is Drained and misfires get likelier. Drop it, cancel it, or keep paying. If energy reaches 0, the caster collapses (or dies) holding it.
 
 ---
 
@@ -144,7 +158,7 @@ Many more runes will be added. The rune system must be data driven (one definiti
 ### 4.3 Misfires
 
 - Vague spells take the broadest reading ("heat water" heats all nearby water).
-- Low reserves and fatigue raise misfire chance (hidden roll).
+- Being Drained and fatigue raise misfire chance (hidden roll); Composure reduces it.
 
 ### 4.4 Saved and custom spells
 
@@ -186,8 +200,8 @@ Players see enemy wards as faint colored shells, but not their remaining strengt
 
 ## 7. Scrying and mind defense
 
-- Scrying spends energy to read an enemy's wards, intent or reserves.
-- Enemies glow according to their reserves, but a mage guarding their mind (defensive or support role) dims their glow and reveals less when scried.
+- Scrying spends energy to read an enemy's wards, intent, energy or stats.
+- Enemies glow according to their energy, but a mage guarding their mind (defensive or support role) dims their glow and reveals less when scried.
 - Later, scrying a strong mind costs the player extra energy, or fails.
 
 ---
@@ -211,7 +225,7 @@ Short story campaign, fewer but smarter enemies, with adds. New mechanics arrive
 
 - Runes unlock chapter by chapter, each introduced through a story moment or a short trial.
 - Rune selection must stay fast as the list grows: grouped by type, with recent and saved spells up front.
-- Reserves grow and efficiency improves.
+- Stats grow and efficiency improves.
 
 ### 8.3 Factions (draft names)
 
@@ -241,10 +255,10 @@ Short story campaign, fewer but smarter enemies, with adds. New mechanics arrive
 - **Spell circle:** runes arranged on a ring, grouped by type. Picking runes draws glowing lines that form the spell's sigil. Saved sigils sit in a quick bar.
 - **Targeting:** after a verb is picked, valid objects in the scene glow and become clickable; everything else dims. A small list appears only when targets overlap.
 - **Power slider:** sets speed or force; shows the energy cost live.
-- **Cost preview:** the energy a spell will take flickers out of the bars and glow before casting.
+- **Cost preview:** the energy a spell will take flickers out of the bar and glow before casting, including any Quick Recovery refund.
 - **Trajectory ghost:** push and lift show a faint arc scaled by the power slider.
 - **Turn timeline:** initiative order across the top; enemy intent shown as blurred runes until scried.
-- **Energy display:** Body, Spirit, Soul as bars and as glowing layers on the caster.
+- **Energy display:** one energy bar and a body glow, with the low and recovery lines marked, plus icons showing which passives are ready or active.
 - **Runes in the world:** the sigil burns briefly into the ground under the caster when casting.
 - **Controls:** click runes to build, click targets to aim, Space to cast.
 
@@ -272,9 +286,9 @@ Short story campaign, fewer but smarter enemies, with adds. New mechanics arrive
 
 Do one milestone per session. Each must leave the game runnable and tests green.
 
-1. **Engine core.** Reserves (Body, Spirit, Soul), cost formulas, overcasting and sustained spells, spell parser and grammar, seeded dice, initiative and rounds, knockout checks, wards and the prefight phase. Pure TypeScript with full tests. No graphics.
+1. **Engine core.** Energy bar, stats and passives (Quick Recovery, Rebound, Composure), cost formulas, overcasting and sustained spells, spell parser and grammar, seeded dice, initiative and rounds, knockout checks, wards and the prefight phase. Pure TypeScript with full tests. No graphics.
 2. **Arena.** Isometric diorama tile with river, bridge, boulders, pines, dead trees, mossy houses, and placeholder mages. Rapier physics on rocks and logs. Camera and lighting per the art direction.
-3. **Spell UI.** Spell circle with sigil lines, saved sigil bar, bars plus body glow (test both), cost preview, Space to cast.
+3. **Spell UI.** Spell circle with sigil lines, saved sigil bar, energy bar plus body glow (test both), passive indicators, cost preview, Space to cast.
 4. **Targeting and power.** Highlighted targets after a verb, overlap fallback list, power slider, trajectory ghost.
 5. **Spells in the world.** Lift, push (objects and air), heat, cool, stop, block, wired to the engine, with fire, freezing water, falling trees and persistent arena changes.
 6. **Enemies.** Enemy mage and add AI on separate turns: set wards, cast what they can afford, protect themselves when low. Scrying and mind defense. Turn timeline with intent.
@@ -287,6 +301,7 @@ Do one milestone per session. Each must leave the game runnable and tests green.
 ## 13. Open questions
 
 - Energy per turn: how many tiers, and how big?
+- Passive numbers: thresholds, refund size, Rebound boost and duration, cooldowns.
 - Knockout: what counts besides collapse and falling off the tile?
 - Block: lasting ward cast on your turn, or also a reaction?
 - Do wordless casting or true names exist in this world?
