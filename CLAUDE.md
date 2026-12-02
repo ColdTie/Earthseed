@@ -189,6 +189,7 @@ Many more runes will be added. The rune system must be data driven (one definiti
 Before round 1, every mage spends a ward budget to set defensive wards.
 
 - A ward costs energy to set, then drains only when it stops something.
+- **Ward weight:** while a ward stands, it weighs on its caster. Physical wards (object, body) slow energy regen, in proportion to the strength still standing. Elemental wards lower Guard, because holding off heat spreads the mind thin. Worn-down wards weigh less; broken ones weigh nothing. Warding is a trade-off, not a free shield.
 - Each ward has a strength pool. A hit drains the pool first, then the ward's source (caster or gem).
 - A caster pays for their ward only down to their low line; a ward can never drain its caster into collapse.
 - If neither can pay, the ward breaks and the rest of the hit goes through.
