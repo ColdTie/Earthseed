@@ -17,8 +17,9 @@ describe('adventures', () => {
     }
     const cards = adventureCards(SCENARIOS);
     expect(cards.map((c) => c.id)).toEqual(SCENARIOS.map((s) => s.id));
-    expect(cards[0]!.goal).toBe(BURNING_VILLAGE.goal.text);
-    expect(cards[0]!.clock).toBe('10 rounds');
+    const village = cards.find((c) => c.id === BURNING_VILLAGE.id)!;
+    expect(village.goal).toBe(BURNING_VILLAGE.goal.text);
+    expect(village.clock).toBe('10 rounds');
   });
 
   it('finds an adventure by id and tolerates junk', () => {

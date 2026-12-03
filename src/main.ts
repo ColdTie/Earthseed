@@ -7,6 +7,7 @@ import { SCENARIOS, scenarioById } from './data/scenarios';
 import { AdventureSelect, adventureFromSearch, searchForAdventure } from './ui/adventureSelect';
 import { Hud } from './ui/hud';
 import { SigilStore, type KeyValueStore } from './ui/sigilStore';
+import { LifeLedger } from './game/lifeLedger';
 import { GlowLayer } from './render/glow';
 import { Highlighter } from './render/highlight';
 import { Ghost } from './render/ghost';
@@ -61,7 +62,13 @@ async function start(): Promise<void> {
   }
   await RAPIER.init();
 
-  const session = new GameSession({ scenario });
+  let storage: KeyValueStore | null = null;
+  try {
+    storage = window.localStorage;
+  } catch {
+    storage = null;
+  }
+  const session = new GameSession({ scenario, ledger: new LifeLedger(storage) });
   const terrain = buildTerrain(VILLAGE);
   const physics = createPhysics(RAPIER, VILLAGE, terrain);
   const view = buildScene(VILLAGE, terrain, session.state);
@@ -76,12 +83,6 @@ async function start(): Promise<void> {
   };
 
   window.addEventListener('resize', () => renderer.setSize(container.clientWidth, container.clientHeight));
-  let storage: KeyValueStore | null = null;
-  try {
-    storage = window.localStorage;
-  } catch {
-    storage = null;
-  }
   const hud = new Hud(session, RUNE_REGISTRY, new SigilStore(storage), {
     rotate: (d) => rig.rotate(d),
     adventures: () => {
@@ -213,7 +214,7 @@ async function start(): Promise<void> {
     const p = hud.currentPreview;
     glow.update(session.state, now / 1000, hud.energyDisplay !== 'bar', p?.ok ? { casterId: session.playerId, drop: p.energyBefore - p.energyAfter } : null);
     const t = hud.targetingView;
-    highlighter.update(t, now / 1000);
+    highlighter.update({ ...t, active: t.active || t.sources.length > 0 }, now / 1000);
     world.showAim(t.active ? t.aimPoint : null);
     ghost.update(t.active || p?.ok ? p : null, session.state, session.playerId, t.aimAt);
     rig.update(dt, aspect());

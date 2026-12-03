@@ -24,11 +24,15 @@ Keep this current with every commit so the next session can pick up cold.
 
 - Milestone 11a: drawing life, engine side (`src/engine/life.ts`). Live pines are engine objects (`pine-k`, kind `tree`, green wood that never burns, block walking) and grass patches carry a little life. `CastParams.drawFrom` pays a spell from a living thing within `life.drawRange` (the body pays any rest); a hidden roll kills the source with chance `deathBase + deathScale × share²`, and a dead source withers. `lifeDebt` and `livesTaken` on the encounter (carried in through `EncounterSetup.lifeDebt`). Enemies who can see a draw say their profile's confusion lines in turn. Quick Recovery counts only what the body paid. `tests/engine/life.test.ts`.
 
+- Milestone 11b: drawing life, on screen. "pay from" chips in the energy box list every living thing in reach (your body first); the chosen source glows green in the scene, the hint says whether it should live, may wither or will likely wither, and the energy bar shows no body cost while a source pays. Withered pines go grey (instance tint) and withered grass turns to straw-grey. The first draw dims the screen with a slow heartbeat (`src/ui/lifeVeil.ts`); later draws that kill replay a short version. The campaign ledger (`src/game/lifeLedger.ts`, `magic-engine.life.v1`) keeps debt, lives taken, whether the secret is learned and whether the first draw was felt; the session carries the debt into every encounter.
+- Milestone 11c: the mentor's lesson. Adventure `lesson`: no enemies (a fight with no enemy side is decided by its goal alone), Old Hesper as a figure on the bank, three story pages before round 1 (`src/ui/storyScene.ts`), a `draw` goal (two living things), an epilogue, and finishing it marks the secret learned so the other adventures offer the chips.
+
 **Half done**
-- Milestone 11: the visible half is next (pay-from chips, withered pines and grass, the first-draw dimming, the life ledger in storage, the mentor's lesson adventure).
+- Nothing in flight.
 
 **Next**
-- Milestone 11b: the visible half of drawing life; then Milestone 12 (campaign layer).
+- Milestone 12: campaign layer (chapters, rune unlocks with intro trials, enemy escalation, mind duels, saved games, life debt consequences, names).
+- Animals as life sources (spec 6 lists them; the arena has none yet).
 - Playtest balance: passing twice gets Wren knocked out by two boulders (hit factor now 6). The player must act from turn one.
 
 **Known bugs**
@@ -63,6 +67,8 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **Recent spells are a short list, not a history.** Four, newest first, no repeats, hidden once saved: enough to re-cast or name what just worked without a scrolling log.
 - **The vague-spell list lives above the circle, not in it.** The ring centre holds one short line; naming eleven things needs a sentence, so it is a pill over the power slider that only appears for a valid untargeted spell with more than one target.
 - **Drawing life is how a spell is paid, not a separate action.** Spec 2 allows one action a turn and spec 6.2 pays spells "with the broken enemy's energy", so a draw is a payment choice on a cast: pick a living thing beside you and it pays first, the body pays the rest. That makes the temptation exactly the spec's: the big spell you cannot afford, paid by the pine. "Larger spells raise the death chance" falls out of the share drawn (`deathBase` 4% + 90% × share²); a death adds `debtPerDeath` on top of the energy taken. Living pines are `tree` objects that no rune targets and no fire takes; a 3 m pine holds about 30 vael, a grass patch 3.
+- **The secret is gated by the lesson, softly.** Spec 6.1 says the mentor teaches it first, so the pay-from chips appear in other adventures only once the lesson is finished (the ledger's `learned` flag). The lesson itself is a trial in the spec's sense (8.3): a scenario with a `draw` goal and no enemy side. Nothing stops a player skipping it; they just never see the chips.
+- **The life debt is never shown as a number.** Spec 6 calls it hidden; the ledger stores it and later milestones read it (withered forests, scarcer sources, the ending). The only thing the player sees is the withering and Hesper's "keep count, the forest does".
 - **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.
 
 Ideas and loose ends kept out of the current milestone.

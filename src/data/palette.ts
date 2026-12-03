@@ -56,6 +56,8 @@ export const PALETTE = {
   smoke: '#6f6a66',
   silver: '#d9dde0',
   iron: '#6f6a64',
+  life: '#7cc26a',
+  withered: '#9a9184',
   wardObject: '#b9c7d3',
   wardElemental: '#f08a4b',
   wardBody: '#a68ad8',

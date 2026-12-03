@@ -30,7 +30,7 @@ export class EnergyBar {
 
   update(c: Caster, preview: CastPreview | null): void {
     const p = preview?.ok ? preview : null;
-    const s = barSegments(c.energy, c.maxEnergy, p?.payNow ?? 0, p?.refund ?? 0);
+    const s = barSegments(c.energy, c.maxEnergy, Math.max(0, (p?.payNow ?? 0) - (p?.draw?.amount ?? 0)), p?.refund ?? 0);
     this.name.textContent = c.name;
     this.kept.style.width = pct(s.kept);
     this.cost.style.left = pct(s.kept);

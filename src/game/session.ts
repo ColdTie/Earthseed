@@ -1,6 +1,8 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
 import type { ScenarioDef } from '../data/scenarios';
+import { TUNING } from '../data/tuning';
+import { LifeLedger } from './lifeLedger';
 import {
   aiAction, canWalk, createEncounter, strikeProblem, currentActor, prefightWards, previewCast, step,
   type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup, type WardType,
@@ -15,6 +17,8 @@ export interface SessionOptions {
   prefight?: readonly { casterId: string; wardType: WardType; pool: number }[];
   playerId?: string;
   registry?: RuneRegistry;
+  /** The campaign's life debt and what the player has learned (defaults to an unsaved ledger). */
+  ledger?: LifeLedger;
 }
 
 /**
@@ -25,6 +29,7 @@ export interface SessionOptions {
 export class GameSession {
   readonly playerId: string;
   readonly scenario: ScenarioDef | null;
+  readonly ledger: LifeLedger;
   private readonly setup: EncounterSetup;
   private readonly prefight: NonNullable<SessionOptions['prefight']>;
   private readonly registry: RuneRegistry;
@@ -33,9 +38,17 @@ export class GameSession {
 
   constructor(opts: SessionOptions = {}) {
     this.scenario = opts.scenario ?? null;
-    this.setup = opts.setup ?? opts.scenario?.setup ?? SAMPLE_ENCOUNTER;
-    this.prefight = opts.prefight ?? opts.scenario?.prefight ?? SAMPLE_SCRIPT.prefight;
+    this.ledger = opts.ledger ?? new LifeLedger(null);
     this.playerId = opts.playerId ?? 'player';
+    const base = opts.setup ?? opts.scenario?.setup ?? SAMPLE_ENCOUNTER;
+    // The player knows the secret once the mentor has taught it (or in the lesson itself); the debt carries in.
+    const knows = this.ledger.learned || !!opts.scenario?.lesson;
+    this.setup = {
+      ...base,
+      lifeDebt: (base.lifeDebt ?? 0) + this.ledger.debt,
+      casters: base.casters.map((c) => (c.id === this.playerId ? { ...c, canDraw: knows && c.canDraw !== false } : c)),
+    };
+    this.prefight = opts.prefight ?? opts.scenario?.prefight ?? SAMPLE_SCRIPT.prefight;
     this.registry = opts.registry ?? RUNE_REGISTRY;
     this.restart();
   }
@@ -121,8 +134,18 @@ export class GameSession {
     const r = step(this.state, action, this.registry);
     if (!r.ok) return r;
     this.state = r.state;
+    this.recordDraws();
+    if (this.scenario?.lesson && this.state.result?.reason === 'goal') this.ledger.markLearned();
     this.emit();
     return { ok: true };
+  }
+
+  /** What the player drew this step goes on the campaign's ledger (hidden, spec 6). */
+  private recordDraws(): void {
+    for (const e of this.state.events) {
+      if (e.type === 'draw' && e.by === this.playerId) this.ledger.addDraw(e.amount);
+      if (e.type === 'wither') this.ledger.addDeath(TUNING.life.debtPerDeath);
+    }
   }
 
   /** Scry another mage. Costs energy, not the turn (once per turn). */

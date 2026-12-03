@@ -18,8 +18,14 @@ export interface ScenarioDef {
   setup: EncounterSetup;
   /** The player's prefight wards (enemies set theirs from their profiles). */
   prefight: readonly { casterId: string; wardType: WardType; pool: number }[];
+  /** The mentor's lesson: drawing life is allowed here before it is learned, and finishing it teaches it. */
+  lesson?: boolean;
+  /** Story pages shown before the first round, and after the goal is met. */
+  story?: readonly string[];
+  epilogue?: readonly string[];
 }
 
+const LESSON_GOAL: GoalDef = { kind: 'draw', count: 2, text: 'Draw life from the grass, then from a pine' };
 const CROSSING: GoalDef = { kind: 'villagersCross', count: 3, safe: { x: -7.5, y: 4.5 }, text: 'Get the villagers across the river' };
 const ROUT: GoalDef = { kind: 'flee', casterId: 'wild', text: 'Make the Wildcaster flee' };
 const DUEL: GoalDef = { kind: 'knockout', text: 'Knock out both enemy mages' };
@@ -69,7 +75,35 @@ export const THE_DUEL: ScenarioDef = {
   prefight: SAMPLE_SCRIPT.prefight,
 };
 
-export const SCENARIOS: readonly ScenarioDef[] = [BURNING_VILLAGE, DRIVE_OFF, THE_DUEL];
+/** The quiet scene where the old mentor teaches the secret (spec 6.1): no enemies, two draws. */
+export const THE_LESSON: ScenarioDef = {
+  id: 'lesson',
+  title: "The mentor's lesson",
+  summary: 'A quiet evening by the river. Old Hesper shows you where the energy really is.',
+  brief: 'Nobody to fight. Build any spell, then choose what pays for it: the grass at your feet, or the pine beside you. Every living thing you draw from may die of it. Draw from two to finish the lesson.',
+  goal: LESSON_GOAL,
+  rounds: 8,
+  setup: {
+    ...SAMPLE_ENCOUNTER,
+    casters: SAMPLE_ENCOUNTER.casters.filter((c) => c.id === 'player').map((c) => ({ ...c, position: { x: -6.6, y: -4.6 } })),
+    villagers: [{ id: 'mentor', name: 'Old Hesper', position: { x: -7.7, y: -5.3 } }],
+    goal: LESSON_GOAL,
+    rounds: 8,
+  },
+  prefight: [],
+  lesson: true,
+  story: [
+    'The village is quiet. Old Hesper sits on the bank with her feet in the river and does not look up when you arrive.\n"You spend yourself like a child spends coins," she says. "Sit."',
+    '"Everything that lives is full of it. The grass. The beetles in the grass. That pine. You have been paying for your spells out of your own body because nobody told you there was another purse."\n\nShe lays a hand flat on the turf. The grass under it greys and curls.',
+    '"Build a spell. Any spell. Then do not pay for it. Let the grass pay. Then the pine."\n\n"And Wren: feel it. If you ever stop feeling it, stop doing it."',
+  ],
+  epilogue: [
+    'The pine stands as it stood, or it does not. Hesper watches your face, not the tree.\n\n"Now you know. Nobody else in this valley does, and the ones who see you do it will not understand what they saw. Keep it that way."',
+    '"And keep count. The forest does."',
+  ],
+};
+
+export const SCENARIOS: readonly ScenarioDef[] = [THE_LESSON, BURNING_VILLAGE, DRIVE_OFF, THE_DUEL];
 
 /** The adventure with this id, or null. */
 export function scenarioById(id: string | null | undefined): ScenarioDef | null {

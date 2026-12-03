@@ -25,6 +25,10 @@ export class WorldView {
   private readonly vane: THREE.Group;
   private readonly aim: THREE.Mesh;
   private readonly villagers = new Map<string, THREE.Mesh>();
+  private readonly pineIndex = new Map<string, number>();
+  private readonly withered = new Set<string>();
+  private readonly witheredTint = new THREE.Color(PALETTE.withered);
+  private readonly witheredMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.withered, flatShading: true, roughness: 0.95 });
   private readonly puff = new THREE.IcosahedronGeometry(1, 1);
   private readonly cloudMaterials: Record<Cloud['kind'], THREE.MeshStandardMaterial> = {
     fog: new THREE.MeshStandardMaterial({ color: PALETTE.fog, flatShading: true, transparent: true, opacity: 0.5, roughness: 1, depthWrite: false }),
@@ -36,6 +40,7 @@ export class WorldView {
     this.buildGrass();
     this.buildHousePicks();
     this.buildStrips(state);
+    this.buildPinePicks(state);
     this.buildVillagers(state);
     this.vane = this.buildVane();
     this.group.add(this.vane);
@@ -87,6 +92,37 @@ export class WorldView {
       box.rotation.y = -h.rotation;
       this.group.add(box);
       this.view.allProps.set(h.id, box);
+    }
+  }
+
+  /** Living pines are instanced decoration; each engine pine gets an unseen cylinder so it can glow and be picked. */
+  private buildPinePicks(state: Encounter): void {
+    for (const o of state.objects) {
+      if (o.kind !== 'tree') continue;
+      const tree = this.arena.trees.find((t) => Math.abs(t.position.x - o.position.x) < 1e-6 && Math.abs(t.position.y - o.position.y) < 1e-6);
+      const h = tree?.height ?? 3;
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, h, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      cyl.name = o.id;
+      cyl.position.set(o.position.x, heightAt(this.terrain, o.position) + h / 2, o.position.y);
+      this.group.add(cyl);
+      this.view.allProps.set(o.id, cyl);
+      if (tree) this.pineIndex.set(o.id, this.arena.trees.filter((t) => t.type === 'pine').indexOf(tree));
+    }
+  }
+
+  /** A source drawn to death goes grey (spec 6): a pine loses its colour, grass turns to straw-grey. */
+  private wither(state: Encounter): void {
+    const pines = this.view.scene.getObjectByName('trees-pine') as THREE.InstancedMesh | undefined;
+    for (const o of state.objects) {
+      if (!o.withered || this.withered.has(o.id)) continue;
+      this.withered.add(o.id);
+      const k = this.pineIndex.get(o.id);
+      if (pines && k !== undefined && k >= 0) {
+        pines.setColorAt(k, this.witheredTint);
+        if (pines.instanceColor) pines.instanceColor.needsUpdate = true;
+      }
+      const grass = o.kind === 'grass' ? this.view.allProps.get(o.id) : null;
+      if (grass) grass.material = this.witheredMaterial;
     }
   }
 
@@ -173,6 +209,7 @@ export class WorldView {
   }
 
   update(state: Encounter, time: number, dt: number): void {
+    this.wither(state);
     // Strips: ice, walls, gone.
     for (const o of state.objects) {
       const s = o.river ? this.strips.get(o.id) : null;

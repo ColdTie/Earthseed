@@ -47,6 +47,10 @@ export function goalStatus(state: Encounter): GoalStatus | null {
       const gone = c?.knockedOut === 'fled';
       return { text: g.text, progress: gone ? 1 : 0, total: 1, met: gone, failed: c?.knockedOut === 'collapse' || c?.knockedOut === 'offTile', detail: gone ? `${c?.name} has fled` : `${c?.name ?? g.casterId} still stands` };
     }
+    case 'draw': {
+      const n = state.drawnFrom.length;
+      return { text: g.text, progress: Math.min(n, g.count), total: g.count, met: n >= g.count, failed: false, detail: n === 0 ? 'nothing drawn yet' : `${Math.min(n, g.count)} of ${g.count} drawn` };
+    }
     case 'knockout': {
       const foes = state.casters.filter((c) => c.side === 'enemy');
       const down = foes.filter((c) => c.knockedOut).length;

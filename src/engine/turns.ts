@@ -137,6 +137,7 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     lifeDebt: setup.lifeDebt ?? 0,
     livesTaken: 0,
     drawsSeen: {},
+    drawnFrom: [],
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
   };
   syncWorn(state);

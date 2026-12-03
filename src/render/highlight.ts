@@ -8,6 +8,9 @@ export interface HighlightState {
   targets: string[]; // teal
   aims: string[]; // amber
   chosen: string[]; // stronger shell
+  /** Living things in reach to pay from (green), and the one chosen. */
+  sources?: string[];
+  drawFrom?: string | null;
 }
 
 /**
@@ -19,6 +22,7 @@ export class Highlighter {
   private readonly lights: { light: THREE.Light; base: number }[] = [];
   private readonly teal = new THREE.Color(PALETTE.target);
   private readonly amber = new THREE.Color(PALETTE.verb);
+  private readonly green = new THREE.Color(PALETTE.life);
 
   constructor(private readonly view: ArenaView) {
     view.scene.traverse((o) => {
@@ -51,19 +55,20 @@ export class Highlighter {
     const dim = s.active ? TUNING.ui.dimFactor : 1;
     for (const { light, base } of this.lights) light.intensity = base * dim;
 
-    const on = new Map<string, 'target' | 'aim'>();
+    const on = new Map<string, 'target' | 'aim' | 'life'>();
     if (s.active) {
       for (const id of s.targets) on.set(id, 'target');
       for (const id of s.aims) if (!on.has(id)) on.set(id, 'aim');
     }
+    for (const id of s.sources ?? []) if (!on.has(id)) on.set(id, 'life');
     for (const [id, shell] of this.shells) if (!on.has(id)) shell.visible = false;
     const pulse = 0.5 + 0.5 * Math.sin(time * Math.PI * 2 * 0.8);
     for (const [id, role] of on) {
       const shell = this.shell(id);
       if (!shell) continue;
-      const chosen = s.chosen.includes(id);
+      const chosen = s.chosen.includes(id) || (role === 'life' && s.drawFrom === id);
       const mat = shell.material as THREE.MeshBasicMaterial;
-      mat.color.copy(role === 'target' ? this.teal : this.amber);
+      mat.color.copy(role === 'target' ? this.teal : role === 'aim' ? this.amber : this.green);
       mat.opacity = chosen ? 0.95 : 0.35 + 0.25 * pulse;
       const k = chosen ? 1.22 : 1.12;
       shell.scale.set(k, k, k);

@@ -54,6 +54,7 @@ export function drawLife(state: Encounter, caster: Caster, source: WorldObject, 
   source.life.energy -= drawn;
   state.lifeDebt += drawn;
   recordEvent(state, { type: 'draw', id: source.id, amount: drawn, by: caster.id });
+  if (!state.drawnFrom.includes(source.id)) state.drawnFrom.push(source.id);
   const [roll, rng] = next(state.rng);
   state.rng = rng;
   const died = roll < chance || source.life.energy <= 0;

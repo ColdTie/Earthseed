@@ -4,6 +4,9 @@ import type { CastParams, Encounter, Vec2, WardType } from '../engine/types';
 import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { targetCandidates, type Candidates } from '../engine/targeting';
+import { lifeSources } from '../engine/life';
+import { LifeVeil } from './lifeVeil';
+import { StoryScene } from './storyScene';
 import type { VerbRune } from '../data/runes';
 import type { GameSession } from '../game/session';
 import { describeTouches } from './describe';
@@ -62,6 +65,13 @@ export class Hud {
   private readonly turn = el('div', { class: 'turn' });
   private readonly feed = el('div', { class: 'feed' });
   private readonly held = el('div', { class: 'held' });
+  private readonly payRow = el('div', { class: 'pay-row hidden' });
+  private readonly veil = new LifeVeil();
+  readonly story = new StoryScene();
+  private epilogueShown = false;
+  /** The living thing chosen to pay for the spell being built (spec 6), or the body. */
+  private drawFrom: string | null = null;
+  private feltState: Encounter | null = null;
   private readonly displayBtn = el('button', { class: 'chip-btn', type: 'button' });
   private readonly waitBtn = el('button', { class: 'chip-btn', type: 'button', text: 'wait · W' });
   private readonly result = el('div', { class: 'result hidden' });
@@ -96,7 +106,7 @@ export class Hud {
       },
     });
 
-    const energyBox = el('div', { class: 'panel energy-box' }, this.energy.root, this.passives.root, this.swordInfo, this.held);
+    const energyBox = el('div', { class: 'panel energy-box' }, this.energy.root, this.passives.root, this.swordInfo, this.payRow, this.held);
     this.timeline = new Timeline(registry, session.playerId, (id) => this.scryPanel.pick(id));
     this.scryPanel = new ScryPanel(session, () => this.refresh());
     const top = el('div', { class: 'top-bar' }, this.turn, this.timeline.root, this.feed);
@@ -109,12 +119,13 @@ export class Hud {
       el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root, this.touchLine),
       el('div', { class: 'panel sigil-box' }, this.sigils.root),
     );
-    this.root.append(top, tools, bottom, this.result, this.overlap.root, this.scryPanel.root);
+    this.root.append(this.veil.root, top, tools, bottom, this.result, this.overlap.root, this.scryPanel.root, this.story.root);
 
     this.displayBtn.addEventListener('click', () => this.cycleDisplay());
     this.waitBtn.addEventListener('click', () => this.wait());
     window.addEventListener('keydown', (e) => this.onKey(e));
     session.onChange(() => this.refresh());
+    if (session.scenario?.story) this.story.show(session.scenario.story);
     this.refresh();
   }
 
@@ -148,10 +159,12 @@ export class Hud {
   }
 
   /** Candidates, chosen targets and aim, for the scene highlight and picker. */
-  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null; aimPoint: Vec2 | null; groundAim: boolean } {
+  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null; aimPoint: Vec2 | null; groundAim: boolean; sources: string[]; drawFrom: string | null } {
     const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0 || this.cands.groundAim);
     return {
       active,
+      sources: this.builder.isEmpty ? [] : this.sources().map((o) => o.id),
+      drawFrom: this.drawFrom,
       targets: this.cands.targets.map((c) => c.id),
       aims: this.cands.aims,
       chosen: [...this.targeting.targetIds, ...(this.targeting.aimAt ? [this.targeting.aimAt] : [])],
@@ -170,7 +183,53 @@ export class Hud {
   }
 
   private params(): CastParams {
-    return toParams(this.targeting, this.power, this.wardType);
+    const base = toParams(this.targeting, this.power, this.wardType);
+    return this.drawFrom ? { ...base, drawFrom: this.drawFrom } : base;
+  }
+
+  /** Living things the player could pay from right now. */
+  private sources() {
+    const me = this.session.player;
+    return me.canDraw && this.session.isPlayersTurn ? lifeSources(this.session.state, me) : [];
+  }
+
+  /** Choose what pays for the spell: null for the body, or a living thing beside the player. */
+  payFrom(sourceId: string | null): void {
+    this.drawFrom = sourceId && this.sources().some((o) => o.id === sourceId) ? sourceId : null;
+    this.refresh();
+  }
+
+  private renderPay(): void {
+    const sources = this.sources();
+    if (this.drawFrom && !sources.some((o) => o.id === this.drawFrom)) this.drawFrom = null;
+    clear(this.payRow);
+    const show = sources.length > 0 && !this.builder.isEmpty;
+    this.payRow.classList.toggle('hidden', !show);
+    if (!show) return;
+    this.payRow.append(el('span', { class: 'pay-label', text: 'pay from' }));
+    const body = el('button', { class: `pay-chip${this.drawFrom ? '' : ' on'}`, type: 'button', text: 'your body' });
+    body.addEventListener('click', () => this.payFrom(null));
+    this.payRow.append(body);
+    for (const o of sources) {
+      const chip = el('button', { class: `pay-chip life${this.drawFrom === o.id ? ' on' : ''}`, type: 'button', 'data-source': o.id, title: 'Draw its life to pay. It may not survive.', text: `the ${o.name ?? o.id} · ${vael(o.life!.energy)}` });
+      chip.addEventListener('click', () => this.payFrom(this.drawFrom === o.id ? null : o.id));
+      this.payRow.append(chip);
+    }
+  }
+
+  /** The feeling of a draw (spec 6.1): long the first time, short whenever a source dies. */
+  private feelDraws(state: Encounter): void {
+    if (state === this.feltState) return;
+    this.feltState = state;
+    const mine = state.events.some((e) => e.type === 'draw' && e.by === this.session.playerId);
+    if (!mine) return;
+    const ledger = this.session.ledger;
+    if (!ledger.firstDraw) {
+      ledger.markFirstDraw();
+      this.veil.play('first');
+    } else if (state.events.some((e) => e.type === 'wither')) {
+      this.veil.play('death');
+    }
   }
 
   private candidatesFor(b: SpellBuilder): Candidates {
@@ -238,6 +297,7 @@ export class Hud {
       return;
     }
     this.store.noteCast(this.builder.runes);
+    this.drawFrom = null;
     this.builder = this.builder.clear();
     this.wardType = null;
     this.targeting = NO_TARGETING;
@@ -296,6 +356,13 @@ export class Hud {
   private onKey(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement) return;
     const k = e.key;
+    if (this.story.open) {
+      if (k === ' ' || k === 'Enter') {
+        e.preventDefault();
+        this.story.advance();
+      }
+      return;
+    }
     if (this.overlap.key(k)) return;
     if (k === '[' || k === ']') {
       this.power = stepPower(this.power, k === ']' ? 1 : -1);
@@ -352,6 +419,8 @@ export class Hud {
     this.passives.update(player, this.preview?.ok ? this.preview.price.total : 0);
     this.sigils.update(this.store.list(), this.store.recent(), this.builder.isValid);
     this.renderTouches();
+    this.renderPay();
+    this.feelDraws(state);
     this.renderHeld(player.sustained);
     this.renderTurn(state);
     this.timeline.update(state, this.scryPanel.selected);
@@ -380,6 +449,11 @@ export class Hud {
     const p = this.preview;
     if (p?.ok) {
       const name = (id: string) => this.session.state.casters.find((c) => c.id === id)?.name ?? this.names.get(id) ?? this.session.state.objects.find((o) => o.id === id)?.name ?? id;
+      if (p.draw) {
+        const who = name(p.draw.id);
+        const c = p.draw.deathChance;
+        return c >= 0.5 ? `the ${who} pays · it will likely wither!` : c >= 0.15 ? `the ${who} pays · it may wither` : `the ${who} pays · it should live`;
+      }
       if (p.ignites.length === 1) return `the ${name(p.ignites[0]!)} catches fire`;
       if (p.ignites.length > 1) return `${p.ignites.length} things catch fire`;
       if (p.douses.length > 0) return `puts out the ${name(p.douses[0]!)}`;
@@ -446,6 +520,12 @@ export class Hud {
 
   private renderResult(state: Encounter): void {
     const over = state.phase === 'over' && state.result;
+    const epilogue = this.session.scenario?.epilogue;
+    if (over && epilogue && state.result?.reason === 'goal' && !this.epilogueShown) {
+      this.epilogueShown = true;
+      this.story.show(epilogue, () => this.refresh());
+    }
+    if (state.phase !== 'over') this.epilogueShown = false;
     this.result.classList.toggle('hidden', !over);
     if (!over) return;
     clear(this.result);

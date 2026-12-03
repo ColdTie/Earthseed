@@ -42,6 +42,8 @@ export function sideStanding(state: Encounter, side: Side): boolean {
 
 /** Knockout result, if one side has nobody standing. */
 export function encounterResult(state: Encounter): EncounterResult | null {
+  // A lesson or a trial may have no enemy side at all: then only the goal decides.
+  if (!state.casters.some((c) => c.side === 'enemy') || !state.casters.some((c) => c.side === 'player')) return null;
   const player = sideStanding(state, 'player');
   const enemy = sideStanding(state, 'enemy');
   if (player && enemy) return null;

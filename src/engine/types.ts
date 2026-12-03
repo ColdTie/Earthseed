@@ -215,7 +215,9 @@ export interface Villager {
 export type GoalDef =
   | { kind: 'villagersCross'; count: number; safe: Vec2; text: string }
   | { kind: 'flee'; casterId: string; text: string }
-  | { kind: 'knockout'; text: string };
+  | { kind: 'knockout'; text: string }
+  /** The mentor's lesson: draw life from this many living things. */
+  | { kind: 'draw'; count: number; text: string };
 
 export interface Encounter {
   seed: number;
@@ -264,6 +266,8 @@ export interface Encounter {
   livesTaken: number;
   /** How many draws each enemy has witnessed (their confusion grows). */
   drawsSeen: Record<string, number>;
+  /** Living things the player has drawn from this encounter, in order. */
+  drawnFrom: string[];
 }
 
 /** A rotated rectangle on the tile. */
