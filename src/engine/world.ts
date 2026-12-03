@@ -5,11 +5,11 @@
 import { TUNING } from '../data/tuning';
 import { MATERIALS } from '../data/materials';
 import type { Caster, Cloud, Encounter, Vec2, WorldObject } from './types';
-import { distanceToPolyline, distanceToSegment, unit, type P2 } from './geometry';
+import { arcAlongPolyline, distanceToPolyline, distanceToSegment, unit, type P2 } from './geometry';
 import { distance } from './physics';
 import { next } from './rng';
 import { log, newId } from './log';
-import { isFrozen, objectName, onBridge, onStrip, recordEvent } from './hazards';
+import { isFrozen, isHeldStill, objectName, onBridge, onStrip, recordEvent, riverPlunge } from './hazards';
 
 const W = TUNING.world;
 
@@ -241,4 +241,47 @@ export function onFrozenStrip(state: Encounter, p: P2): boolean {
 /** Mages standing on this strip (used when it thaws under them). */
 export function standingOn(state: Encounter, o: WorldObject): Caster[] {
   return state.casters.filter((c) => !c.knockedOut && onStrip(state, o, c.position));
+}
+
+// ── Holding the river ─────────────────────────────────────────────────────
+
+/** Where a strip sits along the river's flow (larger is further downstream). */
+export function downstreamOrder(state: Encounter, o: WorldObject): number {
+  return state.river ? arcAlongPolyline(o.position, state.river.points) : 0;
+}
+
+/**
+ * A held river let go (spec 3.4, 9.1): the water surges downstream from the strips that were
+ * held. Ice downstream shatters, whoever stands on it or in the water is swept away, and
+ * villagers caught on the ice are hurt. Lifted walls are not touched.
+ */
+export function surge(state: Encounter, by: Caster | null, held: WorldObject[]): void {
+  const released = held.filter(isHeldStill);
+  if (released.length === 0) return;
+  for (const o of released) o.heldBy = null;
+  const from = Math.min(...released.map((o) => downstreamOrder(state, o)));
+  const swept = state.objects
+    .filter((o) => o.river && !o.destroyed && o.height === 0 && downstreamOrder(state, o) >= from - 1e-6)
+    .sort((a, b) => downstreamOrder(state, a) - downstreamOrder(state, b));
+  recordEvent(state, { type: 'surge', ids: swept.map((o) => o.id) });
+  log(state, by?.id ?? null, released.length > 1 ? `The river surges free over ${released.length} strips!` : 'The river surges free!');
+  const flow = state.river ? unit(state.river.points.at(-1)!.x - state.river.points[0]!.x, state.river.points.at(-1)!.y - state.river.points[0]!.y) : { x: 1, y: 0 };
+  for (const o of swept) {
+    const wasIce = isFrozen(o);
+    if (wasIce) {
+      o.temperature = TUNING.world.riverTemperature;
+      log(state, by?.id ?? null, `The surge smashes the ice on the ${objectName(o)}.`);
+    }
+    for (const c of state.casters) {
+      if (c.knockedOut || !onStrip(state, o, c.position)) continue;
+      log(state, c.id, wasIce ? `The ice goes out from under ${c.name}!` : `${c.name} is caught in the open water.`);
+      riverPlunge(state, c, flow, by?.side ?? null, true);
+    }
+    for (const v of state.villagers) {
+      if ((v.state === 'crossing' || v.state === 'waiting') && onStrip(state, o, v.position)) {
+        v.state = 'hurt';
+        log(state, null, `${v.name} is swept off the ice!`);
+      }
+    }
+  }
 }

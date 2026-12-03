@@ -18,7 +18,7 @@ const W = TUNING.world;
  */
 export class WorldView {
   readonly group = new THREE.Group();
-  private readonly strips = new Map<string, { ice: THREE.Mesh; wall: THREE.Mesh; pick: THREE.Mesh }>();
+  private readonly strips = new Map<string, { ice: THREE.Mesh; wall: THREE.Mesh; pick: THREE.Mesh; still: THREE.Mesh }>();
   private readonly clouds = new Map<string, THREE.Group>();
   private readonly hot = new Map<string, THREE.Material | THREE.Material[]>();
   private readonly hotMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, emissive: PALETTE.flame, emissiveIntensity: 1.2 });
@@ -117,13 +117,22 @@ export class WorldView {
       );
       wall.name = `${o.id}-wall`;
       wall.visible = false;
+      // Held still: a glassy, flat sheet over the strip (the water is there, it just does not move).
+      const still = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 0.05, W.riverStripSpacing),
+        new THREE.MeshStandardMaterial({ color: PALETTE.ice, flatShading: true, transparent: true, opacity: 0.75, roughness: 0.05, metalness: 0.2, depthWrite: false }),
+      );
+      still.name = `${o.id}-still`;
+      still.position.set(o.position.x, level + 0.04, o.position.y);
+      still.visible = false;
       const t = riverTangent(this.arena, o.position);
       const yaw = -Math.atan2(t.y, t.x) + Math.PI / 2;
       ice.rotation.y = yaw;
       wall.rotation.y = yaw;
-      this.group.add(pick, ice, wall);
+      still.rotation.y = yaw;
+      this.group.add(pick, ice, wall, still);
       this.view.allProps.set(o.id, pick);
-      this.strips.set(o.id, { ice, wall, pick });
+      this.strips.set(o.id, { ice, wall, pick, still });
     }
   }
 
@@ -172,6 +181,7 @@ export class WorldView {
       s.ice.visible = frozen && o.height === 0;
       const lifted = o.height > 0 && !o.destroyed;
       s.wall.visible = lifted;
+      s.still.visible = !frozen && !lifted && o.heldBy !== null && !o.destroyed;
       if (lifted) {
         const h = Math.max(0.3, o.height);
         s.wall.scale.y = h;

@@ -354,6 +354,7 @@ export class Hud {
       if (p.ignites.length === 1) return `the ${name(p.ignites[0]!)} catches fire`;
       if (p.ignites.length > 1) return `${p.ignites.length} things catch fire`;
       if (p.douses.length > 0) return `puts out the ${name(p.douses[0]!)}`;
+      if (p.holds.length > 0) return `holds ${p.holds.length === 1 ? 'a strip' : `${p.holds.length} strips`} of the river · drains every turn`;
       const cloud = p.clouds[0];
       if (cloud) return cloud.kind === 'fog' ? 'a bank of fog' : cloud.kind === 'steam' ? 'a cloud of steam' : 'smoke';
       const dunk = p.plunges.find((id) => id !== this.session.playerId);

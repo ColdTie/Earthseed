@@ -38,6 +38,8 @@ export type CastPreview =
       /** Things the cast sets alight, and fires it puts out. */
       ignites: string[];
       douses: string[];
+      /** River strips the spell holds still (upkeep every turn until released). */
+      holds: string[];
       /** Clouds the cast raises (steam, fog), and whether it sets the wind. */
       clouds: { id: string; kind: Cloud['kind'] }[];
       wind: boolean;
@@ -105,6 +107,7 @@ export function previewCast(
   const touches = [...new Set(res.price.lines.map((l) => l.targetId).filter((id): id is string => id !== null))];
   const ignites = res.events.filter((e) => e.type === 'ignite').map((e) => e.id);
   const douses = res.events.filter((e) => e.type === 'douse').map((e) => e.id);
+  const holds = res.events.filter((e) => e.type === 'hold').map((e) => e.id);
   const clouds = res.events.flatMap((e) => (e.type === 'cloud' ? [{ id: e.id, kind: e.kind }] : []));
   const wind = res.events.some((e) => e.type === 'gust');
   return {
@@ -112,6 +115,7 @@ export function previewCast(
     touches,
     ignites,
     douses,
+    holds,
     clouds,
     wind,
     energies,

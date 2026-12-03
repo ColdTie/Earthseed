@@ -162,7 +162,11 @@ export type CastEvent =
   | { type: 'drop'; id: string; onto: string | null }
   | { type: 'cloud'; id: string; kind: Cloud['kind'] }
   | { type: 'gust'; at: Vec2; dir: Vec2 }
-  | { type: 'douse'; id: string };
+  | { type: 'douse'; id: string }
+  /** A strip of river held still (spec 3.4). */
+  | { type: 'hold'; id: string }
+  /** A held river let go: the surge runs over these strips. */
+  | { type: 'surge'; ids: string[] };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {

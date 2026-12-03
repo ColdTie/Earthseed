@@ -61,7 +61,7 @@ export const RUNES: RuneDef[] = [
   },
   {
     id: 'stop', type: 'verb', word: 'stop', flavor: 'Hya', glyph: 'M4 12h16 M8 5v14 M16 5v14',
-    costModel: 'stop', power: { min: 0, max: 0, unit: 'none' }, onCaster: 'body', targets: 'required',
+    costModel: 'stop', power: { min: 0, max: 0, unit: 'none' }, onCaster: 'body', sustained: true, targets: 'required',
   },
   {
     id: 'block', type: 'verb', word: 'block', flavor: 'Altu', glyph: 'M12 3l8 4v7l-8 7-8-7V7z M12 7v10',

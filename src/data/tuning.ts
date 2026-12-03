@@ -174,6 +174,15 @@ export const TUNING = {
     riverDamage: 300_000, // J lost when the current catches you
     riverCarryMargin: 1.2, // m past the far bank where the current drops you
     riverScrambleMargin: 0.4, // m past the near bank when you scramble out
+    // Holding the river (spec 3.4): flowing water is held, not stopped. A held strip pays the
+    // kinetic energy of a turn's worth of flow, times a factor, because motion costs are tiny next
+    // to heat and holding a river must threaten collapse to be the danger the spec describes.
+    riverFlowSpeed: 1.5, // m/s
+    riverFlowMass: 26_000, // kg of water a strip passes in one turn
+    flowHoldFactor: 4, // multiplier on that kinetic energy (about 1.2 vael a strip before waste)
+    riverSurgeDamage: 500_000, // J lost to the surge when a held river is let go
+    riverSurgeCarry: 3.0, // m downstream the surge carries a mage before they are thrown out
+    riverTemperature: 8, // °C the river runs at (and returns to when the surge smashes its ice)
     soakedTurns: 1,
     soakedWaste: 1.0, // added to the waste multiplier while Soaked
     // Fire spread (spec 9.1): at the end of each round every fire rolls to jump to what can burn nearby.

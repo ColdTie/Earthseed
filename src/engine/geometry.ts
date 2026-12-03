@@ -62,3 +62,23 @@ export function sideOfPolyline(p: P2, points: readonly P2[]): -1 | 0 | 1 {
   const cross = n.dir.x * (p.y - n.point.y) - n.dir.y * (p.x - n.point.x);
   return cross > 1e-9 ? 1 : cross < -1e-9 ? -1 : 0;
 }
+
+/** Distance along the polyline (from its first point) to the point nearest `p`: a river's downstream order. */
+export function arcAlongPolyline(p: P2, points: readonly P2[]): number {
+  let best = Infinity;
+  let arc = 0;
+  let run = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const d = distanceToSegment(p, a, b);
+    if (d < best) {
+      best = d;
+      const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len)));
+      arc = run + t * len;
+    }
+    run += len;
+  }
+  return arc;
+}

@@ -105,6 +105,16 @@ export function onStrip(state: Encounter, o: WorldObject, p: P2): boolean {
   return Math.abs(along) <= TUNING.world.riverStripSpacing / 2;
 }
 
+/** A river strip someone is holding still (not frozen, not lifted). */
+export function isHeldStill(o: WorldObject): boolean {
+  return !!o.river && !o.destroyed && o.heldBy !== null && o.height === 0 && o.temperature >= 0;
+}
+
+/** The held strip under `p`, if any: still water, no current. */
+export function heldStripAt(state: Encounter, p: P2): WorldObject | null {
+  return state.objects.find((o) => isHeldStill(o) && onStrip(state, o, p)) ?? null;
+}
+
 /** Keep worn items on their wearer. */
 export function syncWorn(state: Encounter): void {
   for (const o of state.objects) {
@@ -130,13 +140,25 @@ function exitAlong(state: Encounter, from: P2, dir: P2): P2 {
  * (energy lost, carried on to the far bank), or they scramble out the nearer side.
  * Either way they are Soaked for their next turn.
  */
-export function riverPlunge(state: Encounter, victim: Caster, dir: P2, by: Side | null = null): void {
+export function riverPlunge(state: Encounter, victim: Caster, dir: P2, by: Side | null = null, surge = false): void {
   const entry = { ...victim.position };
   recordEvent(state, { type: 'plunge', id: victim.id, entry });
+  const still = !surge && heldStripAt(state, victim.position) !== null;
   const [roll, rng] = next(state.rng);
   state.rng = rng;
   const ahead = exitAlong(state, victim.position, dir);
-  if (roll < W.riverCurrentChance) {
+  if (surge) {
+    // The surge always catches: it carries its victim downstream and out on the far side.
+    const t = state.river ? riverTangent(state.river, victim.position) : dir;
+    const swept = { x: victim.position.x + t.x * W.riverSurgeCarry, y: victim.position.y + t.y * W.riverSurgeCarry };
+    const out = exitAlong(state, swept, dir);
+    const lost = Math.min(victim.energy, W.riverSurgeDamage);
+    spend(victim, W.riverSurgeDamage);
+    addHarm(state, by, victim, lost);
+    recordEvent(state, { type: 'hit', id: victim.id, energy: lost, ward: 0, broke: false });
+    victim.position = { x: out.x + dir.x * W.riverCarryMargin, y: out.y + dir.y * W.riverCarryMargin };
+    log(state, victim.id, `The surge sweeps ${victim.name} downstream: ${vael(W.riverSurgeDamage)} lost.`);
+  } else if (!still && roll < W.riverCurrentChance) {
     const lost = Math.min(victim.energy, W.riverDamage);
     spend(victim, W.riverDamage);
     addHarm(state, by, victim, lost);
@@ -150,7 +172,7 @@ export function riverPlunge(state: Encounter, victim: Caster, dir: P2, by: Side 
     const dBehind = Math.hypot(behind.x - victim.position.x, behind.y - victim.position.y);
     const [exit, d] = dAhead <= dBehind ? [ahead, dir] : [behind, back];
     victim.position = { x: exit.x + d.x * W.riverScrambleMargin, y: exit.y + d.y * W.riverScrambleMargin };
-    log(state, victim.id, `${victim.name} splashes into the river and scrambles out.`);
+    log(state, victim.id, still ? `${victim.name} wades out of the held water.` : `${victim.name} splashes into the river and scrambles out.`);
   }
   victim.soakedTurns = W.soakedTurns;
   syncWorn(state);

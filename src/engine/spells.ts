@@ -4,7 +4,7 @@ import { MATERIALS } from '../data/materials';
 import type { Caster, CastParams, Encounter, HitTag, Vec2, VerbRune, WardType, WorldObject } from './types';
 import { parseSpell, spellLabel, type ParsedSpell } from './parser';
 import { bindTargets, boundId, isAirTarget, type Bound } from './binding';
-import { aimPosition, airVolume, findPosition, heatedMass, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
+import { aimPosition, airVolume, findPosition, flowing, heatedMass, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
 import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
 import { distance, kineticCost, liftCost, phaseAt, slideDistance, thermalCost } from './physics';
@@ -12,7 +12,7 @@ import { resolveHit, resolveWards, wardRule } from './wards';
 import { article, vael, log, newId } from './log';
 import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
-import { addCloud, extinguish, gustClouds, ignite, isWaterWall, setWind, standingOn, steamFrom, steerFire, updateHotPlate, warmClouds } from './world';
+import { addCloud, extinguish, gustClouds, ignite, isWaterWall, setWind, standingOn, steamFrom, steerFire, surge, updateHotPlate, warmClouds } from './world';
 import { isOffTile } from './knockout';
 import { canSee } from './world';
 
@@ -122,12 +122,12 @@ function applyEffects(
     }
   }
 
-  // Held spells: one sustained entry per spell, upkeep from the lift lines.
-  const liftVerbs = spell.verbs.filter((v) => v.sustained).map((v) => v.id);
-  const liftTotal = price.lines.filter((l) => liftVerbs.includes(l.verb)).reduce((s, l) => s + l.total, 0);
+  // Held spells: one sustained entry per spell, upkeep from the lines of the verbs that hold.
+  const holdVerbs = spell.verbs.filter((v) => v.sustained).map((v) => v.id);
+  const holdTotal = price.lines.filter((l) => holdVerbs.includes(l.verb)).reduce((s, l) => s + l.total, 0);
   const held = targets.filter((t) => t.kind === 'object' && t.object.heldBy === caster.id).map(boundId);
-  if (liftTotal > 0 && held.length > 0) {
-    caster.sustained.push({ id: newId(state, 'hold'), label, targetIds: held, upkeep: liftTotal * TUNING.spells.sustainUpkeepShare });
+  if (holdTotal > 0 && held.length > 0) {
+    caster.sustained.push({ id: newId(state, 'hold'), label, targetIds: held, upkeep: holdTotal * TUNING.spells.sustainUpkeepShare });
   }
 }
 
@@ -205,7 +205,14 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
     }
     case 'stop':
       o.speed = 0;
-      log(state, caster.id, `The ${name} stops.`);
+      if (flowing(o)) {
+        // Flowing water is held, not stopped: it drains every turn until released (spec 3.4).
+        o.heldBy = caster.id;
+        recordEvent(state, { type: 'hold', id: o.id });
+        log(state, caster.id, `${caster.name} holds the ${name} still.`);
+      } else {
+        log(state, caster.id, `The ${name} stops.`);
+      }
       break;
     case 'ward':
       break;
@@ -486,16 +493,25 @@ function releaseHold(state: Encounter, objectId: string): void {
   }
 }
 
+/** Everything a caster held among `ids` is let go: lifted loads drop, held river strips surge. */
+export function letGo(state: Encounter, caster: Caster, ids: readonly string[]): void {
+  const river: WorldObject[] = [];
+  for (const id of ids) {
+    const o = state.objects.find((x) => x.id === id);
+    if (!o || o.heldBy !== caster.id) continue;
+    if (flowing(o)) river.push(o);
+    else dropObject(state, o, caster);
+  }
+  if (river.length > 0) surge(state, caster, river);
+}
+
 /** Let go of a held spell: objects drop (on whoever stands beneath), upkeep stops. */
 export function releaseSustained(state: Encounter, caster: Caster, sustainedId: string): boolean {
   const s = caster.sustained.find((x) => x.id === sustainedId);
   if (!s) return false;
   caster.sustained = caster.sustained.filter((x) => x.id !== sustainedId);
   log(state, caster.id, `${caster.name} releases "${s.label}".`);
-  for (const id of s.targetIds) {
-    const o = state.objects.find((x) => x.id === id);
-    if (o && o.heldBy === caster.id) dropObject(state, o, caster);
-  }
+  letGo(state, caster, s.targetIds);
   return true;
 }
 

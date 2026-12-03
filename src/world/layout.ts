@@ -222,7 +222,7 @@ export function riverStrips(arena: ArenaDef): ObjectSetup[] {
       if (isOnTile(arena, p, W.riverStripRadius * 0.5)) {
         k += 1;
         out.push({
-          id: `river-${k}`, name: 'river strip', kind: 'water', material: 'water', mass: W.riverStripMass, temperature: 8,
+          id: `river-${k}`, name: 'river strip', kind: 'water', material: 'water', mass: W.riverStripMass, temperature: W.riverTemperature,
           position: p, radius: W.riverStripRadius, river: true,
         });
       }

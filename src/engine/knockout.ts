@@ -1,6 +1,6 @@
 import type { Caster, Encounter, EncounterResult, KnockoutReason, Side, Tile } from './types';
 import { log } from './log';
-import { dropObject } from './spells';
+import { letGo } from './spells';
 
 export function isOffTile(tile: Tile, p: { x: number; y: number }): boolean {
   return Math.abs(p.x) > tile.width / 2 || Math.abs(p.y) > tile.depth / 2;
@@ -17,12 +17,7 @@ export function dropEverything(state: Encounter, caster: Caster): void {
   const held = caster.sustained;
   caster.sustained = [];
   caster.installments = [];
-  for (const s of held) {
-    for (const id of s.targetIds) {
-      const o = state.objects.find((x) => x.id === id);
-      if (o && o.heldBy === caster.id) dropObject(state, o, null);
-    }
-  }
+  for (const s of held) letGo(state, caster, s.targetIds);
 }
 
 /** Mark newly knocked-out casters. Returns their ids. */

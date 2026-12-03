@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import { MATERIALS } from '../data/materials';
-import type { Caster, CastParams, Encounter, VerbRune } from './types';
+import type { Caster, CastParams, Encounter, VerbRune, WorldObject } from './types';
 import type { ParsedSpell } from './parser';
 import { type Bound, boundId, boundPosition, isAirTarget } from './binding';
 import { airPushCost, distance, distanceMultiplier, kineticCost, liftCost, thermalCost } from './physics';
@@ -67,6 +67,17 @@ export function heatedMass(target: Bound, narrow: boolean): number {
 }
 
 /** Physics energy for one verb on one bound target. `temps` tracks heat changes from earlier verbs. */
+/** Flowing water (a river strip that is neither frozen nor lifted): held, not stopped. */
+export function flowing(o: WorldObject): boolean {
+  return !!o.river && !o.destroyed && o.temperature >= 0 && o.height === 0;
+}
+
+/** Holding a strip of river against its flow for a turn (spec 3.4). */
+export function holdFlowCost(): number {
+  const W = TUNING.world;
+  return kineticCost(W.riverFlowMass, W.riverFlowSpeed) * W.flowHoldFactor;
+}
+
 export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps: Map<string, number>, narrow = false): number {
   const value = powerValue(verb, power);
   const mass = massOf(target);
@@ -87,6 +98,7 @@ export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps:
       return thermalCost(material, heatedMass(target, narrow), t0, t1) * TUNING.physics.heatScale;
     }
     case 'stop': {
+      if (target.kind === 'object' && flowing(target.object)) return holdFlowCost();
       const speed = target.kind === 'object' ? target.object.speed : 0;
       return Math.max(TUNING.spells.stopMinimum, kineticCost(mass, speed));
     }
