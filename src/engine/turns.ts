@@ -1,17 +1,19 @@
 import { TUNING } from '../data/tuning';
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
-import type { Action, Caster, Encounter, Gem, Obstacle, RiverInfo, Side, Stats, StepResult, Tile, Vec2, WardType, WorldObject } from './types';
+import type { Action, Caster, Encounter, Gem, GoalDef, Obstacle, RiverInfo, Side, Stats, StepResult, Tile, Vec2, Villager, WardType, WorldObject } from './types';
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
 import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
-import { checkKnockouts, encounterResult, energyShare } from './knockout';
+import { checkKnockouts, dropEverything, encounterResult, energyShare } from './knockout';
 import { article, vael, log, newId } from './log';
 import { beginEvents, endOfRoundBurn, startOfTurnHazards, syncWorn, takeEvents } from './hazards';
 import { driftClouds, smokeFromFires, spreadFires } from './world';
 import { canScry, forgetIntent, scry } from './scry';
-import { canWalk } from './movement';
+import { canWalk, moveReach, reachableSamples } from './movement';
+import { goalResult, stepVillagers } from './goals';
+import { distance } from './physics';
 import { intentStillValid, planMove, planPosition } from './ai';
 
 /** Registry used for AI planning inside a step (set per step call). */
@@ -67,6 +69,10 @@ export interface EncounterSetup {
   objects: Omit<WorldObject, 'height' | 'speed' | 'heldBy'>[];
   river?: RiverInfo | null;
   obstacles?: Obstacle[];
+  villagers?: Omit<Villager, 'state'>[];
+  goal?: GoalDef;
+  /** Rounds before the goal fails (or harm decides, without a goal). */
+  rounds?: number;
 }
 
 export function createCaster(setup: CasterSetup): Caster {
@@ -120,6 +126,10 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     events: [],
     clouds: [],
     wind: null,
+    villagers: (setup.villagers ?? []).map((v) => ({ ...v, position: { ...v.position }, state: 'waiting' as const })),
+    goal: setup.goal ? structuredClone(setup.goal) : null,
+    roundLimit: setup.rounds ?? TUNING.rounds.count,
+    lastActions: {},
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
   };
   syncWorn(state);
@@ -187,6 +197,17 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
       settle(state);
       return { ok: true, state };
     }
+    case 'flee': {
+      if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
+      const actor = currentActor(state);
+      if (!actor || actor.id !== action.casterId) return { ok: false, error: `It is not ${action.casterId}'s turn.` };
+      flee(state, actor);
+      state.lastActions[actor.id] = action;
+      forgetIntent(state, actor.id);
+      settle(state);
+      if (state.phase === 'combat') advance(state);
+      return { ok: true, state };
+    }
     case 'cast':
     case 'release':
     case 'strike':
@@ -207,6 +228,7 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
       } else {
         log(state, actor.id, `${actor.name} waits.`);
       }
+      state.lastActions[actor.id] = action;
       forgetIntent(state, actor.id);
       // Soaked lasts for the turn after the dunking, then dries off.
       const me = state.casters.find((c) => c.id === actor.id);
@@ -266,14 +288,45 @@ function settle(state: Encounter): void {
   for (const c of state.casters) {
     if (!c.knockedOut && updateRebound(c)) log(state, c.id, `${c.name} rebounds: less waste for a while.`);
   }
-  const result = encounterResult(state);
+  const result = encounterResult(state) ?? goalResult(state, false);
   if (result) finish(state, result);
+}
+
+/** Run for the nearest edge; leave the field on reaching it. */
+function flee(state: Encounter, c: Caster): void {
+  const hw = state.tile.width / 2;
+  const hd = state.tile.depth / 2;
+  const edges: Vec2[] = [
+    { x: Math.sign(c.position.x || 1) * hw, y: c.position.y },
+    { x: c.position.x, y: Math.sign(c.position.y || 1) * hd },
+  ];
+  const edge = edges.sort((a, b) => distance(a, c.position) - distance(b, c.position))[0]!;
+  const start = state.turnStart?.casterId === c.id ? state.turnStart.position : c.position;
+  if (distance(edge, start) <= moveReach(c) + 0.5) {
+    c.knockedOut = 'fled';
+    dropEverything(state, c);
+    log(state, c.id, `${c.name} flees the field!`);
+    return;
+  }
+  const spots = reachableSamples(state, c).sort((a, b) => distance(a, edge) - distance(b, edge));
+  const to = spots[0];
+  if (to && distance(to, edge) < distance(c.position, edge)) {
+    c.position = { ...to };
+    syncWorn(state);
+  }
+  log(state, c.id, `${c.name} runs for the edge.`);
 }
 
 function finish(state: Encounter, result: NonNullable<Encounter['result']>): void {
   state.result = result;
   state.phase = 'over';
-  log(state, null, result.winner ? `The ${result.winner} side wins ${result.reason === 'knockout' ? 'by knockout' : result.reason === 'harmLead' ? 'on harm dealt' : 'on energy'}.` : 'Nobody is left standing.');
+  const how: Record<typeof result.reason, string> = {
+    knockout: 'by knockout', fled: 'as the other side flees', harmLead: 'on harm dealt', energyLead: 'on energy',
+    goal: 'the goal is met', goalFailed: 'the goal has failed', draw: '',
+  };
+  if (!result.winner) log(state, null, result.reason === 'draw' ? 'The rounds run out with nothing decided.' : 'Nobody is left standing.');
+  else if (result.reason === 'goal' || result.reason === 'goalFailed') log(state, null, `The fight ends: ${how[result.reason]}.`);
+  else log(state, null, `The ${result.winner} side wins ${how[result.reason]}.`);
 }
 
 /** Move to the next standing caster, closing rounds as needed. */
@@ -290,6 +343,7 @@ function startTurnOrSkip(state: Encounter): void {
       spreadFires(state);
       smokeFromFires(state);
       driftClouds(state);
+      stepVillagers(state);
       settle(state);
       if (state.phase !== 'combat') return;
       endRound(state);
@@ -297,7 +351,7 @@ function startTurnOrSkip(state: Encounter): void {
       state.round += 1;
       state.turnIndex = 0;
       planIntents(state, registryFor(state));
-      log(state, null, `Round ${state.round}${state.suddenDeath ? ' (sudden death)' : ''}.`);
+      log(state, null, `Round ${state.round}.`);
     }
     const actor = currentActor(state);
     if (actor && !actor.knockedOut) {
@@ -332,20 +386,24 @@ function soakedThisTurn(before: Encounter, id: string): boolean {
   return (before.casters.find((c) => c.id === id)?.soakedTurns ?? 0) === 0;
 }
 
-/** After the last scheduled round: a clear energy lead wins, otherwise sudden death. */
+/**
+ * After each round: a goal met or failed ends the fight. After the last round with no
+ * goal, whoever dealt clearly more harm wins; otherwise nothing is decided. No sudden death.
+ */
 function endRound(state: Encounter): void {
-  if (state.suddenDeath || state.round < TUNING.rounds.count) return;
+  const byGoal = goalResult(state, true);
+  if (byGoal) {
+    finish(state, byGoal);
+    return;
+  }
+  if (state.goal || state.round < state.roundLimit) return;
   // Whoever did more harm (energy and ward strength taken from the other side) wins.
   const p = state.harm.player;
   const e = state.harm.enemy;
   const margin = Math.max(TUNING.rounds.harmMarginMin, TUNING.rounds.harmMarginShare * Math.max(p, e));
-  if (Math.abs(p - e) >= margin) {
-    log(state, null, `Harm dealt: you ${vael(p)}, them ${vael(e)}.`);
-    finish(state, { winner: p > e ? 'player' : 'enemy', reason: 'harmLead' });
-  } else {
-    state.suddenDeath = true;
-    log(state, null, 'Too close to call. Sudden death: fight on until someone falls.');
-  }
+  log(state, null, `Harm dealt: you ${vael(p)}, them ${vael(e)}.`);
+  if (Math.abs(p - e) >= margin) finish(state, { winner: p > e ? 'player' : 'enemy', reason: 'harmLead' });
+  else finish(state, { winner: null, reason: 'draw' });
 }
 
 /** Why this mage can't strike that one with a sword right now (null if it can). */

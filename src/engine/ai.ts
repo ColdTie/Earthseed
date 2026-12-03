@@ -17,6 +17,7 @@ import { distanceToPolyline } from './geometry';
 import { syncWorn } from './hazards';
 import { next } from './rng';
 import { canSee } from './world';
+import { bankOf, villagerRoute } from './goals';
 
 const AI = TUNING.ai;
 
@@ -91,6 +92,19 @@ export function listOptions(state: Encounter, me: Caster, profile: EnemyProfile)
       }
     }
   }
+  // Saving their village: water thrown at a fire, or the fire cooled below its ignition point.
+  const mine = bankOf(state, me.position);
+  const fires = objects.filter((o) => o.burning && bankOf(state, o.position) === mine);
+  if (fires.length > 0) {
+    if (has('douseFire')) {
+      for (const w of objects.filter((x) => x.kind === 'water' && !x.river && x.temperature >= 0 && canAffect(x, me.id, pushVerbs))) {
+        for (const f of fires) out.push({ runes: ['push', 'water'], params: { power: 0.35, targetIds: [w.id], aimAt: f.id }, tag: 'douseFire' });
+      }
+    }
+    if (has('coolFire')) {
+      for (const f of fires) out.push({ runes: ['cool', 'fire'], params: { power: 1, targetIds: [f.id] }, tag: 'coolFire' });
+    }
+  }
   if (has('block')) {
     const covered = new Set(me.wards.filter((w) => !w.broken).map((w) => w.type));
     for (const t of profile.wards.map((w) => w.type)) {
@@ -129,7 +143,18 @@ export function scoreOptions(state: Encounter, casterId: string, registry: RuneR
       if (move) gain += AI.edgeBonus * (edgeDanger(state, move.to) - edgeDanger(state, move.from));
     }
     if (o.tag === 'block') gain += AI.blockValue;
-    options.push({ action: { type: 'cast', casterId, runes: o.runes, params: o.params }, score: gain - net * profile.costWeight, protective });
+    // Their village: fires put out on their bank are worth a lot; fires set there cost as much.
+    const mine = bankOf(state, me.position);
+    const onMyBank = (id: string) => {
+      const obj = state.objects.find((x) => x.id === id);
+      return !!obj && bankOf(state, obj.position) === mine && obj.kind !== 'bridge';
+    };
+    gain += AI.saveValue * pv.douses.filter(onMyBank).length;
+    gain -= AI.saveValue * pv.ignites.filter(onMyBank).length;
+    const action: Action = { type: 'cast', casterId, runes: o.runes, params: o.params };
+    // Repeating last turn's move is penalised, so they vary.
+    const repeat = sameAction(state.lastActions[casterId], action) ? AI.repeatPenalty : 0;
+    options.push({ action, score: gain - net * profile.costWeight - repeat, protective });
   }
 
   for (const s of me.sustained) {
@@ -139,8 +164,22 @@ export function scoreOptions(state: Encounter, casterId: string, registry: RuneR
   return options;
 }
 
+function sameAction(a: Action | undefined, b: Action): boolean {
+  if (!a || a.type !== b.type) return false;
+  if (a.type === 'cast' && b.type === 'cast') return a.runes.join(' ') === b.runes.join(' ') && JSON.stringify(a.params) === JSON.stringify(b.params);
+  return true;
+}
+
+/** Whether this mage has had enough and should run. */
+export function wantsToFlee(me: Caster, profile: EnemyProfile): boolean {
+  return profile.flees && me.energy < me.maxEnergy * AI.fleeShare;
+}
+
 /** Pick a move: the best, or one of those within the pick band of it (seeded). */
 export function planMove(state: Encounter, casterId: string, registry: RuneRegistry = RUNE_REGISTRY): { action: Action; rng: RngState } {
+  const me = state.casters.find((c) => c.id === casterId);
+  const profile = me && profileOf(me);
+  if (me && profile && wantsToFlee(me, profile)) return { action: { type: 'flee', casterId }, rng: state.rng };
   const options = scoreOptions(state, casterId, registry).sort((a, b) => b.score - a.score);
   const best = options[0]!;
   const band = Math.abs(best.score) * AI.pickBand;
@@ -151,7 +190,7 @@ export function planMove(state: Encounter, casterId: string, registry: RuneRegis
 
 /** Whether a committed intent can still be carried out as planned. */
 export function intentStillValid(state: Encounter, action: Action, registry: RuneRegistry = RUNE_REGISTRY): boolean {
-  if (action.type === 'pass') return true;
+  if (action.type === 'pass' || action.type === 'flee') return true;
   if (action.type !== 'cast' && action.type !== 'release') return false;
   const me = state.casters.find((c) => c.id === action.casterId);
   if (!me) return false;
@@ -171,9 +210,25 @@ export function riverDanger(state: Encounter, p: Vec2): number {
   return Math.exp(-d / AI.riverScale);
 }
 
+/** How far `p` is from the villagers' way across (0 without villagers still to cross). */
+export function distanceToVillagersWay(state: Encounter, p: Vec2): number {
+  const g = state.goal;
+  if (!g || g.kind !== 'villagersCross') return 0;
+  const walking = state.villagers.filter((v) => v.state === 'waiting' || v.state === 'crossing');
+  if (walking.length === 0) return 0;
+  let best = Infinity;
+  for (const v of walking) {
+    const route = villagerRoute(state, v, g.safe) ?? [];
+    best = Math.min(best, distanceToPolyline(p, [v.position, ...route]));
+  }
+  return best;
+}
+
 /** Value of standing at `p` for this mage, ignoring what it will cast. */
 function placeValue(state: Encounter, me: Caster, profile: EnemyProfile, p: Vec2): number {
   let v = -AI.safetyWeight * (edgeDanger(state, p) + riverDanger(state, p));
+  // Their goal first: stand in the villagers' way.
+  v -= AI.guardWeight * Math.max(0, distanceToVillagersWay(state, p) - TUNING.villagers.fear * 0.8);
   const foes = state.casters.filter((c) => c.side !== me.side && !c.knockedOut);
   if (foes.length > 0) {
     const nearest = Math.min(...foes.map((f) => distance(f.position, p)));
@@ -190,7 +245,7 @@ function placeValue(state: Encounter, me: Caster, profile: EnemyProfile, p: Vec2
 export function planPosition(state: Encounter, casterId: string, registry: RuneRegistry = RUNE_REGISTRY): Vec2 | null {
   const me = state.casters.find((c) => c.id === casterId);
   const profile = me && profileOf(me);
-  if (!me || !profile) return null;
+  if (!me || !profile || wantsToFlee(me, profile)) return null;
   // Score on a copy without the log: much cheaper to copy again and again.
   const base: Encounter = { ...structuredClone(state), log: [] };
   const intent = state.intents[casterId];

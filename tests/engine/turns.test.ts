@@ -94,17 +94,13 @@ describe('rounds and results', () => {
     for (let r = 0; r < TUNING.rounds.count; r++) s = passRound(s);
     expect(s.result?.winner).toBe('player');
   });
-  it('a close result goes to sudden death, which ends only on a knockout', () => {
+  it('a close result after the last round is a draw: no sudden death', () => {
     let s = ok(duel(), { type: 'beginCombat' });
     for (let r = 0; r < TUNING.rounds.count; r++) s = passRound(s);
-    expect(s.phase).toBe('combat');
-    expect(s.suddenDeath).toBe(true);
-    for (let r = 0; r < 5; r++) s = passRound(s);
-    expect(s.phase).toBe('combat');
-    s = structuredClone(s);
-    find(s, 'e').position = { x: 100, y: 0 };
-    s = ok(s, { type: 'pass', casterId: currentActor(s)!.id });
-    expect(s.result).toEqual({ winner: 'player', reason: 'knockout' });
+    expect(s.phase).toBe('over');
+    expect(s.suddenDeath).toBe(false);
+    expect(s.result).toEqual({ winner: null, reason: 'draw' });
+    expect(s.log.some((l) => l.text.includes('nothing decided'))).toBe(true);
   });
   it('energy share counts knocked-out casters as empty', () => {
     const s = structuredClone(duel());

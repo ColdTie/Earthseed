@@ -1,6 +1,6 @@
 import type { WardType } from '../engine/types';
 
-export type TemplateId = 'throwStone' | 'airPush' | 'heatMetal' | 'toppleTree' | 'burnWood' | 'block' | 'release' | 'wait';
+export type TemplateId = 'throwStone' | 'airPush' | 'heatMetal' | 'toppleTree' | 'burnWood' | 'douseFire' | 'coolFire' | 'block' | 'release' | 'wait';
 
 export interface EnemyProfile {
   id: string;
@@ -14,6 +14,8 @@ export interface EnemyProfile {
   range: 'near' | 'far';
   /** Prefight wards: each takes a share of the ward budget. */
   wards: { type: WardType; share: number }[];
+  /** Runs for the edge when nearly spent (spec 8.1: making an enemy flee is a goal). */
+  flees: boolean;
 }
 
 export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
@@ -21,19 +23,21 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
     id: 'wildcaster',
     costWeight: 0.7,
     safety: 0,
-    templates: ['throwStone', 'airPush', 'heatMetal', 'toppleTree', 'burnWood', 'block', 'release', 'wait'],
+    templates: ['throwStone', 'airPush', 'heatMetal', 'toppleTree', 'burnWood', 'douseFire', 'coolFire', 'block', 'release', 'wait'],
     range: 'near',
     wards: [
       { type: 'solid', share: 0.6 },
       { type: 'elemental', share: 0.35 },
     ],
+    flees: true,
   },
   hedgeMage: {
     id: 'hedgeMage',
     costWeight: 0.9,
     safety: 0.1,
-    templates: ['throwStone', 'airPush', 'heatMetal', 'block', 'release', 'wait'],
+    templates: ['throwStone', 'airPush', 'heatMetal', 'douseFire', 'coolFire', 'block', 'release', 'wait'],
     range: 'far',
     wards: [{ type: 'thrown', share: 0.9 }], // one plain rule with a findable hole
+    flees: true,
   },
 };

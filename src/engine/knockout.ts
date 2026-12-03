@@ -13,7 +13,7 @@ export function knockoutReason(state: Encounter, caster: Caster): KnockoutReason
 }
 
 /** Drop held spells when a caster goes down: whatever they held falls on whoever is beneath. */
-function dropEverything(state: Encounter, caster: Caster): void {
+export function dropEverything(state: Encounter, caster: Caster): void {
   const held = caster.sustained;
   caster.sustained = [];
   caster.installments = [];
@@ -50,7 +50,9 @@ export function encounterResult(state: Encounter): EncounterResult | null {
   const player = sideStanding(state, 'player');
   const enemy = sideStanding(state, 'enemy');
   if (player && enemy) return null;
-  return { winner: player ? 'player' : enemy ? 'enemy' : null, reason: 'knockout' };
+  const loser: Side | null = player ? 'enemy' : enemy ? 'player' : null;
+  const fled = loser !== null && state.casters.filter((c) => c.side === loser).every((c) => c.knockedOut === 'fled');
+  return { winner: player ? 'player' : enemy ? 'enemy' : null, reason: fled ? 'fled' : 'knockout' };
 }
 
 /** Share of max energy a side has left; knocked-out casters count as empty. */

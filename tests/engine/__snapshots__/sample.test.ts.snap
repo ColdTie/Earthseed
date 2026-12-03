@@ -4,7 +4,7 @@ exports[`sample duel > matches the recorded outcome (update only on purpose) 1`]
 {
   "casters": [
     {
-      "energy": 6990641,
+      "energy": 6734231,
       "id": "player",
       "knockedOut": null,
     },
@@ -14,9 +14,9 @@ exports[`sample duel > matches the recorded outcome (update only on purpose) 1`]
       "knockedOut": "offTile",
     },
     {
-      "energy": 6193854,
+      "energy": 6100654,
       "id": "add",
-      "knockedOut": "offTile",
+      "knockedOut": null,
     },
   ],
   "log": [
@@ -48,25 +48,13 @@ exports[`sample duel > matches the recorded outcome (update only on purpose) 1`]
     "The boulder drops to the ground.",
     "Wildcaster is pushed off the edge.",
     "Hedge mage waits.",
-    "Too close to call. Sudden death: fight on until someone falls.",
-    "Round 4 (sudden death).",
-    "Wren casts "push" for 0.11 vael.",
-    "A gust rushes at Hedge mage: the wind now blows that way.",
-    "A wall of air hits Hedge mage: past "Nothing thrown touches me".",
-    "Hedge mage slides 4.2 m.",
-    "Hedge mage waits.",
-    "Round 5 (sudden death).",
-    "Wren casts "push" for 0.15 vael.",
-    "A gust rushes at Hedge mage: the wind now blows that way.",
-    "A wall of air hits Hedge mage: past "Nothing thrown touches me".",
-    "Hedge mage slides 4.2 m.",
-    "Hedge mage is pushed off the edge.",
-    "The player side wins by knockout.",
+    "Harm dealt: you 0.46 vael, them 0.49 vael.",
+    "The rounds run out with nothing decided.",
   ],
   "result": {
-    "reason": "knockout",
-    "winner": "player",
+    "reason": "draw",
+    "winner": null,
   },
-  "round": 5,
+  "round": 3,
 }
 `;

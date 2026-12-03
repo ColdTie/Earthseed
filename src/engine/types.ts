@@ -56,7 +56,7 @@ export interface Installment {
   turnsLeft: number;
 }
 
-export type KnockoutReason = 'collapse' | 'offTile';
+export type KnockoutReason = 'collapse' | 'offTile' | 'fled';
 
 export interface Caster {
   id: string;
@@ -186,8 +186,23 @@ export interface LogEntry {
 
 export interface EncounterResult {
   winner: Side | null;
-  reason: 'knockout' | 'energyLead' | 'harmLead';
+  reason: 'knockout' | 'energyLead' | 'harmLead' | 'goal' | 'goalFailed' | 'fled' | 'draw';
 }
+
+/** A villager: not a caster, just someone who needs to get somewhere. */
+export type VillagerState = 'waiting' | 'crossing' | 'safe' | 'hurt';
+export interface Villager {
+  id: string;
+  name: string;
+  position: Vec2;
+  state: VillagerState;
+}
+
+/** The scenario's goal (spec 8.1). Damage is never the score. */
+export type GoalDef =
+  | { kind: 'villagersCross'; count: number; safe: Vec2; text: string }
+  | { kind: 'flee'; casterId: string; text: string }
+  | { kind: 'knockout'; text: string };
 
 export interface Encounter {
   seed: number;
@@ -225,6 +240,12 @@ export interface Encounter {
   /** Fog, steam and smoke in the air. */
   clouds: Cloud[];
   wind: Wind | null;
+  villagers: Villager[];
+  goal: GoalDef | null;
+  /** The encounter ends after this many rounds (the goal failed, or harm decides).*/
+  roundLimit: number;
+  /** Each mage's last action, so enemies vary their moves. */
+  lastActions: Record<string, Action>;
 }
 
 /** A rotated rectangle on the tile. */
@@ -257,6 +278,8 @@ export type Action =
   | { type: 'pass'; casterId: string }
   | { type: 'strike'; casterId: string; targetId: string }
   | { type: 'scry'; casterId: string; targetId: string; spend: number }
-  | { type: 'move'; casterId: string; to: Vec2 };
+  | { type: 'move'; casterId: string; to: Vec2 }
+  /** Run for the nearest edge and leave the field (enemies that have had enough). */
+  | { type: 'flee'; casterId: string };
 
 export type StepResult = { ok: true; state: Encounter } | { ok: false; error: string };

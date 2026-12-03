@@ -1,5 +1,6 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
+import type { ScenarioDef } from '../data/scenarios';
 import {
   aiAction, canWalk, createEncounter, strikeProblem, currentActor, prefightWards, previewCast, step,
   type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup, type WardType,
@@ -8,6 +9,8 @@ import {
 export type Listener = (state: Encounter) => void;
 
 export interface SessionOptions {
+  /** A scenario brings its own setup, goal and prefight wards. */
+  scenario?: ScenarioDef;
   setup?: EncounterSetup;
   prefight?: readonly { casterId: string; wardType: WardType; pool: number }[];
   playerId?: string;
@@ -21,6 +24,7 @@ export interface SessionOptions {
  */
 export class GameSession {
   readonly playerId: string;
+  readonly scenario: ScenarioDef | null;
   private readonly setup: EncounterSetup;
   private readonly prefight: NonNullable<SessionOptions['prefight']>;
   private readonly registry: RuneRegistry;
@@ -28,8 +32,9 @@ export class GameSession {
   state!: Encounter;
 
   constructor(opts: SessionOptions = {}) {
-    this.setup = opts.setup ?? SAMPLE_ENCOUNTER;
-    this.prefight = opts.prefight ?? SAMPLE_SCRIPT.prefight;
+    this.scenario = opts.scenario ?? null;
+    this.setup = opts.setup ?? opts.scenario?.setup ?? SAMPLE_ENCOUNTER;
+    this.prefight = opts.prefight ?? opts.scenario?.prefight ?? SAMPLE_SCRIPT.prefight;
     this.playerId = opts.playerId ?? 'player';
     this.registry = opts.registry ?? RUNE_REGISTRY;
     this.restart();

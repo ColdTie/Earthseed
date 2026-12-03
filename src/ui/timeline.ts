@@ -74,7 +74,7 @@ export class Timeline {
         row.append(el('span', { class: 'tl-detail', text: [a.runes.join(' '), who && `→ ${who}`, power].filter(Boolean).join(' ') }));
       }
     } else {
-      row.append(el('span', { class: 'tl-detail', text: a.type === 'release' ? 'release' : 'wait' }));
+      row.append(el('span', { class: 'tl-detail', text: a.type === 'release' ? 'release' : a.type === 'flee' ? 'flee' : 'wait' }));
     }
     return row;
   }

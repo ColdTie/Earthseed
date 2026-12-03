@@ -236,6 +236,19 @@ export const TUNING = {
     nearRange: 6, // m: 'near' mages like to be at most this far from a foe
     farRange: 9, // m: 'far' mages like to be at least this far
     moveMinGain: 75_000, // only walk if the new spot is clearly better
+    repeatPenalty: 150_000, // doing last turn's move again scores this much less, so enemies vary
+    saveValue: 3_000_000, // putting out a fire on their own bank beats any attack short of a knockout; setting one there costs the same
+    guardWeight: 160_000, // per metre an enemy stands from the villagers' way (goal: stop them)
+    fleeShare: 0.12, // enemies that can flee run when below this share of max energy
+  },
+
+  /** Villagers and goals (spec 8.1). */
+  villagers: {
+    speed: 3, // m walked at the end of each round when the way is clear
+    fear: 3, // m: an enemy mage this close (and able to see them) stops them
+    fireFear: 1.0, // m beyond a fire's footprint they will not pass
+    arrive: 0.4, // m from the safe point counts as safe
+    sampleStep: 0.25, // m between checked points along their way
   },
 
   /** Scrying and mind defense (spec 7). */
