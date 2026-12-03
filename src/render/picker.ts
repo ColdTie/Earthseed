@@ -35,7 +35,7 @@ export function groundPoint(view: ArenaView, camera: THREE.Camera, canvas: HTMLC
   raycaster.setFromCamera(ndc, camera);
   const targets: THREE.Object3D[] = [];
   view.scene.traverse((o) => {
-    if (o.name === 'ground' || o.name === 'bridge' || o.name.startsWith('puddle')) if (o.visible) targets.push(o);
+    if (o.name === 'ground' || o.name === 'bridge' || o.name === 'water' || o.name.startsWith('puddle')) if (o.visible) targets.push(o);
   });
   // Walkable surfaces face up; bridge rails and posts don't count.
   const hit = raycaster.intersectObjects(targets, false).find((h) => {

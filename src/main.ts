@@ -25,6 +25,7 @@ import { Effects } from './render/effects';
 import { WardShells } from './render/wardShells';
 import { CameraRig } from './render/camera';
 import { syncProps } from './render/sync';
+import { WorldView } from './render/worldView';
 
 declare global {
   interface Window {
@@ -72,13 +73,15 @@ async function start(): Promise<void> {
   }
   const hud = new Hud(session, RUNE_REGISTRY, new SigilStore(storage), { rotate: (d) => rig.rotate(d) });
   document.body.append(hud.root);
-  hud.setNames(new Map(VILLAGE.props.map((p) => [p.id, p.name])));
+  hud.setNames(new Map(session.state.objects.filter((o) => o.name).map((o) => [o.id, o.name!])));
   const highlighter = new Highlighter(view);
   const ghost = new Ghost(VILLAGE, terrain, view);
   view.scene.add(ghost.group);
   const animator = new Animator(VILLAGE, terrain, view, physics);
   const effects = new Effects(VILLAGE, terrain, view);
   view.scene.add(effects.group);
+  const world = new WorldView(VILLAGE, terrain, view, session.state);
+  view.scene.add(world.group);
   const wards = new WardShells(view);
   const floaters = new Floaters(view, () => rig.camera, renderer.domElement);
   const moveGuide = new MoveGuide(VILLAGE, terrain);
@@ -107,13 +110,14 @@ async function start(): Promise<void> {
     else if (hits.length > 1) hud.showOverlap(hits.map((h) => h.id), e.clientX, e.clientY, e.shiftKey);
     else {
       hud.overlap.hide();
+      const p = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
+      if (!p) return;
+      // Building a spell that can be aimed: a ground click sets the aim point.
+      if (hud.targetingView.groundAim && hud.aimGround(p)) return;
       // Nothing being built: a ground click walks there (and can be redone until you act).
       if (hud.idle) {
-        const p = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
-        if (p) {
-          const r = session.move(p);
-          if (!r.ok) hud.say(r.error);
-        }
+        const r = session.move(p);
+        if (!r.ok) hud.say(r.error);
       }
     }
   });
@@ -178,6 +182,7 @@ async function start(): Promise<void> {
     }
     syncProps(physics, view.props);
     effects.update(session.state, now / 1000, dt);
+    world.update(session.state, now / 1000, dt);
     wards.update(session.state, dt);
     floaters.update(session.state);
     if (hud.idle && !animator.busy) {
@@ -193,6 +198,7 @@ async function start(): Promise<void> {
     glow.update(session.state, now / 1000, hud.energyDisplay !== 'bar', p?.ok ? { casterId: session.playerId, drop: p.energyBefore - p.energyAfter } : null);
     const t = hud.targetingView;
     highlighter.update(t, now / 1000);
+    world.showAim(t.active ? t.aimPoint : null);
     ghost.update(t.active || p?.ok ? p : null, session.state, session.playerId, t.aimAt);
     rig.update(dt, aspect());
     renderer.render(view.scene, rig.camera);

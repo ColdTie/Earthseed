@@ -3,7 +3,7 @@ import { RUNES, RUNE_REGISTRY } from '../../src/data/runes';
 import { TUNING } from '../../src/data/tuning';
 import type { Candidates } from '../../src/engine/targeting';
 import { SpellBuilder } from '../../src/ui/spellBuilder';
-import { clickCandidate, NO_TARGETING, syncTargeting, toParams } from '../../src/ui/targeting';
+import { clickCandidate, clickGround, NO_TARGETING, syncTargeting, toParams } from '../../src/ui/targeting';
 import { pickAt } from '../../src/ui/picking';
 import { clampPower, formatPower, hasPower, stepPower } from '../../src/ui/power';
 import type { VerbRune } from '../../src/data/runes';
@@ -53,16 +53,25 @@ describe('targeting clicks', () => {
     expect(r.targeting.aimAt).toBeNull();
   });
   it('changing the target rune clears the old targets; clearing the spell clears everything', () => {
-    const t = { targetIds: ['rock'], aimAt: 'wild' };
+    const t = { targetIds: ['rock'], aimAt: 'wild', aimPoint: null };
     const before = b.add('push').add('stone');
-    expect(syncTargeting(before, b.add('push'), t, CANDS)).toEqual({ targetIds: [], aimAt: 'wild' });
+    expect(syncTargeting(before, b.add('push'), t, CANDS)).toEqual({ targetIds: [], aimAt: 'wild', aimPoint: null });
     expect(syncTargeting(before, before, t, CANDS)).toEqual(t);
     expect(syncTargeting(before, b, t, CANDS)).toEqual(NO_TARGETING);
     expect(syncTargeting(before, before, t, { ...CANDS, aims: [] }).aimAt).toBeNull();
   });
   it('builds engine params', () => {
     expect(toParams(NO_TARGETING, 0.4, null)).toEqual({ power: 0.4 });
-    expect(toParams({ targetIds: ['rock'], aimAt: 'wild' }, 1, 'body')).toEqual({ power: 1, targetIds: ['rock'], aimAt: 'wild', wardType: 'body' });
+    expect(toParams({ targetIds: ['rock'], aimAt: 'wild', aimPoint: null }, 1, 'body')).toEqual({ power: 1, targetIds: ['rock'], aimAt: 'wild', wardType: 'body' });
+    expect(toParams({ targetIds: [], aimAt: null, aimPoint: { x: 1, y: 2 } }, 1, null)).toEqual({ power: 1, aimPoint: { x: 1, y: 2 } });
+  });
+  it('a ground click aims at a point and drops any aimed mage; an aimed mage drops the point', () => {
+    const t = clickGround(NO_TARGETING, CANDS, { x: 3, y: 4 });
+    expect(t.aimPoint).toEqual({ x: 3, y: 4 });
+    expect(clickGround({ ...NO_TARGETING, aimAt: 'wild' }, CANDS, { x: 1, y: 1 }).aimAt).toBeNull();
+    expect(clickGround(t, { ...CANDS, groundAim: false }, { x: 9, y: 9 })).toBe(t);
+    expect(clickCandidate(b.add('push'), t, CANDS, 'wild', false).targeting.aimPoint).toBeNull();
+    expect(syncTargeting(b.add('push'), b.add('push'), t, { ...CANDS, groundAim: false }).aimPoint).toBeNull();
   });
 });
 

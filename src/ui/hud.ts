@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import type { RuneRegistry } from '../data/runes';
-import type { CastParams, Encounter, WardType } from '../engine/types';
+import type { CastParams, Encounter, Vec2, WardType } from '../engine/types';
 import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { targetCandidates, type Candidates } from '../engine/targeting';
@@ -13,7 +13,7 @@ import { EnergyBar, PassiveIcons, SigilBar } from './panels';
 import type { SigilStore } from './sigilStore';
 import { PowerSlider } from './powerSlider';
 import { OverlapList, type OverlapItem } from './overlapList';
-import { clickCandidate, NO_TARGETING, syncTargeting, toParams, type Targeting } from './targeting';
+import { clickCandidate, clickGround, NO_TARGETING, syncTargeting, toParams, type Targeting } from './targeting';
 import { stepPower } from './power';
 import { Timeline } from './timeline';
 import { ScryPanel } from './scryPanel';
@@ -123,7 +123,7 @@ export class Hud {
   /** Right-click: back out one level (list, targets, spell, scry panel). */
   cancel(): void {
     if (this.overlap.open) this.overlap.hide();
-    else if (this.targeting.targetIds.length > 0 || this.targeting.aimAt) this.targeting = NO_TARGETING;
+    else if (this.targeting.targetIds.length > 0 || this.targeting.aimAt || this.targeting.aimPoint) this.targeting = NO_TARGETING;
     else if (!this.builder.isEmpty) this.builder = this.builder.clear();
     else if (this.scryPanel.open) this.scryPanel.toggle(false);
     this.refresh();
@@ -136,15 +136,25 @@ export class Hud {
   }
 
   /** Candidates, chosen targets and aim, for the scene highlight and picker. */
-  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null } {
-    const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0);
+  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null; aimPoint: Vec2 | null; groundAim: boolean } {
+    const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0 || this.cands.groundAim);
     return {
       active,
       targets: this.cands.targets.map((c) => c.id),
       aims: this.cands.aims,
       chosen: [...this.targeting.targetIds, ...(this.targeting.aimAt ? [this.targeting.aimAt] : [])],
       aimAt: this.targeting.aimAt,
+      aimPoint: this.targeting.aimPoint,
+      groundAim: this.session.isPlayersTurn && this.cands.groundAim,
     };
+  }
+
+  /** A click on open ground while building a spell that can be aimed: aim there. */
+  aimGround(p: Vec2): boolean {
+    if (!this.session.isPlayersTurn || !this.cands.groundAim) return false;
+    this.targeting = clickGround(this.targeting, this.cands, p);
+    this.refresh();
+    return true;
   }
 
   private params(): CastParams {
@@ -258,7 +268,7 @@ export class Hud {
       this.refresh();
       return;
     }
-    if (k === 'Escape' && (this.targeting.targetIds.length > 0 || this.targeting.aimAt)) {
+    if (k === 'Escape' && (this.targeting.targetIds.length > 0 || this.targeting.aimAt || this.targeting.aimPoint)) {
       this.targeting = NO_TARGETING;
       this.refresh();
       return;
@@ -328,9 +338,17 @@ export class Hud {
   /** One short line for the circle centre: what to do next, or what the spell will cause. */
   private hint(): string | null {
     if (!this.session.isPlayersTurn || this.builder.isEmpty) return null;
-    if (this.cands.needsAim && !this.targeting.aimAt) return 'click a mage to aim';
+    if (this.cands.needsAim && !this.targeting.aimAt && !this.targeting.aimPoint) {
+      return this.cands.aims.length > 0 ? 'click a mage, a thing or the ground to aim' : 'click the ground to aim';
+    }
     const p = this.preview;
     if (p?.ok) {
+      const name = (id: string) => this.session.state.casters.find((c) => c.id === id)?.name ?? this.names.get(id) ?? this.session.state.objects.find((o) => o.id === id)?.name ?? id;
+      if (p.ignites.length === 1) return `the ${name(p.ignites[0]!)} catches fire`;
+      if (p.ignites.length > 1) return `${p.ignites.length} things catch fire`;
+      if (p.douses.length > 0) return `puts out the ${name(p.douses[0]!)}`;
+      const cloud = p.clouds[0];
+      if (cloud) return cloud.kind === 'fog' ? 'a bank of fog' : cloud.kind === 'steam' ? 'a cloud of steam' : 'smoke';
       const dunk = p.plunges.find((id) => id !== this.session.playerId);
       if (dunk) {
         const name = this.session.state.casters.find((c) => c.id === dunk)?.name ?? dunk;
@@ -345,6 +363,7 @@ export class Hud {
     if (this.builder.isValid && this.targeting.targetIds.length === 0 && this.cands.targets.length > 1 && !this.cands.needsAim) {
       return `all ${this.cands.targets.length} in range · click to choose`;
     }
+    if (p?.ok && p.wind && p.moves.length === 0) return 'sets the wind';
     return null;
   }
 

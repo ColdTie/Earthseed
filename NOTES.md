@@ -12,12 +12,13 @@ Keep this current with every commit so the next session can pick up cold.
 
 - Milestone 8a: the reacting world, engine side (`src/engine/world.ts`). New runes `grass`, `air`, `fire`, `wide`, `narrow`. Aim points (`params.aimPoint`). Wind, clouds (fog, steam, smoke) that drift, thin and block sight (nobody aims or scries through them; enemies can't target what they can't see). Fire spreads at the end of each round with hidden rolls, downwind, never across water or a water wall; houses and grass burn; fires smoke. River strips (`river-k`, bands across the river) freeze into crossings, thaw under whoever stands there, lift into water walls that stop thrown things and fire. Hot plates. "push fire" steers flames; "push water" douses; "heat water narrow" boils a kettle's worth into steam. Every spec 4.5 combination is a test in `tests/engine/reacting.test.ts`. The preview now lists `touches`, `ignites`, `douses`, `clouds` and `wind`.
 
+- Milestone 8b: the reacting world, drawn (`src/render/worldView.ts`): dry grass patches, houses as pickable targets, river strips (a faint ring to pick, an ice slab when frozen, a translucent wall when lifted), clouds as puff clusters that ease toward the engine's position, hot plates glowing, a wind vane at the north-west corner. Ground clicks set an aim point (amber ring) while an aimable spell is built; the hint names what the spell will set alight, douse or cloud.
+
 **Half done**
-- Milestone 8: engine is done (8a); the render and UI (8b) are not. Grass, houses as objects, river strips, ice, water walls, clouds, hot plates and the wind vane are invisible in the scene; there is no ground click for aim points yet, and `needsAim` for air spells shows the old "click a mage to aim" hint.
+- Nothing in flight.
 
 **Next**
-- Milestone 8b: render grass patches, strips (ice, wall), clouds, hot plates, wind vane; ground-click aim points; the preview's touches/ignites in the hint.
-- Milestone 9: the burning village scenario (villagers, goals, AI that defends).
+- Milestone 9: the burning village scenario (villagers, goals, round limit, AI that defends its village, flees; goal panel).
 
 **Known bugs**
 - None recorded.
@@ -39,6 +40,8 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **"narrow" heats a part** (`narrowMass` kg, or the material's ignition mass): the part has its own fate (steam, a hot spot, a skin of ice) and the bulk keeps its temperature. Boiling a river strip makes steam and the river refills behind it.
 - **Fixed things can't be pushed, but the fire on them can** (`canAffect` lets a kinetic verb bind a burning fixed object so "push fire" works on a house).
 - **Hot plates:** stone heated past `hotPlateTemp` (80 °C) is impassable for `hotPlateRounds`; the heat log is written by the world, not the spell, so a passive cooling also announces itself.
+- **Aim points are a ground click while building an aimable spell** (throws, lifts, gusts, anything on the air). Clicking a mage or a burning thing aims there instead; Escape or right-click clears. The river surface counts as ground for aiming (fog over the water, a splash into the river), but not for walking.
+- **HUD panels can cover targets** near the bottom of the tile (the power slider sits over the south-east bank at 1400×900). Rotate or zoom for now; a later polish pass should fade panels while targeting.
 - **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.
 
 Ideas and loose ends kept out of the current milestone.
