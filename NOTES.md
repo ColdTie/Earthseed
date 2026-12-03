@@ -76,3 +76,12 @@ Movement notes:
 - Clicking the ground with no spell being built walks there. Right-click backs out one level (overlap list, then targets, then spell, then scry panel). The circle has ↶ undo and × clear buttons.
 - The AI judges spots by what it can do from there, plus edge and river danger and its range preference. River danger uses its own short scale (1 m), so mages don't shun the whole middle of the map.
 - Ground picking only counts upward-facing surfaces, and only the bridge deck, not the top of a rail.
+
+## Damage balance (after "I never hurt anyone" playtest)
+
+- Wards used to absorb hits one-for-one, while the body took three times that. Wards were three times too strong. Now damage is scaled before the wards see it.
+- Base waste went from 3× to 2× the physics.
+- After round 3, harm dealt decides the fight, not energy left. Doing nothing no longer wins.
+- Floating numbers show each hit: red for energy, blue for ward, purple for "ward breaks!".
+- Trades measured at the start of the fight: a full-power small rock at the Wildcaster costs 19.9 kJ and takes 24 kJ of energy plus his 12 kJ ward. Heating his torc costs 7.9 kJ for 8 kJ plus 7 kJ of ward.
+- Watch for: two enemies focusing the player now hit hard (two rocks in round 1 took about 58 kJ off the player's ward and energy). Ward sources pay down to the low line fast. Moving out of range and raising wards are the counters.
