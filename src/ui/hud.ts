@@ -26,6 +26,8 @@ const DISPLAYS: EnergyDisplay[] = ['both', 'bar', 'glow'];
 
 export interface HudHooks {
   rotate(dir: 1 | -1): void;
+  /** Back to the adventure picker (optional: the plain duel page has none). */
+  adventures?(): void;
 }
 
 /** The player's heads-up display: spell circle, energy, passives, saved sigils, turn and feed. */
@@ -432,10 +434,16 @@ export class Hud {
       this.session.restart();
       this.setBuilder(this.builder.clear());
     });
+    const actions = el('div', { class: 'result-actions' }, again);
+    if (this.hooks.adventures) {
+      const pick = el('button', { class: 'chip-btn', type: 'button', text: 'adventures' });
+      pick.addEventListener('click', () => this.hooks.adventures?.());
+      actions.append(pick);
+    }
     this.result.append(
       el('div', { class: 'result-title', text: won ? 'Victory' : state.result!.winner ? 'Defeat' : reason === 'draw' ? 'Stalemate' : 'Nobody stands' }),
       el('div', { class: 'result-sub', text: how }),
-      again,
+      actions,
     );
   }
 }

@@ -2,10 +2,15 @@ import type { EncounterSetup } from '../engine/turns';
 import type { GoalDef, WardType } from '../engine/types';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from './casters';
 
-/** A situation with a goal (spec 8.1). The scenario owns the encounter setup, the goal and the clock. */
+/**
+ * An adventure: a situation with a goal (spec 8.1). The scenario owns the
+ * encounter setup, the goal and the clock. The player picks one on entry.
+ */
 export interface ScenarioDef {
   id: string;
   title: string;
+  /** One line for the adventure card. */
+  summary: string;
   /** Two or three lines of setup for the goal panel. */
   brief: string;
   goal: GoalDef;
@@ -16,11 +21,14 @@ export interface ScenarioDef {
 }
 
 const CROSSING: GoalDef = { kind: 'villagersCross', count: 3, safe: { x: -7.5, y: 4.5 }, text: 'Get the villagers across the river' };
+const ROUT: GoalDef = { kind: 'flee', casterId: 'wild', text: 'Make the Wildcaster flee' };
+const DUEL: GoalDef = { kind: 'knockout', text: 'Knock out both enemy mages' };
 
 /** The first prototype: three villagers trapped on the far bank, a Wildcaster and a hedge mage in the way. */
 export const BURNING_VILLAGE: ScenarioDef = {
   id: 'burning-village',
   title: 'The burning village',
+  summary: 'Three villagers are trapped on the far bank. Get them over the bridge.',
   brief: 'Three villagers hide behind the north-east house. Get them across the river before the Wildcaster and his hedge mage stop them. They will not pass a fire, and they cower from any mage who can see them.',
   goal: CROSSING,
   rounds: 10,
@@ -37,4 +45,33 @@ export const BURNING_VILLAGE: ScenarioDef = {
   prefight: SAMPLE_SCRIPT.prefight,
 };
 
-export const SCENARIOS: readonly ScenarioDef[] = [BURNING_VILLAGE];
+/** Wear the Wildcaster down until he runs: a win by fear, not by knockout. */
+export const DRIVE_OFF: ScenarioDef = {
+  id: 'drive-off',
+  title: 'Drive off the Wildcaster',
+  summary: 'The Wildcaster has claimed the village. Make him run, with or without his hedge mage.',
+  brief: 'The Wildcaster holds the far bank with a hedge mage at his side. Knocking him out is not the point: wear him down until he turns and runs for the edge of the tile. A mage who runs low flees on his own turn.',
+  goal: ROUT,
+  rounds: 12,
+  setup: { ...SAMPLE_ENCOUNTER, goal: ROUT, rounds: 12 },
+  prefight: SAMPLE_SCRIPT.prefight,
+};
+
+/** The plain duel: no villagers, no clock worth speaking of, two mages to put down. */
+export const THE_DUEL: ScenarioDef = {
+  id: 'duel',
+  title: 'The duel at the bridge',
+  summary: 'No villagers, no tricks: knock out the Wildcaster and his hedge mage.',
+  brief: 'A straight fight across the river. Both enemy mages must be down before the rounds run out. Find the hole in each ward, or go around it.',
+  goal: DUEL,
+  rounds: 14,
+  setup: { ...SAMPLE_ENCOUNTER, goal: DUEL, rounds: 14 },
+  prefight: SAMPLE_SCRIPT.prefight,
+};
+
+export const SCENARIOS: readonly ScenarioDef[] = [BURNING_VILLAGE, DRIVE_OFF, THE_DUEL];
+
+/** The adventure with this id, or null. */
+export function scenarioById(id: string | null | undefined): ScenarioDef | null {
+  return SCENARIOS.find((s) => s.id === id) ?? null;
+}

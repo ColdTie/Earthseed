@@ -16,6 +16,8 @@ Keep this current with every commit so the next session can pick up cold.
 
 - Milestone 9: the burning village. `src/data/scenarios.ts` holds the scenario (goal, round limit, villagers, brief); `src/engine/goals.ts` moves villagers at the end of each round along the bridge (or a frozen strip when the bridge is gone), stops them at fires, hot plates and any enemy mage within `villagers.fear` who can see them, hurts them on a burning bridge, and reads the goal. The fight ends when the goal is met or failed or the clock runs out; no sudden death (a goalless fight after the last round is harm lead or a draw). Enemies score putting out fires on their own bank above any attack short of a knockout, never set fire to their own bank, stand in the villagers' way, pay a repeat penalty so they vary, and flee the field (the `flee` action) when nearly spent. Goal panel top right (hover for the brief); villagers drawn as small figures. `tests/engine/goals.test.ts`.
 
+- Adventures: the game opens on a picker (`src/ui/adventureSelect.ts`); each card is a scenario from `src/data/scenarios.ts` (the burning village, drive off the Wildcaster, the duel at the bridge). The choice lives in the query string (`?adventure=id`), and the result overlay has an "adventures" button back to the picker.
+
 **Half done**
 - Nothing in flight.
 
@@ -49,6 +51,7 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **Hit factor lowered to 6** (boulder 19 vael, rock 0.7) and the pommel gem to 0.18 vael so a full-power heat spell still overpowers sword runes and gem. The sword starts at body heat like the other worn metal.
 - **Aim points are a ground click while building an aimable spell** (throws, lifts, gusts, anything on the air). Clicking a mage or a burning thing aims there instead; Escape or right-click clears. The river surface counts as ground for aiming (fog over the water, a splash into the river), but not for walking.
 - **HUD panels can cover targets** near the bottom of the tile (the power slider sits over the south-east bank at 1400×900). Rotate or zoom for now; a later polish pass should fade panels while targeting.
+- **Adventures are scenarios, and the choice is a page load.** The picker sets `?adventure=<id>` and reloads, so every subsystem (physics, scene, HUD) is built once per adventure and there is no teardown code to get wrong. Three adventures ship so the picker means something: the villagers (goal), the rout (`flee` goal on the Wildcaster: wear him under 12% and he runs), and the plain duel (knockout goal, no villagers). Playwright scripts load `/?adventure=burning-village` directly.
 - **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.
 
 Ideas and loose ends kept out of the current milestone.

@@ -3,7 +3,8 @@ import { VILLAGE } from './data/arenas/village';
 import { TUNING } from './data/tuning';
 import { RUNE_REGISTRY } from './data/runes';
 import { GameSession } from './game/session';
-import { BURNING_VILLAGE } from './data/scenarios';
+import { SCENARIOS, scenarioById } from './data/scenarios';
+import { AdventureSelect, adventureFromSearch, searchForAdventure } from './ui/adventureSelect';
 import { Hud } from './ui/hud';
 import { SigilStore, type KeyValueStore } from './ui/sigilStore';
 import { GlowLayer } from './render/glow';
@@ -49,9 +50,18 @@ declare global {
 async function start(): Promise<void> {
   const container = document.getElementById('stage');
   if (!container) return;
+
+  // Entry: pick an adventure. The choice lives in the query string, so a reload keeps it.
+  const scenario = scenarioById(adventureFromSearch(window.location.search));
+  if (!scenario) {
+    document.body.append(new AdventureSelect(SCENARIOS, (id) => {
+      window.location.search = searchForAdventure(id);
+    }).root);
+    return;
+  }
   await RAPIER.init();
 
-  const session = new GameSession({ scenario: BURNING_VILLAGE });
+  const session = new GameSession({ scenario });
   const terrain = buildTerrain(VILLAGE);
   const physics = createPhysics(RAPIER, VILLAGE, terrain);
   const view = buildScene(VILLAGE, terrain, session.state);
@@ -72,7 +82,12 @@ async function start(): Promise<void> {
   } catch {
     storage = null;
   }
-  const hud = new Hud(session, RUNE_REGISTRY, new SigilStore(storage), { rotate: (d) => rig.rotate(d) });
+  const hud = new Hud(session, RUNE_REGISTRY, new SigilStore(storage), {
+    rotate: (d) => rig.rotate(d),
+    adventures: () => {
+      window.location.search = '';
+    },
+  });
   document.body.append(hud.root);
   hud.setNames(new Map(session.state.objects.filter((o) => o.name).map((o) => [o.id, o.name!])));
   const highlighter = new Highlighter(view);

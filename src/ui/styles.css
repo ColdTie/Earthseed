@@ -282,3 +282,15 @@
 .sword-info { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 .sword-info:empty { display: none; }
 @media (max-width: 860px) { .sword-info { font-size: 10.5px; } }
+
+/* ── Adventure select (entry screen) ─────────────────────────────────── */
+.adventure-select { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; box-sizing: border-box; overflow: auto; font: 14px/1.4 Georgia, 'Times New Roman', serif; color: var(--ink); background: radial-gradient(ellipse at 50% 42%, var(--bg) 0%, var(--bg) 45%, var(--edge) 100%); }
+.adventure-heading { font-size: 30px; text-align: center; }
+.adventure-sub { color: var(--muted); text-align: center; max-width: 520px; margin: 0 auto 14px; }
+.adventure-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; width: min(92vw, 860px); }
+.adventure-card { font: inherit; text-align: left; color: var(--ink); background: var(--panel); border: 1px solid var(--panel-line); border-radius: 16px; padding: 16px 18px; cursor: pointer; box-shadow: 0 8px 28px rgba(70, 50, 25, 0.12); display: grid; gap: 6px; transition: transform 120ms ease, border-color 120ms ease; }
+.adventure-card:hover, .adventure-card:focus-visible { transform: translateY(-2px); border-color: var(--energy-deep); outline: none; }
+.adventure-title { font-size: 19px; }
+.adventure-summary { color: var(--muted); }
+.adventure-meta { font-size: 12px; color: var(--energy-deep); }
+.result-actions { display: flex; gap: 8px; justify-content: center; }
