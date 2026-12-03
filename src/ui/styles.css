@@ -252,3 +252,16 @@
 .scry-title { display: flex; justify-content: space-between; align-items: center; }
 .scry-close { font: inherit; font-size: 16px; line-height: 1; border: none; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; }
 .scry-close:hover { color: var(--ink); }
+
+/* Floating hit numbers */
+.floaters { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+.floater { position: absolute; transform: translate(-50%, -100%); text-align: center; font: 600 15px/1.15 Georgia, serif; text-shadow: 0 1px 0 #fff8, 0 0 6px #fff9; animation: floatUp 1.9s ease-out forwards; white-space: nowrap; }
+.f-energy { color: #c0392b; font-size: 18px; }
+.f-ward { color: #2b6f9a; }
+.f-break { color: #8a3fb8; letter-spacing: 0.02em; }
+@keyframes floatUp { 0% { opacity: 0; margin-top: 8px; } 12% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -42px; } }
+
+.sword-btn.ready { border-color: var(--energy-deep); background: rgba(226, 163, 58, 0.18); }
+.sword-info { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+.sword-info:empty { display: none; }
+@media (max-width: 860px) { .sword-info { font-size: 10.5px; } }

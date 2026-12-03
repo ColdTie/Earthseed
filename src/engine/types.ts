@@ -78,6 +78,8 @@ export interface Caster {
   soakedTurns: number;
   /** AI profile id for computer-controlled mages (see data/enemies). */
   profile?: string;
+  /** Carries a sword (can strike at close range). */
+  sword?: boolean;
 }
 
 /** What an AI mage has committed to do on its turn this round. */
@@ -124,7 +126,18 @@ export interface WorldObject {
   burning?: number;
   /** Burned away or otherwise gone for the rest of the encounter. */
   destroyed?: boolean;
+  /** Who set it alight (their side is credited with the fire's harm). */
+  ignitedBy?: string;
+  /** Protection runes carved into a warded item (the sword), paid by its wearer's gem. */
+  wards?: Ward[];
 }
+
+/** Things that happened during one step, for previews, animation and floating numbers. */
+export type CastEvent =
+  | { type: 'plunge'; id: string; entry: Vec2 }
+  | { type: 'topple'; id: string; base: Vec2; direction: Vec2 }
+  | { type: 'ignite'; id: string }
+  | { type: 'hit'; id: string; energy: number; ward: number; broke: boolean };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {
@@ -148,7 +161,7 @@ export interface LogEntry {
 
 export interface EncounterResult {
   winner: Side | null;
-  reason: 'knockout' | 'energyLead';
+  reason: 'knockout' | 'energyLead' | 'harmLead';
 }
 
 export interface Encounter {
@@ -180,6 +193,10 @@ export interface Encounter {
   turnStart: { casterId: string; position: Vec2 } | null;
   /** Solid footprints nobody can walk through (houses). */
   obstacles: Obstacle[];
+  /** Harm each side has dealt (energy and ward strength taken from the other side), for the round-3 decision. */
+  harm: Record<Side, number>;
+  /** What happened during the last step (hits, plunges, topples). */
+  events: CastEvent[];
 }
 
 /** A rotated rectangle on the tile. */
@@ -208,6 +225,7 @@ export type Action =
   | { type: 'cast'; casterId: string; runes: string[]; params: CastParams }
   | { type: 'release'; casterId: string; sustainedId: string }
   | { type: 'pass'; casterId: string }
+  | { type: 'strike'; casterId: string; targetId: string }
   | { type: 'scry'; casterId: string; targetId: string; spend: number }
   | { type: 'move'; casterId: string; to: Vec2 };
 

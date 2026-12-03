@@ -127,6 +127,19 @@ export function wornItemMesh(id: string, material: string): THREE.Mesh {
   let geo: THREE.BufferGeometry;
   let at: [number, number, number];
   let rot: [number, number, number] = [0, 0, 0];
+  if (/sword/.test(id)) {
+    const blade = merge([
+      part(new THREE.BoxGeometry(0.035, 0.85, 0.09), PALETTE.silver, { position: [0, 0.42, 0] }),
+      part(new THREE.BoxGeometry(0.05, 0.05, 0.28), PALETTE.iron, { position: [0, 0, 0] }),
+      part(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), PALETTE.woodDark, { position: [0, -0.11, 0] }),
+      part(new THREE.IcosahedronGeometry(0.045, 0), PALETTE.target, { position: [0, -0.23, 0] }),
+    ]);
+    const m = new THREE.Mesh(blade, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, metalness: 0.15, roughness: 0.4, emissive: '#000000' }));
+    m.position.set(-0.3, 0.55, -0.18);
+    m.rotation.set(0.25, 0, 0.35);
+    m.name = id;
+    return m;
+  }
   if (/bracelet/.test(id)) {
     geo = new THREE.TorusGeometry(0.075, 0.025, 5, 10);
     at = [0.3, 0.66, 0.1];

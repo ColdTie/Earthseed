@@ -67,7 +67,7 @@ This file is the source of truth. If anything here conflicts with older notes, t
 | Encounters | The player mage vs 1 to 2 enemy mages, plus adds (weaker minions) |
 | Turns | Initiative order like BG3 or D&D (d20 + Fitness). On its turn each character may walk a short way, then takes exactly one action: cast one spell, release a held spell, or pass. |
 | Dice | Hidden rolls (not shown to the player) for ward strength checks, drain outcomes, scrying results |
-| Rounds | Usually 3 rounds. After round 3, a side with a clear energy lead (set margin) wins. Otherwise sudden death: keep going until someone is knocked out. |
+| Rounds | Usually 3 rounds. After round 3, the side that dealt clearly more harm (energy and ward strength taken from the other side) wins. Otherwise sudden death: keep going until someone is knocked out. |
 | Win | Knock out: energy drained to collapse, pushed off the tile, or otherwise incapacitated |
 | View | Isometric, using an orthographic 3D camera |
 | Platform | Browser |
@@ -177,7 +177,14 @@ Many more runes will be added. The rune system must be data driven (one definiti
 - Heating or cooling a worn item counts as heat aimed at the wearer's body: the elemental ward takes it first.
 - Whatever gets through drains the wearer once, when the spell lands. There is no burn over time.
 
-### 4.5 Saved and custom spells
+### 4.5 The runed sword
+
+- The player carries a sword carved with protection runes: small wards of its own against heat and cold, and against being moved or pulled. Its pommel gem pays for them, so an enemy trying to heat the sword drains the gem, not the wearer.
+- A strong enough spell can overpower runes and gem together; an empty gem leaves the sword open, and then heating it burns the wearer like any worn metal.
+- The sword's runes are not the wearer's wards: they add no ward weight.
+- **Strike:** a physical action at close range (1.8 m). It costs a little body energy, hits like a thrown rock, and object wards stop it. It is the player's reason to cross the bridge.
+
+### 4.6 Saved and custom spells
 
 - Players can save rune combos as named sigils and reuse them.
 - Late in the campaign, players can invent new spells by combining effects freely.
@@ -193,7 +200,7 @@ Before round 1, every mage spends a ward budget to set defensive wards.
 - Each ward has a strength pool. A hit drains the pool first, then the ward's source (caster or gem).
 - A caster pays for their ward only down to their low line; a ward can never drain its caster into collapse.
 - If neither can pay, the ward breaks and the rest of the hit goes through.
-- A rock or heat that gets through drains the target's energy (scaled by a tuning factor). A push that gets through shoves them.
+- Rocks and heat hit as hard as the body would suffer them (physics × a tuning factor), and wards absorb that same amount, so a ward wears down exactly as fast as its wearer would. Whatever gets through drains energy. A push that gets through shoves them.
 - `block` cast in combat raises a lasting ward on the caster's own turn. It is not a reaction.
 - Each ward guards one kind of threat.
 

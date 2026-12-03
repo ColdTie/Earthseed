@@ -4,11 +4,11 @@ import type { Action, Caster, Encounter, Gem, Obstacle, RiverInfo, Side, Stats, 
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
-import { castSpell, releaseSustained } from './spells';
+import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, encounterResult, energyShare } from './knockout';
 import { article, kj, log, newId } from './log';
-import { endOfRoundBurn, startOfTurnHazards, syncWorn } from './hazards';
+import { beginEvents, endOfRoundBurn, startOfTurnHazards, syncWorn, takeEvents } from './hazards';
 import { canScry, forgetIntent, scry } from './scry';
 import { canWalk } from './movement';
 import { intentStillValid, planMove, planPosition } from './ai';
@@ -55,6 +55,7 @@ export interface CasterSetup {
   waste?: number;
   gems?: Gem[];
   profile?: string;
+  sword?: boolean;
 }
 
 export interface EncounterSetup {
@@ -86,6 +87,7 @@ export function createCaster(setup: CasterSetup): Caster {
     knockedOut: null,
     soakedTurns: 0,
     ...(setup.profile ? { profile: setup.profile } : {}),
+    ...(setup.sword ? { sword: true } : {}),
   };
 }
 
@@ -113,6 +115,8 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     knowledge: {},
     scried: null,
     turnStart: null,
+    harm: { player: 0, enemy: 0 },
+    events: [],
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
   };
   syncWorn(state);
@@ -133,6 +137,15 @@ export function step(input: Encounter, action: Action, registry: RuneRegistry = 
   if (input.phase === 'over') return { ok: false, error: 'The encounter is over.' };
   const state = structuredClone(input);
   REGISTRY.set(state, registry);
+  state.events = [];
+  beginEvents(state);
+  const res = stepInner(input, state, action, registry);
+  if (res.ok) res.state.events = takeEvents(state);
+  else takeEvents(state);
+  return res;
+}
+
+function stepInner(input: Encounter, state: Encounter, action: Action, registry: RuneRegistry): StepResult {
 
   switch (action.type) {
     case 'setWard': {
@@ -173,6 +186,7 @@ export function step(input: Encounter, action: Action, registry: RuneRegistry = 
     }
     case 'cast':
     case 'release':
+    case 'strike':
     case 'pass': {
       if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
       const actor = currentActor(state);
@@ -180,6 +194,11 @@ export function step(input: Encounter, action: Action, registry: RuneRegistry = 
       if (action.type === 'cast') {
         const res = castSpell(state, actor, action.runes, action.params, registry);
         if (!res.ok) return { ok: false, error: res.error };
+      } else if (action.type === 'strike') {
+        const target = state.casters.find((c) => c.id === action.targetId);
+        const err = strikeProblem(actor, target);
+        if (err) return { ok: false, error: err };
+        strike(state, actor, target!);
       } else if (action.type === 'release') {
         if (!releaseSustained(state, actor, action.sustainedId)) return { ok: false, error: 'Nothing to release.' };
       } else {
@@ -251,7 +270,7 @@ function settle(state: Encounter): void {
 function finish(state: Encounter, result: NonNullable<Encounter['result']>): void {
   state.result = result;
   state.phase = 'over';
-  log(state, null, result.winner ? `The ${result.winner} side wins ${result.reason === 'knockout' ? 'by knockout' : 'on energy'}.` : 'Nobody is left standing.');
+  log(state, null, result.winner ? `The ${result.winner} side wins ${result.reason === 'knockout' ? 'by knockout' : result.reason === 'harmLead' ? 'on harm dealt' : 'on energy'}.` : 'Nobody is left standing.');
 }
 
 /** Move to the next standing caster, closing rounds as needed. */
@@ -310,12 +329,25 @@ function soakedThisTurn(before: Encounter, id: string): boolean {
 /** After the last scheduled round: a clear energy lead wins, otherwise sudden death. */
 function endRound(state: Encounter): void {
   if (state.suddenDeath || state.round < TUNING.rounds.count) return;
-  const p = energyShare(state, 'player');
-  const e = energyShare(state, 'enemy');
-  if (Math.abs(p - e) >= TUNING.rounds.winMargin) {
-    finish(state, { winner: p > e ? 'player' : 'enemy', reason: 'energyLead' });
+  // Whoever did more harm (energy and ward strength taken from the other side) wins.
+  const p = state.harm.player;
+  const e = state.harm.enemy;
+  const margin = Math.max(TUNING.rounds.harmMarginMin, TUNING.rounds.harmMarginShare * Math.max(p, e));
+  if (Math.abs(p - e) >= margin) {
+    log(state, null, `Harm dealt: you ${kj(p)}, them ${kj(e)}.`);
+    finish(state, { winner: p > e ? 'player' : 'enemy', reason: 'harmLead' });
   } else {
     state.suddenDeath = true;
     log(state, null, 'Too close to call. Sudden death: fight on until someone falls.');
   }
+}
+
+/** Why this mage can't strike that one with a sword right now (null if it can). */
+export function strikeProblem(actor: Caster, target: Caster | undefined): string | null {
+  if (!actor.sword) return 'No sword.';
+  if (!target || target.knockedOut) return 'Nobody to strike.';
+  if (target.side === actor.side) return "You won't strike an ally.";
+  const d = Math.hypot(target.position.x - actor.position.x, target.position.y - actor.position.y);
+  if (d > TUNING.sword.reach) return `Too far to strike (${d.toFixed(1)} m; get within ${TUNING.sword.reach} m).`;
+  return null;
 }

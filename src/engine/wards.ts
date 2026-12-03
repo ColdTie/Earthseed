@@ -30,10 +30,19 @@ export interface HitOutcome {
  * the rest, the ward breaks and the remainder goes through.
  */
 export function resolveHit(caster: Caster, threat: Threat, energy: number): HitOutcome {
+  return resolveWards(caster.wards, caster, threat, energy);
+}
+
+/**
+ * The same, for any list of wards paid for by `owner` (their energy or their gems).
+ * Used for a mage's own wards and for the protection runes on a warded item.
+ */
+export function resolveWards(wards: Ward[], owner: Caster, threat: Threat, energy: number): HitOutcome {
+  const caster = owner;
   const out: HitOutcome = { incoming: energy, absorbedByPool: 0, paidBySource: 0, through: energy, broken: [] };
   let remaining = Math.max(0, energy);
 
-  for (const ward of caster.wards) {
+  for (const ward of wards) {
     if (remaining <= 0) break;
     if (ward.broken || !wardStops(ward.type, threat)) continue;
 

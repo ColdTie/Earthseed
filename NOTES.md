@@ -67,7 +67,7 @@ Agreed with Steve, in this order:
 
 1. **Movement.** Done.
 2. **Ward weight.** Done. Physical wards cut regen by 1.5 × (their strength as a share of max energy), capped at 80%. Elemental wards cut Guard by 2 × their share, capped at 60%. Each player starts with about 21% less regen from the 15 kJ object ward. The HUD shows this under the energy bar.
-3. **The sword.** A magical blade carved with protection runes: many small wards that guard it against being manipulated by other mages (heated, pulled, frozen). Its pommel gem pays for those wards (ward source: gem). Draining or stealing the gem leaves the sword open. Add a physical sword strike (½mv², blocked by object wards, needs to be close).
+3. **The sword.** Done. It has two runes (heat 8 kJ, bind 8 kJ) paid by a 40 kJ pommel gem. A full-power heat spell (+300 °C on 1.4 kg of iron) overpowers runes and gem together; anything gentler is held. The strike costs 1.5 kJ, does 5 kJ × 3 = 15 kJ, has 1.8 m reach and is stopped by object wards. Later: refilling the gem between fights, stealing or draining the gem, and enemy swords.
 4. **Air push.** It is still the strongest move. Since movement arrived, enemies step back after each push, so pushing alone no longer wins, but decide whether body wards should catch it.
 5. **Fights end decisively.** Sudden death still drags on when everyone just pokes.
 6. **Clearer hit feedback.** Floating numbers, and a one-line "why".
@@ -76,3 +76,12 @@ Movement notes:
 - Clicking the ground with no spell being built walks there. Right-click backs out one level (overlap list, then targets, then spell, then scry panel). The circle has ↶ undo and × clear buttons.
 - The AI judges spots by what it can do from there, plus edge and river danger and its range preference. River danger uses its own short scale (1 m), so mages don't shun the whole middle of the map.
 - Ground picking only counts upward-facing surfaces, and only the bridge deck, not the top of a rail.
+
+## Damage balance (after "I never hurt anyone" playtest)
+
+- Wards used to absorb hits one-for-one, while the body took three times that. Wards were three times too strong. Now damage is scaled before the wards see it.
+- Base waste went from 3× to 2× the physics.
+- After round 3, harm dealt decides the fight, not energy left. Doing nothing no longer wins.
+- Floating numbers show each hit: red for energy, blue for ward, purple for "ward breaks!".
+- Trades measured at the start of the fight: a full-power small rock at the Wildcaster costs 19.9 kJ and takes 24 kJ of energy plus his 12 kJ ward. Heating his torc costs 7.9 kJ for 8 kJ plus 7 kJ of ward.
+- Watch for: two enemies focusing the player now hit hard (two rocks in round 1 took about 58 kJ off the player's ward and energy). Ward sources pay down to the low line fast. Moving out of range and raising wards are the counters.

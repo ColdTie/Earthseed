@@ -30,7 +30,7 @@ export const TUNING = {
   },
 
   waste: {
-    base: 3.0, // caster pays physics × waste
+    base: 2.0, // caster pays physics × waste
     min: 1.0,
   },
 
@@ -79,6 +79,13 @@ export const TUNING = {
     regenCutMax: 0.8, // regen never drops by more than this
     guardCutPerShare: 2.0, // elemental ward strength (share of max energy) × this = share of Guard lost
     guardCutMax: 0.6,
+  },
+
+  /** The sword: a physical strike, not magic (fix pass). */
+  sword: {
+    reach: 1.8, // m: you must stand this close to strike
+    cost: 1_500, // J of body energy for a committed swing
+    damage: 5_000, // J a cut takes from the body (× the hit factor, like a rock; object wards stop it)
   },
 
   hits: {
@@ -211,7 +218,9 @@ export const TUNING = {
 
   rounds: {
     count: 3,
-    winMargin: 0.15, // energy-share lead needed to win after the last round
+    winMargin: 0.15, // (unused since harm decides) energy-share lead
+    harmMarginMin: 5_000, // J: after the last round, the side that dealt more harm wins by at least this…
+    harmMarginShare: 0.15, // …and by at least this share of the larger total; otherwise sudden death
     initiativeDie: 20,
   },
 } as const;

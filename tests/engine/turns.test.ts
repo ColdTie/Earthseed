@@ -78,13 +78,21 @@ describe('initiative and turns', () => {
 });
 
 describe('rounds and results', () => {
-  it('after the last round, a clear energy lead wins', () => {
+  it('after the last round, the side that dealt clearly more harm wins', () => {
     let s = ok(duel(), { type: 'beginCombat' });
     s = structuredClone(s);
-    find(s, 'e').energy = find(s, 'e').maxEnergy * 0.3;
+    s.harm = { player: 30_000, enemy: 4_000 };
     for (let r = 0; r < TUNING.rounds.count; r++) s = passRound(s);
     expect(s.phase).toBe('over');
-    expect(s.result).toEqual({ winner: 'player', reason: 'energyLead' });
+    expect(s.result).toEqual({ winner: 'player', reason: 'harmLead' });
+  });
+  it('sitting back does not win: more energy left but less harm loses', () => {
+    let s = ok(duel(), { type: 'beginCombat' });
+    s = structuredClone(s);
+    find(s, 'p').energy = find(s, 'p').maxEnergy * 0.3;
+    s.harm = { player: 20_000, enemy: 0 };
+    for (let r = 0; r < TUNING.rounds.count; r++) s = passRound(s);
+    expect(s.result?.winner).toBe('player');
   });
   it('a close result goes to sudden death, which ends only on a knockout', () => {
     let s = ok(duel(), { type: 'beginCombat' });
