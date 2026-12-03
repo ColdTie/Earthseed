@@ -242,7 +242,8 @@
 .scry-target { font-weight: 600; }
 .scry-guard { font-size: 12px; color: var(--muted); }
 .scry-input { width: 100%; accent-color: var(--target); }
-.scry-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 4px 0; }
+.scry-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 4px 0; }
+.tl-true-name { font-size: 10.5px; color: var(--modifier); font-style: italic; }
 .scry-step { font-size: 10.5px; text-align: center; padding: 3px 2px; border-radius: 6px; border: 1px solid var(--panel-line); color: var(--muted); }
 .scry-step.on { background: rgba(47, 154, 148, 0.16); border-color: var(--target); color: var(--ink); }
 .scry-note { font-size: 11px; color: var(--muted); font-style: italic; margin-bottom: 6px; }

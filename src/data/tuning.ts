@@ -283,7 +283,7 @@ export const TUNING = {
   scry: {
     joulesPerGuard: 18_000, // one reveal step costs Guard × this
     rollSpread: 0.15, // hidden roll: effective spend ±15%
-    layers: 4, // wards, energy, intent, stats
+    layers: 5, // wards, energy, intent, stats, name
     defaultSpend: 900_000,
     spendStep: 50_000, // slider step in the scry panel
     glowGuardFree: 30, // Guard up to this does not dim the glow
@@ -301,6 +301,8 @@ export const TUNING = {
     defaultCommit: 600_000, // J, the slider's starting stake
     commitStep: 50_000,
     debtPerPersonDraw: 3_000_000, // J of life debt every draw from a person adds (spec 6.2: heavily)
+    /** A duel won by at least this much strength also gives up the loser's true name (spec 6.3). */
+    nameMargin: 40,
   },
 
   /** Walking (fix pass). Free: distance per turn is the only limit. */

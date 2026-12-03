@@ -92,6 +92,8 @@ export interface Caster {
   mindShield?: number;
   /** Feints (spec 8.2): its committed intent shows a decoy until a won mind duel shows the truth. */
   feints?: boolean;
+  /** The true name (spec 6.3): learned by deep scrying or a crushing duel; spoken, some spells skip the wards. */
+  trueName?: string;
 }
 
 /** What an AI mage has committed to do on its turn this round. */
@@ -114,6 +116,8 @@ export interface Knowledge {
   intentRound?: number;
   /** The true intent, from a won mind duel: sees through a feint. */
   trueIntentRound?: number;
+  /** The true name is known (for the whole fight). */
+  name?: boolean;
 }
 
 export type Phase = 'solid' | 'liquid' | 'gas';
@@ -179,6 +183,8 @@ export type CastEvent =
   | { type: 'hit'; id: string; energy: number; ward: number; broke: boolean }
   /** A ward rule met a hit (held) or had a hole the hit went through (passed). */
   | { type: 'ward'; id: string; wardType: WardType; rule: string; held: boolean }
+  /** A hit spoken with the victim's true name: the wards did not answer. */
+  | { type: 'named'; id: string }
   | { type: 'drop'; id: string; onto: string | null }
   | { type: 'cloud'; id: string; kind: Cloud['kind'] }
   | { type: 'gust'; at: Vec2; dir: Vec2 }

@@ -6,7 +6,7 @@ import { next } from './rng';
 import { vael, log } from './log';
 import { canSee } from './world';
 
-export const LAYERS = ['wards', 'energy', 'intent', 'stats'] as const;
+export const LAYERS = ['wards', 'energy', 'intent', 'stats', 'name'] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** Energy needed to reveal `layers` layers of this mind right now. */
@@ -52,8 +52,11 @@ export function scry(state: Encounter, observer: Caster, targetId: string, spend
   if (layers >= 2) k.energyRound = state.round;
   if (layers >= 3) k.intentRound = state.round;
   if (layers >= 4) k.stats = true;
-  const what = layers === 0 ? 'nothing' : LAYERS.slice(0, layers).join(', ');
+  const named = layers >= 5 && !!target.trueName && !k.name;
+  if (layers >= 5 && target.trueName) k.name = true;
+  const what = layers === 0 ? 'nothing' : LAYERS.slice(0, Math.min(layers, target.trueName ? 5 : 4)).join(', ');
   log(state, observer.id, `${observer.name} scries ${target.name} (${vael(spendJ)}) and learns ${what}.`);
+  if (named) log(state, observer.id, `${target.name}'s true name is ${target.trueName}. Spoken, the wards will not answer.`);
   return layers;
 }
 
@@ -73,7 +76,13 @@ export function knownLayers(state: Encounter, observerId: string, targetId: stri
   const round = state.intents[targetId]?.round;
   if ((k.intentRound !== undefined && round === k.intentRound) || (k.trueIntentRound !== undefined && round === k.trueIntentRound)) out.add('intent');
   if (k.stats) out.add('stats');
+  if (k.name) out.add('name');
   return out;
+}
+
+/** Whether the observer knows the target's true name (spec 6.3). */
+export function knowsName(state: Encounter, observerId: string, targetId: string): boolean {
+  return state.knowledge[observerId]?.[targetId]?.name === true;
 }
 
 /**

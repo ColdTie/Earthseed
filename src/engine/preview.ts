@@ -46,6 +46,8 @@ export type CastPreview =
       wind: boolean;
       /** Life drawn to pay (spec 6): the source, how much, and the chance it dies (the roll itself stays hidden). */
       draw: { id: string; amount: number; deathChance: number } | null;
+      /** Mages hit by their true name: their wards did not answer (spec 6.3). */
+      named: string[];
     }
   | { ok: false; error: string };
 
@@ -128,6 +130,7 @@ export function previewCast(
     douses,
     holds,
     draw,
+    named: [...new Set(res.events.flatMap((e) => (e.type === 'named' ? [e.id] : [])))],
     clouds,
     wind,
     energies,

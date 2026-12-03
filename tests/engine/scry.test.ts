@@ -58,7 +58,7 @@ describe('scrying', () => {
   });
   it('learning expires: energy after the round, intent once the mage acts', () => {
     let s = ok(playerTurn(), scryA('wild', 3_000_000));
-    expect([...knownLayers(s, 'player', 'wild')].sort()).toEqual(['energy', 'intent', 'stats', 'wards']);
+    expect([...knownLayers(s, 'player', 'wild')].sort()).toEqual(['energy', 'intent', 'name', 'stats', 'wards']);
     s = ok(s, { type: 'pass', casterId: 'player' }); // Wildcaster's turn
     expect(knownLayers(s, 'player', 'wild').has('intent')).toBe(true);
     s = ok(s, { type: 'pass', casterId: 'wild' });

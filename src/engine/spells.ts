@@ -8,7 +8,7 @@ import { aimPosition, airVolume, findPosition, flowing, heatedMass, powerValue, 
 import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
 import { distance, kineticCost, liftCost, phaseAt, slideDistance, thermalCost } from './physics';
-import { resolveHit, resolveWards, wardRule } from './wards';
+import { resolveHit, resolveWards, wardRule, wardStops } from './wards';
 import { article, vael, log, newId } from './log';
 import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
@@ -16,6 +16,7 @@ import { addCloud, extinguish, gustClouds, ignite, isWaterWall, setWind, standin
 import { isOffTile } from './knockout';
 import { canSee } from './world';
 import { drawLife, drawMind, drawProblem } from './life';
+import { knowsName } from './scry';
 
 export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[] } | { ok: false; error: string };
 
@@ -459,7 +460,14 @@ function hit(state: Encounter, attacker: Caster | null, victim: Caster, tag: Hit
   const harms = drains && !tags.includes('body') && !tags.includes('air');
   const incoming = harms ? energy * TUNING.hits.energyFactor : energy;
   const before = victim.energy;
-  const out = resolveHit(victim, tags, incoming);
+  // Spoken with the victim's true name (spec 6.3), a spell cast at the body (air, body, heat or cold on the skin)
+  // skips the wards entirely. Thrown, falling and dropped things, and the blade, are not spoken: wards answer them.
+  const spoken = !!attacker && knowsName(state, attacker.id, victim.id) && tags.some((t) => NAMED_TAGS.includes(t));
+  const named = spoken && victim.wards.some((w) => !w.broken && wardStops(w.type, tags));
+  const out = named
+    ? { incoming, absorbedByPool: 0, paidBySource: 0, through: incoming, broken: [], held: [], passed: [] }
+    : resolveHit(victim, tags, incoming);
+  if (named) recordEvent(state, { type: 'named', id: victim.id });
   const parts: string[] = [];
   // Name the rule that held, so the player learns the sentence they have to get around (spec 5).
   for (const t of out.held) recordEvent(state, { type: 'ward', id: victim.id, wardType: t, rule: wardRule(t), held: true });
@@ -468,6 +476,7 @@ function hit(state: Encounter, attacker: Caster | null, victim: Caster, tag: Hit
   if (out.absorbedByPool + out.paidBySource > 0) parts.push(`${out.held.map(quote).join(' and ')} holds (${vael(out.absorbedByPool + out.paidBySource)})`);
   if (out.broken.length > 0) parts.push(`${out.broken.length > 1 ? 'the wards break' : 'the ward breaks'}`);
   if (out.held.length === 0 && out.passed.length > 0) parts.push(`past ${out.passed.map(quote).join(' and ')}`);
+  if (named) parts.push(`spoken by name, the wards do not answer`);
   if (out.through > 0 && harms) {
     spend(victim, out.through);
     parts.push(`${victim.name} loses ${vael(out.through)}`);
@@ -480,6 +489,9 @@ function hit(state: Encounter, attacker: Caster | null, victim: Caster, tag: Hit
   log(state, victim.id, `${what} hits ${victim.name}${parts.length ? `: ${parts.join(', ')}` : ''}.`);
   return out.through;
 }
+
+/** Hit tags a true name speaks past: spells cast at the body itself. */
+const NAMED_TAGS: readonly HitTag[] = ['air', 'body', 'heat', 'cold'];
 
 /** Slide a caster directly away from `from` using `energy` joules. Ice slides farther; the river may take them. */
 function shove(state: Encounter, victim: Caster, from: Vec2, energy: number, by: Caster | null = null): void {

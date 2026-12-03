@@ -70,6 +70,8 @@ export interface CasterSetup {
   mindShield?: number;
   /** Shows a decoy intent until a won duel reveals the truth (spec 8.2 feints). */
   feints?: boolean;
+  /** The true name (spec 6.3). */
+  trueName?: string;
 }
 
 export interface EncounterSetup {
@@ -112,6 +114,7 @@ export function createCaster(setup: CasterSetup): Caster {
     ...(setup.canBreak ? { canBreak: true } : {}),
     ...(setup.mindShield ? { mindShield: setup.mindShield } : {}),
     ...(setup.feints ? { feints: true } : {}),
+    ...(setup.trueName ? { trueName: setup.trueName } : {}),
   };
 }
 

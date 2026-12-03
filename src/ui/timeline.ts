@@ -32,6 +32,7 @@ export class Timeline {
         title: c.side !== 'player' ? `Scry ${c.name}` : c.name,
       });
       chip.append(el('div', { class: 'tl-name', text: c.name }));
+      if (c.trueName && knownLayers(state, this.observerId, id).has('name')) chip.append(el('div', { class: 'tl-true-name', title: 'Their true name: spells at the body skip their wards.', text: c.trueName }));
       // Every mage's ward rules are visible (the shell is the rule); strength needs scrying.
       for (const w of c.wards) {
         chip.append(el('div', { class: `tl-rule${w.broken ? ' broken' : ''}`, title: w.broken ? `${WARDS[w.type].name}: broken` : `${WARDS[w.type].name}. The hole: ${WARDS[w.type].holes}.`, text: `“${WARDS[w.type].rule}”` }));

@@ -73,6 +73,10 @@ export function mindDuel(state: Encounter, actor: Caster, target: Caster, commit
   k.intentRound = state.round;
   k.trueIntentRound = state.round; // a won duel sees through a feint (spec 8.2)
   log(state, winner.id, `${loser.name}'s mind gives: ${winner === actor ? 'their intent is laid bare' : `${winner.name} reads ${loser.name}'s next move`}.`);
+  if (loser.trueName && !k.name && Math.abs(mine - theirs) >= D.nameMargin) {
+    k.name = true;
+    log(state, winner.id, `${loser.name}'s mind gives up its name: ${loser.trueName}.`);
+  }
   if (winner.canBreak) {
     loser.broken = { by: winner.id, turnsLeft: D.breakTurns };
     recordEvent(state, { type: 'break', id: loser.id, by: winner.id });

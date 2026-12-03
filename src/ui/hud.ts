@@ -476,6 +476,7 @@ export class Hud {
         }
         return c >= 0.5 ? `the ${who} pays · it will likely wither!` : c >= 0.15 ? `the ${who} pays · it may wither` : `the ${who} pays · it should live`;
       }
+      if (p.named.length > 0) return `spoken by name · ${name(p.named[0]!)}'s wards do not answer`;
       if (p.ignites.length === 1) return `the ${name(p.ignites[0]!)} catches fire`;
       if (p.ignites.length > 1) return `${p.ignites.length} things catch fire`;
       if (p.douses.length > 0) return `puts out the ${name(p.douses[0]!)}`;
