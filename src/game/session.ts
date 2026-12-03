@@ -1,7 +1,7 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
 import {
-  aiAction, canWalk, createEncounter, currentActor, prefightWards, previewCast, step,
+  aiAction, canWalk, createEncounter, strikeProblem, currentActor, prefightWards, previewCast, step,
   type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup,
 } from '../engine';
 
@@ -89,6 +89,22 @@ export class GameSession {
   canMove(to: { x: number; y: number }): { ok: true } | { ok: false; reason: string } {
     if (!this.isPlayersTurn) return { ok: false, reason: 'not your turn' };
     return canWalk(this.state, this.player, to);
+  }
+
+  /** Strike an enemy with the sword (needs to be within reach; ends the turn). */
+  strike(targetId: string) {
+    return this.act({ type: 'strike', casterId: this.playerId, targetId });
+  }
+
+  /** The nearest enemy within sword reach, or why there isn't one. */
+  strikeTarget(): { id: string } | { error: string } {
+    const me = this.player;
+    const foes = this.state.casters
+      .filter((c) => c.side !== me.side && !c.knockedOut)
+      .sort((a, b) => Math.hypot(a.position.x - me.position.x, a.position.y - me.position.y) - Math.hypot(b.position.x - me.position.x, b.position.y - me.position.y));
+    const foe = foes[0];
+    const err = strikeProblem(me, foe);
+    return err ? { error: err } : { id: foe!.id };
   }
 
   pass() {

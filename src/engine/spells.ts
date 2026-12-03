@@ -8,7 +8,7 @@ import { findPosition, powerValue, priceSpell, toppleCost, verbPhysics, type Spe
 import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
 import { kineticCost, phaseAt, slideDistance, thermalCost } from './physics';
-import { resolveHit } from './wards';
+import { resolveHit, resolveWards } from './wards';
 import { article, kj, log, newId } from './log';
 import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
@@ -151,7 +151,10 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
       const material = MATERIALS[o.material];
       const before = material ? phaseAt(material, o.temperature) : null;
       const t0 = o.temperature;
-      o.temperature += (verb.heatSign ?? 1) * value;
+      // Protection runes (the sword) take the heat first; their wearer's gem pays.
+      const share = o.wards && o.wornBy && material ? runeShield(state, caster, o, material, value * (verb.heatSign ?? 1)) : 1;
+      if (share <= 0) break;
+      o.temperature += (verb.heatSign ?? 1) * value * share;
       const after = material ? phaseAt(material, o.temperature) : null;
       const change = before !== after && after
         ? o.kind === 'water' && after === 'solid' ? ' and freezes solid' : after === 'solid' ? ' and turns solid' : after === 'liquid' ? ' and melts' : ' and boils away'
@@ -178,6 +181,33 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
     case 'ward':
       break;
   }
+}
+
+/**
+ * A warded item's protection runes resist being heated or chilled. Returns the share
+ * of the change that still gets through (0 when the runes hold).
+ */
+function runeShield(state: Encounter, caster: Caster, o: Encounter['objects'][number], material: NonNullable<(typeof MATERIALS)[string]>, delta: number): number {
+  const wearer = state.casters.find((c) => c.id === o.wornBy);
+  if (!wearer || !o.wards) return 1;
+  const incoming = thermalCost(material, o.mass, o.temperature, o.temperature + delta) * TUNING.physics.heatScale * TUNING.hits.energyFactor;
+  if (incoming <= 0) return 1;
+  const out = resolveWards(o.wards, wearer, 'elemental', incoming);
+  const held = out.absorbedByPool + out.paidBySource;
+  if (held > 0) {
+    addHarm(state, caster.side, wearer, out.absorbedByPool + out.paidBySource);
+    recordEvent(state, { type: 'hit', id: wearer.id, energy: 0, ward: held, broke: out.broken.length > 0 });
+    const gem = wearer.gems.find((g) => o.wards!.some((w) => w.source.kind === 'gem' && w.source.gemId === g.id));
+    log(state, caster.id, `The runes on the ${objectName(o)} take the heat${out.paidBySource > 0 ? ` (the pommel gem pays ${kj(out.paidBySource)}${gem ? `, ${kj(gem.energy)} left` : ''})` : ''}${out.broken.length ? ' and a rune breaks' : ''}.`);
+  }
+  return out.through / incoming;
+}
+
+/** A sword strike: physical, close range; object wards stop it like a thrown rock. */
+export function strike(state: Encounter, attacker: Caster, target: Caster): void {
+  spend(attacker, TUNING.sword.cost);
+  log(state, attacker.id, `${attacker.name} strikes ${target.name} with the sword.`);
+  hit(state, attacker, target, 'object', TUNING.sword.damage, 'The blade');
 }
 
 /** A heated or chilled worn item: one elemental hit on its wearer (spec 4.4). */

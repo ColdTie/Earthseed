@@ -4,7 +4,7 @@ import type { Action, Caster, Encounter, Gem, Obstacle, RiverInfo, Side, Stats, 
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
-import { castSpell, releaseSustained } from './spells';
+import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, encounterResult, energyShare } from './knockout';
 import { article, kj, log, newId } from './log';
@@ -55,6 +55,7 @@ export interface CasterSetup {
   waste?: number;
   gems?: Gem[];
   profile?: string;
+  sword?: boolean;
 }
 
 export interface EncounterSetup {
@@ -86,6 +87,7 @@ export function createCaster(setup: CasterSetup): Caster {
     knockedOut: null,
     soakedTurns: 0,
     ...(setup.profile ? { profile: setup.profile } : {}),
+    ...(setup.sword ? { sword: true } : {}),
   };
 }
 
@@ -184,6 +186,7 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
     }
     case 'cast':
     case 'release':
+    case 'strike':
     case 'pass': {
       if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
       const actor = currentActor(state);
@@ -191,6 +194,11 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
       if (action.type === 'cast') {
         const res = castSpell(state, actor, action.runes, action.params, registry);
         if (!res.ok) return { ok: false, error: res.error };
+      } else if (action.type === 'strike') {
+        const target = state.casters.find((c) => c.id === action.targetId);
+        const err = strikeProblem(actor, target);
+        if (err) return { ok: false, error: err };
+        strike(state, actor, target!);
       } else if (action.type === 'release') {
         if (!releaseSustained(state, actor, action.sustainedId)) return { ok: false, error: 'Nothing to release.' };
       } else {
@@ -332,4 +340,14 @@ function endRound(state: Encounter): void {
     state.suddenDeath = true;
     log(state, null, 'Too close to call. Sudden death: fight on until someone falls.');
   }
+}
+
+/** Why this mage can't strike that one with a sword right now (null if it can). */
+export function strikeProblem(actor: Caster, target: Caster | undefined): string | null {
+  if (!actor.sword) return 'No sword.';
+  if (!target || target.knockedOut) return 'Nobody to strike.';
+  if (target.side === actor.side) return "You won't strike an ally.";
+  const d = Math.hypot(target.position.x - actor.position.x, target.position.y - actor.position.y);
+  if (d > TUNING.sword.reach) return `Too far to strike (${d.toFixed(1)} m; get within ${TUNING.sword.reach} m).`;
+  return null;
 }

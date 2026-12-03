@@ -81,6 +81,13 @@ export const TUNING = {
     guardCutMax: 0.6,
   },
 
+  /** The sword: a physical strike, not magic (fix pass). */
+  sword: {
+    reach: 1.8, // m: you must stand this close to strike
+    cost: 1_500, // J of body energy for a committed swing
+    damage: 5_000, // J a cut takes from the body (× the hit factor, like a rock; object wards stop it)
+  },
+
   hits: {
     energyFactor: 3.0, // energy lost per joule of hit that gets through (the body pays to absorb the blow)
   },

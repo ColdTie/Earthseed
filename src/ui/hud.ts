@@ -45,6 +45,8 @@ export class Hud {
   readonly scryPanel: ScryPanel;
   private readonly timeline: Timeline;
   private readonly scryBtn = el('button', { class: 'chip-btn', type: 'button', text: 'scry · S' });
+  private readonly swordBtn = el('button', { class: 'chip-btn sword-btn', type: 'button', text: 'sword · F' });
+  private readonly swordInfo = el('div', { class: 'sword-info' });
 
   private readonly circle: SpellCircle;
   private readonly energy = new EnergyBar();
@@ -83,11 +85,12 @@ export class Hud {
       },
     });
 
-    const energyBox = el('div', { class: 'panel energy-box' }, this.energy.root, this.passives.root, this.held);
+    const energyBox = el('div', { class: 'panel energy-box' }, this.energy.root, this.passives.root, this.swordInfo, this.held);
     this.timeline = new Timeline(registry, session.playerId, (id) => this.scryPanel.pick(id));
     this.scryPanel = new ScryPanel(session, () => this.refresh());
     const top = el('div', { class: 'top-bar' }, this.turn, this.timeline.root, this.feed);
-    const tools = el('div', { class: 'tools' }, this.scryBtn, this.waitBtn, this.displayBtn);
+    const tools = el('div', { class: 'tools' }, this.swordBtn, this.scryBtn, this.waitBtn, this.displayBtn);
+    this.swordBtn.addEventListener('click', () => this.strike());
     this.scryBtn.addEventListener('click', () => this.scryPanel.toggle());
     const bottom = el('div', { class: 'bottom' },
       energyBox,
@@ -218,6 +221,19 @@ export class Hud {
     this.refresh();
   }
 
+  /** Strike the nearest enemy in reach with the sword. */
+  strike(): void {
+    const t = this.session.strikeTarget();
+    if ('error' in t) {
+      this.message = t.error;
+      this.refresh();
+      return;
+    }
+    const r = this.session.strike(t.id);
+    if (!r.ok) this.message = r.error;
+    this.setBuilder(this.builder.clear());
+  }
+
   wait(): void {
     if (this.session.pass().ok) this.setBuilder(this.builder.clear());
   }
@@ -257,6 +273,8 @@ export class Hud {
       this.setBuilder(this.builder.clear());
     } else if (k === 'b' || k === 'B') {
       this.cycleDisplay();
+    } else if (k === 'f' || k === 'F') {
+      this.strike();
     } else if (k === 's' || k === 'S') {
       this.scryPanel.toggle();
     } else if (k === 'w' || k === 'W') {
@@ -300,6 +318,11 @@ export class Hud {
     this.root.dataset.display = this.display;
     this.root.classList.toggle('locked', !this.session.isPlayersTurn);
     (this.waitBtn as HTMLButtonElement).disabled = !this.session.isPlayersTurn;
+    const st = this.session.strikeTarget();
+    this.swordBtn.classList.toggle('ready', this.session.isPlayersTurn && 'id' in st);
+    this.swordBtn.title = 'id' in st ? `Strike ${state.casters.find((c) => c.id === st.id)?.name} (${TUNING.sword.reach} m reach)` : st.error;
+    (this.swordBtn as HTMLButtonElement).disabled = !this.session.isPlayersTurn;
+    this.renderSword(state);
   }
 
   /** One short line for the circle centre: what to do next, or what the spell will cause. */
@@ -323,6 +346,19 @@ export class Hud {
       return `all ${this.cands.targets.length} in range · click to choose`;
     }
     return null;
+  }
+
+  private renderSword(state: Encounter): void {
+    const sword = state.objects.find((o) => o.wornBy === this.session.playerId && o.wards);
+    const me = this.session.player;
+    if (!sword || !me.sword) {
+      this.swordInfo.textContent = '';
+      return;
+    }
+    const gem = me.gems[0];
+    const runes = sword.wards!.map((w) => (w.broken ? `${w.type === 'elemental' ? 'heat' : 'bind'} rune broken` : `${w.type === 'elemental' ? 'heat' : 'bind'} rune ${kj(w.pool)}`));
+    this.swordInfo.textContent = `Runed sword · pommel gem ${gem ? kj(gem.energy) : 'empty'} · ${runes.join(' · ')}`;
+    this.swordInfo.title = "Protection runes stop enemies from heating or moving your sword. The pommel gem pays for them, not you.";
   }
 
   private renderHeld(sustained: Encounter['casters'][number]['sustained']): void {

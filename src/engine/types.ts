@@ -78,6 +78,8 @@ export interface Caster {
   soakedTurns: number;
   /** AI profile id for computer-controlled mages (see data/enemies). */
   profile?: string;
+  /** Carries a sword (can strike at close range). */
+  sword?: boolean;
 }
 
 /** What an AI mage has committed to do on its turn this round. */
@@ -126,6 +128,8 @@ export interface WorldObject {
   destroyed?: boolean;
   /** Who set it alight (their side is credited with the fire's harm). */
   ignitedBy?: string;
+  /** Protection runes carved into a warded item (the sword), paid by its wearer's gem. */
+  wards?: Ward[];
 }
 
 /** Things that happened during one step, for previews, animation and floating numbers. */
@@ -221,6 +225,7 @@ export type Action =
   | { type: 'cast'; casterId: string; runes: string[]; params: CastParams }
   | { type: 'release'; casterId: string; sustainedId: string }
   | { type: 'pass'; casterId: string }
+  | { type: 'strike'; casterId: string; targetId: string }
   | { type: 'scry'; casterId: string; targetId: string; spend: number }
   | { type: 'move'; casterId: string; to: Vec2 };
 
