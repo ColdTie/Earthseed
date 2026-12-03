@@ -177,7 +177,14 @@ Many more runes will be added. The rune system must be data driven (one definiti
 - Heating or cooling a worn item counts as heat aimed at the wearer's body: the elemental ward takes it first.
 - Whatever gets through drains the wearer once, when the spell lands. There is no burn over time.
 
-### 4.5 Saved and custom spells
+### 4.5 The runed sword
+
+- The player carries a sword carved with protection runes: small wards of its own against heat and cold, and against being moved or pulled. Its pommel gem pays for them, so an enemy trying to heat the sword drains the gem, not the wearer.
+- A strong enough spell can overpower runes and gem together; an empty gem leaves the sword open, and then heating it burns the wearer like any worn metal.
+- The sword's runes are not the wearer's wards: they add no ward weight.
+- **Strike:** a physical action at close range (1.8 m). It costs a little body energy, hits like a thrown rock, and object wards stop it. It is the player's reason to cross the bridge.
+
+### 4.6 Saved and custom spells
 
 - Players can save rune combos as named sigils and reuse them.
 - Late in the campaign, players can invent new spells by combining effects freely.

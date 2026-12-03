@@ -67,7 +67,7 @@ Agreed with Steve, in this order:
 
 1. **Movement.** Done.
 2. **Ward weight.** Done. Physical wards cut regen by 1.5 × (their strength as a share of max energy), capped at 80%. Elemental wards cut Guard by 2 × their share, capped at 60%. Each player starts with about 21% less regen from the 15 kJ object ward. The HUD shows this under the energy bar.
-3. **The sword.** A magical blade carved with protection runes: many small wards that guard it against being manipulated by other mages (heated, pulled, frozen). Its pommel gem pays for those wards (ward source: gem). Draining or stealing the gem leaves the sword open. Add a physical sword strike (½mv², blocked by object wards, needs to be close).
+3. **The sword.** Done. It has two runes (heat 8 kJ, bind 8 kJ) paid by a 40 kJ pommel gem. A full-power heat spell (+300 °C on 1.4 kg of iron) overpowers runes and gem together; anything gentler is held. The strike costs 1.5 kJ, does 5 kJ × 3 = 15 kJ, has 1.8 m reach and is stopped by object wards. Later: refilling the gem between fights, stealing or draining the gem, and enemy swords.
 4. **Air push.** It is still the strongest move. Since movement arrived, enemies step back after each push, so pushing alone no longer wins, but decide whether body wards should catch it.
 5. **Fights end decisively.** Sudden death still drags on when everyone just pokes.
 6. **Clearer hit feedback.** Floating numbers, and a one-line "why".
