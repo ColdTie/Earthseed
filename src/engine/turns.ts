@@ -226,7 +226,14 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
       } else if (action.type === 'release') {
         if (!releaseSustained(state, actor, action.sustainedId)) return { ok: false, error: 'Nothing to release.' };
       } else {
-        log(state, actor.id, `${actor.name} waits.`);
+        const acted = state.turnStart?.casterId === actor.id && (state.turnStart.actions ?? 0) > 0;
+        log(state, actor.id, acted ? `${actor.name} ends the turn.` : `${actor.name} waits.`);
+      }
+      // Acting again and again: the player's turn goes on until they end it (each action strains more).
+      if (state.rules.strain && !actor.profile && action.type !== 'pass') {
+        if (action.type !== 'release' && state.turnStart?.casterId === actor.id) state.turnStart.actions = (state.turnStart.actions ?? 0) + 1;
+        settle(state);
+        return { ok: true, state };
       }
       forgetIntent(state, actor.id);
       // Soaked lasts for the turn after the dunking, then dries off.
@@ -333,7 +340,7 @@ function startTurnOrSkip(state: Encounter): void {
 function beginTurn(state: Encounter, c: Caster): void {
   state.turnStart = { casterId: c.id, position: { ...c.position } };
   tickRebound(c);
-  applyRegen(c);
+  applyRegen(c, state.rules);
   for (const s of c.sustained) {
     spend(c, s.upkeep);
     log(state, c.id, `${c.name} holds "${s.label}" (${vael(s.upkeep)}).`);

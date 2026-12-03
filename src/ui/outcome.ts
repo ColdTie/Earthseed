@@ -60,6 +60,10 @@ export function describeOutcome(preview: CastPreview | null, state: Encounter, c
   if (preview.fuel) {
     out.push({ text: `The burning ${thingName(state, preview.fuel.id)} pays ${vael(preview.fuel.amount)} (cools ${preview.fuel.cooled.toFixed(0)} °C)`, tone: 'good' });
   }
-  out.push({ text: preview.payNow > 0 ? `Costs you ${vael(preview.payNow)}` : 'Costs you nothing', tone: preview.collapses ? 'bad' : 'plain' });
+  if (preview.price.strain > 1) out.push({ text: `Another spell this turn: ×${preview.price.strain} strain`, tone: 'bad' });
+  if (preview.price.fatigue >= 1.05) out.push({ text: `Tired: ×${preview.price.fatigue.toFixed(2)}`, tone: 'bad' });
+  const me = state.casters.find((c) => c.id === casterId);
+  const share = me && me.maxEnergy > 0 && preview.payNow > 0 ? ` (${Math.round((preview.payNow / me.maxEnergy) * 100)}% of you)` : '';
+  out.push({ text: preview.payNow > 0 ? `Costs you ${vael(preview.payNow)}${share}` : 'Costs you nothing', tone: preview.collapses ? 'bad' : 'plain' });
   return out;
 }

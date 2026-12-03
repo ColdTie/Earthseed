@@ -102,3 +102,11 @@ See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the 
 - Casting is now a guided flow: verb → what → where → cast. The guide panel and the mouse tooltip preview the outcome for the spot under the mouse.
 - Fixed from the playtest: the ice route (a frozen strip is now a bank-to-bank band, and villagers on a crossing keep going instead of turning back), villagers spread out at a crossing, they walk around mages, and a villager stopped partway shows "waiting". The lift aim works now that the slider no longer covers the map. Hovering previews where a lifted thing will hang.
 - Hover card: with no spell being built, pointing at a mage or object shows its state (temperature, burning, held, wards). Enemy energy stays hidden for scrying.
+
+## Big changes, step 1: energy you feel, act as much as you can bear
+
+- Built from the playtest report's ideas #3 and #4. Rules live in `TUNING.body`. A scenario opts in through `rules` (`bodyCurve`, `fatigue`, `strain`, `regenScale`), and the burning village does.
+- Typical costs now run from 2 to 28 of Wren's 80 vael, and regen is about 1.9 a turn.
+- Still true: the held-water trick wins cheaply in round 1, so Wren ends with about 70 of 80. The crisis needs more pressure (more fires, longer rescue, the raider fighting smarter) before the budget really bites. That is idea #5.
+- Enemies still act once per turn. Letting them chain actions is a later AI task.
+- Next: idea #1, click the thing first and then pick a verb from a radial that fits it.

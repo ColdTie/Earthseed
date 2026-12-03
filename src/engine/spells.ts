@@ -4,7 +4,7 @@ import { MATERIALS } from '../data/materials';
 import type { Caster, CastParams, Encounter, Threat, Vec2, VerbRune } from './types';
 import { parseSpell, spellLabel, type ParsedSpell } from './parser';
 import { aimPoint, areaScale, bindTargets, boundId, isFireRune, type Bound } from './binding';
-import { findPosition, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
+import { findPosition, onBody, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
 import { addCloud, blowClouds, canSee, clearClouds } from './clouds';
 import { douse, extinguish, fanFlames, flare, ignite, isBurning } from './fire';
 import { drawFuel, fuelSource } from './fuel';
@@ -476,7 +476,8 @@ function airPush(state: Encounter, caster: Caster, verb: VerbRune, params: CastP
  */
 function hit(state: Encounter, attacker: Caster | null, victim: Caster, threat: Threat, energy: number, what: string, drains = true, factor: number = TUNING.hits.energyFactor): number {
   const harms = drains && threat !== 'body' && threat !== 'air';
-  const incoming = harms ? energy * factor : energy;
+  // Harm goes through the same body curve as spell costs, so a spell and its hit weigh alike.
+  const incoming = harms ? onBody(state, energy * factor) : energy;
   const before = victim.energy;
   const out = resolveHit(victim, threat, incoming);
   const parts: string[] = [];

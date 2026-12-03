@@ -235,7 +235,7 @@ export const TUNING = {
 
   /** `fuel`: pay for a spell with a fire's heat instead of your body. */
   fuel: {
-    drawEfficiency: 0.5, // usable energy per joule of heat drawn out of the flames
+    drawEfficiency: 0.6, // usable energy per joule of heat drawn out of the flames
     floorTemp: 20, // °C: heat can't be drawn below this
   },
 
@@ -279,6 +279,18 @@ export const TUNING = {
     splashRadius: 2.0, // m: falling water douses fires this close
     waterWallRadius: 1.6, // m: held water stops fire spreading this close
     sprayTemp: 20, // °C: what the spray from held water cools a thing to when it stops it catching
+  },
+
+  /**
+   * How spells weigh on the body (scenarios opt in through their rules).
+   * Physics still sets the order (heavier, farther, hotter cost more); the curve squeezes
+   * it so a useful spell costs a felt share of the body, roughly 5–35%.
+   */
+  body: {
+    curve: { anchor: 3_000_000, exponent: 0.4 }, // J: a spell that costs 30 vael raw costs 30 vael
+    fatigue: 0.5, // cost × 1.5 when nearly empty, × 1.25 at half
+    strain: [1, 1.5, 2, 3], // cost multiplier for the 1st, 2nd, 3rd, 4th+ action in one turn
+    regenScale: 0.4, // regen per turn is small next to a spell: energy is a budget for the whole crisis
   },
 
   /** "The burning village" prototype scenario. Energy is at real-world scale here (vael). */

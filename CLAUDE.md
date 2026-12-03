@@ -65,7 +65,7 @@ This file is the source of truth. If anything here conflicts with older notes, t
 | --- | --- |
 | Genre | Turn based tactical magic duels inside a short story campaign |
 | Encounters | The player mage vs 1 to 2 enemy mages, plus adds (weaker minions) |
-| Turns | Initiative order like BG3 or D&D (d20 + Fitness). On its turn each character may walk a short way, then takes exactly one action: cast one spell, release a held spell, or pass. |
+| Turns | Initiative order like BG3 or D&D (d20 + Fitness). On its turn each character may walk a short way and act: cast a spell, release a held spell, or strike. The player may keep acting until they end the turn; each further action in the same turn strains more (cost ×1.5, then ×2, then ×3). Enemies act once. |
 | Dice | Hidden rolls (not shown to the player) for ward strength checks, drain outcomes, scrying results |
 | Rounds | Usually 3 rounds. After round 3, the side that dealt clearly more harm (energy and ward strength taken from the other side) wins. Otherwise sudden death: keep going until someone is knocked out. |
 | Win | Knock out: energy drained to collapse, pushed off the tile, or otherwise incapacitated |
@@ -120,11 +120,14 @@ Costs come from physics, then multiply by inefficiency.
 - Distance: cost multiplier grows with range (curve configurable)
 - Efficiency: the caster pays more than the physics; skill and progression lower the waste
 - Power slider: one slider sets speed or force for the spell; cost updates live
+- Body curve: the result is squeezed onto the body, cost = anchor × (raw / anchor)^exponent, so physics still sets the order but a useful spell costs a felt share of the caster (roughly 5–35%). Harm from hits goes through the same curve, so a spell and its hit weigh alike.
+- Fatigue: a tired caster is sloppy; cost rises with the share of energy already spent.
 
 ### 3.4 Per turn budget and recovery
 
-- No per-turn energy cap for now: one action per turn already limits spending. A config slot is kept in case playtesting needs one.
-- Small regen each turn, plus sources on the map.
+- No per-turn energy cap: strain limits spending within a turn (see Turns).
+- Small regen each turn (a few percent of the body), plus sources on the map. Energy is a budget for the whole encounter.
+- The body curve, fatigue, strain and regen scale are per-scenario rules, so older encounters keep plain physics pricing.
 
 ### 3.5 Overcasting and sustained spells
 

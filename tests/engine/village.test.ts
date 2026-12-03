@@ -307,6 +307,7 @@ describe('the river', () => {
     let s = bare();
     s = cast(s, ['cool', 'water'], { power: 0.2, targetIds: ['river-4'] });
     mage(s, 'wild').position = { ...obj(s, 'river-4').position };
+    s = ok(s, { type: 'pass', casterId: 'player' }); // end the turn
     s = ok(s, { type: 'pass', casterId: 'wild' });
     while (currentActor(s)!.id !== 'player') s = ok(s, { type: 'pass', casterId: currentActor(s)!.id });
     mage(s, 'wild').position = { ...obj(s, 'river-4').position };

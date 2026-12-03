@@ -320,3 +320,6 @@
 .guide-cast { font: inherit; font-size: 13px; margin-top: 8px; width: 100%; padding: 6px; border-radius: 8px; border: 1px solid var(--energy-deep); background: var(--energy); color: #3a2a12; cursor: pointer; }
 .guide-cast:disabled { opacity: 0.4; cursor: default; background: transparent; }
 .spell-tip { max-width: 260px; white-space: normal; }
+
+/* The energy bar in tenths of the body, so a cost reads as a share, not a decimal */
+.bar-track::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(250, 245, 233, 0.75) calc(10% - 1px) 10%); }

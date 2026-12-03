@@ -22,6 +22,12 @@ export interface SpellPrice {
   lines: CostLine[];
   physics: number;
   total: number;
+  /** Before the body curve, fatigue and strain (physics × distance × waste). */
+  raw: number;
+  /** Cost multiplier for being tired (1 = fresh). */
+  fatigue: number;
+  /** Cost multiplier for acting again this turn (1 = first action). */
+  strain: number;
   spread: { perTurn: number; turns: number } | null; // `slowly`
 }
 
@@ -176,6 +182,12 @@ export function priceSpell(
   }
 
   const physics = lines.reduce((s, l) => s + l.physics, 0);
+  const raw = lines.reduce((s, l) => s + l.total, 0);
+  // The body curve shapes spells, not wards (their strength is their price).
+  const body = bodyFactors(state, caster);
+  const share = curveShare(state, lines.filter((x) => x.verb !== 'block').reduce((s, x) => s + x.total, 0));
+  for (const l of lines) if (l.verb !== 'block') l.total *= share;
+  for (const l of lines) l.total *= body.fatigue * body.strain;
   let total = lines.reduce((s, l) => s + l.total, 0);
   let spread: SpellPrice['spread'] = null;
   if (spell.modifiers.some((m) => m.effect === 'spread')) {
@@ -183,7 +195,34 @@ export function priceSpell(
     const turns = TUNING.spells.slowlyTurns;
     spread = { perTurn: total / turns, turns };
   }
-  return { lines, physics, total, spread };
+  return { lines, physics, total, raw, fatigue: body.fatigue, strain: body.strain, spread };
+}
+
+/** What `joules` of raw effort or harm come to on the body (the curve applied; unchanged when it is off). */
+export function onBody(state: Encounter, joules: number): number {
+  return joules * curveShare(state, joules);
+}
+
+/** Raw cost after the body curve, as a factor of the raw cost (1 when the curve is off). */
+function curveShare(state: Encounter, raw: number): number {
+  const c = state.rules.bodyCurve;
+  if (!c || raw <= 0) return 1;
+  return (c.anchor * Math.pow(raw / c.anchor, c.exponent)) / raw;
+}
+
+/** Actions this caster has already taken this turn. */
+export function actionsThisTurn(state: Encounter, caster: Caster): number {
+  return state.turnStart?.casterId === caster.id ? state.turnStart.actions ?? 0 : 0;
+}
+
+/** Fatigue and strain multipliers for this caster's next spell. */
+export function bodyFactors(state: Encounter, caster: Caster): { fatigue: number; strain: number } {
+  const spent = caster.maxEnergy > 0 ? Math.min(1, Math.max(0, 1 - caster.energy / caster.maxEnergy)) : 0;
+  const fatigue = 1 + (state.rules.fatigue ?? 0) * spent;
+  const list = state.rules.strain;
+  const n = actionsThisTurn(state, caster);
+  const strain = list && list.length > 0 ? list[Math.min(n, list.length - 1)]! : 1;
+  return { fatigue, strain };
 }
 
 export function findPosition(state: Encounter, id: string): { x: number; y: number } | null {

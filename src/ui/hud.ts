@@ -19,6 +19,7 @@ import { stepPower } from './power';
 import { Timeline } from './timeline';
 import { ScryPanel } from './scryPanel';
 import { currentActor } from '../engine/turns';
+import { actionsThisTurn, bodyFactors } from '../engine/cost';
 import type { Vec2 } from '../engine/types';
 import { CastGuide } from './castGuide';
 import { castSteps, type Steps } from './castSteps';
@@ -335,7 +336,10 @@ export class Hud {
     this.wardType = null;
     this.targeting = NO_TARGETING;
     this.cands = this.candidatesFor(this.builder);
-    this.message = `Cast "${label}".`;
+    const again = this.session.isPlayersTurn && this.session.state.rules.strain;
+    this.message = again
+      ? `Cast "${label}". Cast again (next costs ×${bodyFactors(this.session.state, this.session.player).strain}) or press W to end your turn.`
+      : `Cast "${label}".`;
     this.refresh();
   }
 
@@ -432,7 +436,7 @@ export class Hud {
     this.renderGuide();
     const verb = this.builder.runes.map((id) => this.registry.get(id)).find((r): r is VerbRune => r?.type === 'verb' && r.power.unit !== 'none') ?? null;
     this.slider.update(this.session.isPlayersTurn ? verb : null, this.power, this.currentPreview?.ok ? this.currentPreview.payNow : null);
-    this.energy.update(player, this.preview);
+    this.energy.update(player, this.currentPreview, state.rules);
     this.passives.update(player, this.preview?.ok ? this.preview.price.total : 0);
     this.sigils.update(this.store.list(), this.builder.isValid);
     this.renderHeld(player.sustained);
@@ -447,6 +451,7 @@ export class Hud {
     this.root.dataset.display = this.display;
     this.root.classList.toggle('locked', !this.session.isPlayersTurn);
     (this.waitBtn as HTMLButtonElement).disabled = !this.session.isPlayersTurn;
+    this.waitBtn.textContent = this.actedThisTurn > 0 ? 'end turn · W' : 'wait · W';
     const st = this.session.strikeTarget();
     this.swordBtn.classList.toggle('ready', this.session.isPlayersTurn && 'id' in st);
     this.swordBtn.title = 'id' in st ? `Strike ${state.casters.find((c) => c.id === st.id)?.name} (${TUNING.sword.reach} m reach)` : st.error;
@@ -506,10 +511,18 @@ export class Hud {
     }
   }
 
+  /** Actions the player has taken this turn (they may keep acting when the scenario allows). */
+  private get actedThisTurn(): number {
+    return this.session.isPlayersTurn ? actionsThisTurn(this.session.state, this.session.player) : 0;
+  }
+
   private renderTurn(state: Encounter): void {
     const round = state.goal ? `Round ${state.round} of ${state.goal.rounds}` : state.suddenDeath ? `Round ${state.round} · sudden death` : `Round ${state.round} of ${TUNING.rounds.count}`;
     const actor = currentActor(state);
-    const who = state.phase === 'over' ? 'the fight is over' : this.session.isPlayersTurn ? 'your turn' : `${actor?.name ?? 'enemy'}'s turn`;
+    const acted = this.actedThisTurn;
+    const strain = this.session.isPlayersTurn && state.rules.strain ? bodyFactors(state, this.session.player).strain : 1;
+    const mine = acted > 0 ? `your turn · ${acted} ${acted === 1 ? 'spell' : 'spells'} cast · next costs ×${strain}` : 'your turn';
+    const who = state.phase === 'over' ? 'the fight is over' : this.session.isPlayersTurn ? mine : `${actor?.name ?? 'enemy'}'s turn`;
     this.turn.textContent = `${round} · ${who}`;
   }
 

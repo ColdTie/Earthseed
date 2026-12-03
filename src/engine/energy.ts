@@ -26,8 +26,8 @@ export function guardWeight(caster: Caster): number {
 }
 
 /** Energy regained at the start of each own turn: Stores sets it, physical wards weigh it down. */
-export function regenFor(caster: Caster): number {
-  const base = caster.maxEnergy * (E.regenShareBase + E.regenSharePerStores * caster.stats.stores);
+export function regenFor(caster: Caster, rules?: { regenScale?: number }): number {
+  const base = caster.maxEnergy * (E.regenShareBase + E.regenSharePerStores * caster.stats.stores) * (rules?.regenScale ?? 1);
   return base * (1 - regenWeight(caster));
 }
 
@@ -61,6 +61,6 @@ export function gain(caster: Caster, amount: number): number {
   return caster.energy - before;
 }
 
-export function applyRegen(caster: Caster): number {
-  return gain(caster, regenFor(caster));
+export function applyRegen(caster: Caster, rules?: { regenScale?: number }): number {
+  return gain(caster, regenFor(caster, rules));
 }

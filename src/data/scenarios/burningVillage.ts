@@ -117,7 +117,8 @@ export const BURNING_VILLAGE: EncounterSetup = {
   villagers: VILLAGERS,
   goal: { kind: 'rescue', needed: V.needed, rounds: V.rounds, safeX: V.villagerSafeX },
   wind: { ...V.wind },
-  rules: { fireDamage: V.fireDamage, scaldDamage: V.scaldDamage, riverDamage: V.riverDamage, fallFactor: V.fallFactor, shoveFactor: V.shoveFactor },
+  rules: { fireDamage: V.fireDamage, scaldDamage: V.scaldDamage, riverDamage: V.riverDamage, fallFactor: V.fallFactor, shoveFactor: V.shoveFactor,
+    bodyCurve: TUNING.body.curve, fatigue: TUNING.body.fatigue, strain: TUNING.body.strain, regenScale: TUNING.body.regenScale },
 };
 
 /** The player's wards before round 1 (the raider sets its own from its profile). */

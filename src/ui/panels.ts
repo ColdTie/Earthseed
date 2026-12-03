@@ -28,7 +28,7 @@ export class EnergyBar {
     this.root.append(this.name, track, el('div', { class: 'energy-row' }, this.readout, this.note), this.regen);
   }
 
-  update(c: Caster, preview: CastPreview | null): void {
+  update(c: Caster, preview: CastPreview | null, rules?: { regenScale?: number }): void {
     const p = preview?.ok ? preview : null;
     const s = barSegments(c.energy, c.maxEnergy, p?.payNow ?? 0, p?.refund ?? 0);
     this.name.textContent = c.name;
@@ -44,7 +44,7 @@ export class EnergyBar {
     const rw = regenWeight(c);
     const gw = guardWeight(c);
     const weights = [rw > 0.005 ? `regen −${Math.round(rw * 100)}%` : '', gw > 0.005 ? `Guard −${Math.round(gw * 100)}%` : ''].filter(Boolean);
-    this.regen.textContent = `+${vael(regenFor(c))} each turn${weights.length ? ` · ward weight: ${weights.join(', ')}` : ''}`;
+    this.regen.textContent = `+${vael(regenFor(c, rules))} each turn${weights.length ? ` · ward weight: ${weights.join(', ')}` : ''}`;
     this.note.textContent = !p ? '' : p.collapses ? 'you would collapse' : p.drains ? (c.energy < c.maxEnergy * s.lowLine ? 'you stay Drained' : 'you would be Drained') : p.rebounds ? 'Rebound would trigger' : '';
     this.note.className = `energy-note${p?.collapses ? ' warn' : ''}`;
   }

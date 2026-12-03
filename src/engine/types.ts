@@ -178,6 +178,17 @@ export interface WorldRules {
   fallFactor: number;
   /** Scales how far a shove slides a mage (1 = physics as is). */
   shoveFactor: number;
+  /**
+   * Squeeze physics into a share of the body: a spell costs anchor × (raw / anchor)^exponent.
+   * Heavier, farther and hotter still cost more, but a useful spell is felt. Off when absent.
+   */
+  bodyCurve?: { anchor: number; exponent: number };
+  /** Scales every caster's regen per turn (1 = as their Stores give). */
+  regenScale?: number;
+  /** Tired casting is sloppy: cost × (1 + fatigue × share of max energy already spent). */
+  fatigue?: number;
+  /** The player may act again and again in a turn; the n-th action costs × strain[n] (last value repeats). */
+  strain?: readonly number[];
 }
 
 /** Things that happened during one step, for previews, animation and floating numbers. */
@@ -246,7 +257,7 @@ export interface Encounter {
   /** The turn in which the current actor last scried (once per turn). */
   scried: { round: number; turnIndex: number } | null;
   /** Where the current actor stood when its turn began (moves are measured from here). */
-  turnStart: { casterId: string; position: Vec2 } | null;
+  turnStart: { casterId: string; position: Vec2; actions?: number } | null;
   /** Solid footprints nobody can walk through (houses). */
   obstacles: Obstacle[];
   /** Harm each side has dealt (energy and ward strength taken from the other side), for the round-3 decision. */
