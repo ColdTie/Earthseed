@@ -82,3 +82,71 @@ export function targetCandidates(
   // An air push only exists while no target rune is chosen and no target is clicked.
   return { targets, aims, needsAim: (airPush && verbs.every((v) => v.targets !== 'required')) || (!!chosen && isAirRune(chosen)), wantsSpot };
 }
+
+/** One thing the player can do to a thing they clicked first. */
+export interface ThingAction {
+  /** The runes of the spell (verb, then target rune). */
+  runes: string[];
+  /** The thing the spell acts on, if it is an object. */
+  targetId?: string;
+  /** A mage the spell is aimed at (a gust of air). */
+  aimAt?: string;
+  /** Not a spell: let go of this held spell (the thing falls). */
+  release?: string;
+  /** "lift the boulder", "cool the fire on the wooden bridge". */
+  label: string;
+}
+
+/**
+ * Object first: everything the caster's verbs can do to this thing, as ready-made
+ * spells. Only what would work is offered: in range, in sight, and allowed by the
+ * thing itself (the bridge can't be lifted; only a burning thing has a fire).
+ */
+export function actionsOn(state: Encounter, casterId: string, thingId: string, registry: RuneRegistry = RUNE_REGISTRY): ThingAction[] {
+  const caster = state.casters.find((c) => c.id === casterId);
+  if (!caster) return [];
+  const verbs = [...registry.values()].filter((r): r is VerbRune => r.type === 'verb');
+  const targetRunes = [...registry.values()].filter((r): r is TargetRune => r.type === 'target');
+  const out: ThingAction[] = [];
+  // Something you hold: drop it (on a mage, if it hangs over one).
+  for (const s of caster.sustained) {
+    if (s.fresh) continue; // raised this turn: it can fall next turn
+    for (const id of s.targetIds) {
+      const held = state.objects.find((o) => o.id === id);
+      if (!held) continue;
+      const over = state.casters.find((c) => c.id === thingId && Math.hypot(c.position.x - held.position.x, c.position.y - held.position.y) < TUNING.reactions.dropRadius);
+      if (id === thingId || over) out.push({ runes: [], release: s.id, label: `drop the ${held.name ?? held.id}${over ? ` on ${over.name}` : ''}` });
+    }
+  }
+
+  // Yourself: a ward.
+  if (thingId === casterId) {
+    for (const v of verbs) if (v.noTarget === 'ward') out.push({ runes: [v.id], label: `${v.word}: set a ward on yourself` });
+    return out;
+  }
+  // Another mage: a gust of air at them.
+  const mage = state.casters.find((c) => c.id === thingId);
+  if (mage) {
+    if (mage.knockedOut !== null || !canSee(state, caster.position, mage.position, mage.id)) return out;
+    for (const v of verbs) if (v.noTarget === 'air') out.push({ runes: [v.id], aimAt: mage.id, label: `${v.word} the air at ${mage.name}` });
+    return out;
+  }
+  const o = state.objects.find((x) => x.id === thingId);
+  if (!o || o.destroyed || o.wornBy) return out;
+  if (distance(caster.position, o.position) > TUNING.distance.maxRange || !canSee(state, caster.position, o.position, o.id)) return out;
+  const name = o.name ?? o.id;
+  for (const v of verbs) {
+    if (v.noTarget === 'ward') continue;
+    const rune = targetRunes.find((t) => !isAirRune(t) && !isFireRune(t) && matchesRune(t, o) && canAffect(o, casterId, [v]));
+    if (rune) out.push({ runes: [v.id, rune.id], targetId: o.id, label: `${v.word} the ${name}` });
+  }
+  // A burning thing: its fire is a target of its own.
+  const fire = targetRunes.find((t) => isFireRune(t));
+  if (fire && matchesRune(fire, o)) {
+    for (const v of verbs) {
+      if (v.noTarget === 'ward' || v.costModel === 'lift') continue;
+      out.push({ runes: [v.id, fire.id], targetId: o.id, label: `${v.word} the fire on the ${name}` });
+    }
+  }
+  return out;
+}

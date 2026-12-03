@@ -46,6 +46,8 @@ export interface Sustained {
   label: string;
   targetIds: string[];
   upkeep: number; // J per own turn
+  /** Raised this turn: it can't be let go until the caster's next turn (so a lift and drop is never instant). */
+  fresh?: boolean;
 }
 
 /** A `slowly` spell still being paid off. */

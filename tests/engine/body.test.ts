@@ -103,13 +103,20 @@ describe('acting again in a turn', () => {
     while (currentActor(s)!.id !== 'player') s = ok(s, { type: 'pass', casterId: currentActor(s)!.id });
     expect(price(s, ...FREEZE).strain).toBe(1);
   });
-  it('releasing a held spell is free of strain', () => {
+  it('a thing lifted this turn can only fall on the next: no instant lift and drop', () => {
     let s = village();
     s = ok(s, { type: 'cast', casterId: 'player', runes: LIFT[0], params: LIFT[1] });
     const held = me(s).sustained[0]!;
-    s = ok(s, { type: 'release', casterId: 'player', sustainedId: held.id });
+    expect(step(s, { type: 'release', casterId: 'player', sustainedId: held.id })).toEqual({ ok: false, error: 'It has only just risen: you can let it fall on your next turn.' });
+  });
+  it('releasing a held spell is free of strain and does not end the turn', () => {
+    let s = village();
+    s = ok(s, { type: 'cast', casterId: 'player', runes: LIFT[0], params: LIFT[1] });
+    s = ok(s, { type: 'pass', casterId: 'player' });
+    while (currentActor(s)!.id !== 'player') s = ok(s, { type: 'pass', casterId: currentActor(s)!.id });
+    s = ok(s, { type: 'release', casterId: 'player', sustainedId: me(s).sustained[0]!.id });
     expect(currentActor(s)!.id).toBe('player');
-    expect(price(s, ...FREEZE).strain).toBe(B.strain[1]);
+    expect(price(s, ...FREEZE).strain).toBe(B.strain[0]);
   });
   it('the enemy still acts once and ends its turn', () => {
     let s = village();

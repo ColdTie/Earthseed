@@ -333,6 +333,8 @@ Short story campaign, fewer but smarter enemies, with adds. New mechanics arrive
 
 - **Spell circle:** runes arranged on a ring, grouped by type. Picking runes draws glowing lines that form the spell's sigil. Saved sigils sit in a quick bar.
 - **Targeting:** after a verb is picked, valid objects in the scene glow and become clickable; everything else dims. A small list appears only when targets overlap.
+- **Object first:** with no spell being built, clicking a thing lists what you can do to it (only what would work), and picking one starts the spell with that thing chosen. Hovering a thing shows its state.
+- **Cast guide:** a panel names the next click (verb, what, where, cast) and previews what the spell will do for the spot under the mouse.
 - **Power slider:** sets speed or force; shows the energy cost live.
 - **Cost preview:** the energy a spell will take flickers out of the bar and glow before casting, including any Quick Recovery refund.
 - **Trajectory ghost:** push and lift show a faint arc scaled by the power slider.

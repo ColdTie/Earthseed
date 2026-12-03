@@ -109,4 +109,6 @@ See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the 
 - Typical costs now run from 2 to 28 of Wren's 80 vael, and regen is about 1.9 a turn.
 - Still true: the held-water trick wins cheaply in round 1, so Wren ends with about 70 of 80. The crisis needs more pressure (more fires, longer rescue, the raider fighting smarter) before the budget really bites. That is idea #5.
 - Enemies still act once per turn. Letting them chain actions is a later AI task.
-- Next: idea #1, click the thing first and then pick a verb from a radial that fits it.
+- Idea #1 is built as an addition to the spell circle. With no spell being built, clicking a thing lists what you can do to it (`actionsOn`): verbs that work on it, its fire if it burns, a gust at a mage, a ward on yourself, and "drop" for things you hold. Picking one starts the spell with the thing already chosen.
+- Lift and drop in one turn was too strong (4.8 vael for a 16 vael hit). A thing lifted this turn can only fall on your next turn (`Sustained.fresh`).
+- Next: idea #5, the crisis needs more pressure so the energy budget bites. Ideas: more fire starts, the raider rekindling, a second problem mid-crisis such as a flood or a cart stuck on the bridge, and scoring on energy left.

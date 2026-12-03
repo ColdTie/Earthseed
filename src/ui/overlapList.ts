@@ -4,7 +4,7 @@ export interface OverlapItem {
   id: string;
   label: string;
   detail: string;
-  role: 'target' | 'aim';
+  role: 'target' | 'aim' | 'verb';
 }
 
 /** Small popover listing candidates that overlap on screen. */
@@ -16,10 +16,10 @@ export class OverlapList {
     return !this.root.classList.contains('hidden');
   }
 
-  show(items: OverlapItem[], x: number, y: number, onPick: (id: string) => void): void {
+  show(items: OverlapItem[], x: number, y: number, onPick: (id: string) => void, title = 'Which one?'): void {
     clear(this.root);
     this.onPick = onPick;
-    this.root.append(el('div', { class: 'overlap-title', text: 'Which one?' }));
+    this.root.append(el('div', { class: 'overlap-title', text: title }));
     items.forEach((it, k) => {
       const row = el('button', { class: `overlap-item ${it.role}`, type: 'button', role: 'option' },
         el('span', { class: 'overlap-key', text: String(k + 1) }),

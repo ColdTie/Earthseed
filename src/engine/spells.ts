@@ -139,7 +139,7 @@ function applyEffects(
   const liftTotal = price.lines.filter((l) => liftVerbs.includes(l.verb)).reduce((s, l) => s + l.total, 0);
   const held = targets.filter((t) => t.kind === 'object' && t.object.heldBy === caster.id).map(boundId);
   if (liftTotal > 0 && held.length > 0) {
-    caster.sustained.push({ id: newId(state, 'hold'), label, targetIds: held, upkeep: liftTotal * TUNING.spells.sustainUpkeepShare });
+    caster.sustained.push({ id: newId(state, 'hold'), label, targetIds: held, upkeep: liftTotal * TUNING.spells.sustainUpkeepShare, ...(state.rules.strain ? { fresh: true } : {}) });
   }
 }
 

@@ -14,6 +14,7 @@ import { MoveGuide } from './render/moveGuide';
 import { Floaters } from './render/floaters';
 import { moveReach } from './engine';
 import { describeThing } from './ui/inspect';
+import { actionsOn } from './engine/targeting';
 import { pickAt } from './ui/picking';
 import './ui/styles.css';
 import { buildTerrain, surfaceHeight } from './world/layout';
@@ -124,7 +125,12 @@ async function start(): Promise<void> {
         if (p) hud.pickSpot(p);
         return;
       }
-      // Nothing being built: a ground click walks there (and can be redone until you act).
+      // Nothing being built: a click on a thing lists what you can do to it…
+      if (hud.idle) {
+        const thing = pickAt(thingsOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx)[0];
+        if (thing && hud.openThing(thing.id, e.clientX, e.clientY)) return;
+      }
+      // …and a ground click walks there (and can be redone until you act).
       if (hud.idle) {
         const p = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
         if (p) {
@@ -152,7 +158,8 @@ async function start(): Promise<void> {
     hover = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
     // Over a thing: say what it is and its state (no spell being built).
     const thing = pickAt(thingsOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx)[0]?.id ?? null;
-    const card = thing ? describeThing(session.state, thing, session.playerId) : null;
+    const about = thing ? describeThing(session.state, thing, session.playerId) : null;
+    const card = about && thing && session.isPlayersTurn && actionsOn(session.state, session.playerId, thing).length > 0 ? `${about} · click to act` : about;
     if (card) {
       tip.style.display = 'block';
       tip.className = 'move-tip spell-tip';

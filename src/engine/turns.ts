@@ -224,6 +224,7 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
         if (err) return { ok: false, error: err };
         strike(state, actor, target!);
       } else if (action.type === 'release') {
+        if (actor.sustained.find((x) => x.id === action.sustainedId)?.fresh) return { ok: false, error: 'It has only just risen: you can let it fall on your next turn.' };
         if (!releaseSustained(state, actor, action.sustainedId)) return { ok: false, error: 'Nothing to release.' };
       } else {
         const acted = state.turnStart?.casterId === actor.id && (state.turnStart.actions ?? 0) > 0;
@@ -342,6 +343,7 @@ function beginTurn(state: Encounter, c: Caster): void {
   tickRebound(c);
   applyRegen(c, state.rules);
   for (const s of c.sustained) {
+    delete s.fresh;
     spend(c, s.upkeep);
     log(state, c.id, `${c.name} holds "${s.label}" (${vael(s.upkeep)}).`);
   }

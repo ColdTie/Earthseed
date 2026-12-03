@@ -3,7 +3,7 @@ import type { RuneRegistry } from '../data/runes';
 import type { CastParams, Encounter, WardType } from '../engine/types';
 import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
-import { targetCandidates, type Candidates } from '../engine/targeting';
+import { actionsOn, targetCandidates, type Candidates, type ThingAction } from '../engine/targeting';
 import type { VerbRune } from '../data/runes';
 import type { GameSession } from '../game/session';
 import { clear, el } from './dom';
@@ -252,6 +252,34 @@ export class Hud {
 
   private params(): CastParams {
     return toParams(this.targeting, this.power, this.wardType);
+  }
+
+  /**
+   * Object first: a click on a thing (with no spell being built) lists what you can
+   * do to it. Returns false when there is nothing, so the click can walk instead.
+   */
+  openThing(id: string, x: number, y: number): boolean {
+    if (!this.session.isPlayersTurn || !this.builder.isEmpty) return false;
+    const acts = actionsOn(this.session.state, this.session.playerId, id, this.registry);
+    if (acts.length === 0) return false;
+    const items: OverlapItem[] = acts.map((a, k) => ({ id: String(k), label: a.label, detail: a.release ? 'free' : a.runes.join(' '), role: 'verb' }));
+    this.overlap.show(items, x, y, (k) => this.startFrom(acts[Number(k)]!), `${this.nameOf(id)}: what to do?`);
+    return true;
+  }
+
+  /** Start a spell from a thing's action: its runes chosen and the thing picked. */
+  private startFrom(a: ThingAction): void {
+    if (a.release) {
+      const r = this.session.release(a.release);
+      if (!r.ok) this.message = r.error;
+      this.refresh();
+      return;
+    }
+    let b = this.builder.clear();
+    for (const r of a.runes) b = b.add(r);
+    this.setBuilder(b);
+    this.targeting = { ...NO_TARGETING, targetIds: a.targetId ? [a.targetId] : [], aimAt: a.aimAt ?? null };
+    this.refresh();
   }
 
   private candidatesFor(b: SpellBuilder): Candidates {
@@ -505,8 +533,13 @@ export class Hud {
       this.held.append(el('div', { class: 'soaked-chip', title: 'Dunked in the river: spells waste more this turn', text: 'Soaked · spells waste more this turn' }));
     }
     for (const s of sustained) {
-      const btn = el('button', { class: 'held-chip', type: 'button', title: 'Release this spell' }, `holding "${s.label}" · −${vael(s.upkeep)}/turn · release`);
-      btn.addEventListener('click', () => this.session.release(s.id));
+      const btn = el('button', { class: 'held-chip', type: 'button', title: s.fresh ? 'Raised this turn: it can fall on your next turn' : 'Release this spell' },
+        `holding "${s.label}" · −${vael(s.upkeep)}/turn · ${s.fresh ? 'can drop next turn' : 'release'}`);
+      (btn as HTMLButtonElement).disabled = !!s.fresh;
+      btn.addEventListener('click', () => {
+        const r = this.session.release(s.id);
+        if (!r.ok) this.say(r.error);
+      });
       this.held.append(btn);
     }
   }

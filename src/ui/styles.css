@@ -323,3 +323,8 @@
 
 /* The energy bar in tenths of the body, so a cost reads as a share, not a decimal */
 .bar-track::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(250, 245, 233, 0.75) calc(10% - 1px) 10%); }
+
+/* Object first: what to do to the thing you clicked */
+.overlap-item.verb:hover { background: rgba(217, 154, 43, 0.15); }
+.overlap-item.verb .overlap-label { color: var(--ink); }
+.overlap-item.verb .overlap-detail { color: var(--energy-deep); font-style: italic; }
