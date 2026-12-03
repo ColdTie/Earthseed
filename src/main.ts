@@ -4,6 +4,7 @@ import { TUNING } from './data/tuning';
 import { makeRegistry, RUNE_REGISTRY, RUNES } from './data/runes';
 import { runesForAdventure } from './data/campaign';
 import { CampaignProgress } from './game/campaign';
+import { forestNote } from './data/endings';
 import { GameSession } from './game/session';
 import { SCENARIOS, scenarioById } from './data/scenarios';
 import { AdventureSelect, adventureFromSearch, searchForAdventure } from './ui/adventureSelect';
@@ -46,6 +47,8 @@ declare global {
       place(id: string, x: number, y: number): void;
       drawCalls(): number;
       frameTime(frames?: number): number;
+      /** Debug only: the Three scene, for checks that read what is drawn. */
+      scene: THREE.Scene;
     };
   }
 }
@@ -61,6 +64,7 @@ async function start(): Promise<void> {
     storage = null;
   }
   const progress = new CampaignProgress(storage);
+  const ledger = new LifeLedger(storage);
 
   // Entry: pick an adventure. The choice lives in the query string, so a reload keeps it.
   const scenario = scenarioById(adventureFromSearch(window.location.search));
@@ -69,6 +73,7 @@ async function start(): Promise<void> {
       onPick: (id) => {
         window.location.search = searchForAdventure(id);
       },
+      note: forestNote(ledger.debt),
       onReset: () => {
         if (!window.confirm('Start the campaign over? Wins and the life you have drawn are forgotten. Saved sigils stay.')) return;
         progress.reset();
@@ -87,7 +92,7 @@ async function start(): Promise<void> {
   // The ring holds what the campaign has unlocked so far (spec 8.3); enemies always know every rune.
   const unlocked = new Set(runesForAdventure(scenario.id));
   const registry = makeRegistry(RUNES.filter((r) => unlocked.has(r.id)));
-  const session = new GameSession({ scenario, ledger: new LifeLedger(storage), campaign: progress, registry });
+  const session = new GameSession({ scenario, ledger, campaign: progress, registry });
   const terrain = buildTerrain(VILLAGE);
   const physics = createPhysics(RAPIER, VILLAGE, terrain);
   const view = buildScene(VILLAGE, terrain, session.state);
@@ -252,6 +257,7 @@ async function start(): Promise<void> {
     zoom: (f) => rig.zoomBy(f),
     render,
     session,
+    scene: view.scene,
     place: (id, x, y) => {
       // Debug only: move a mage for screenshots and checks.
       const c = session.state.casters.find((m) => m.id === id);

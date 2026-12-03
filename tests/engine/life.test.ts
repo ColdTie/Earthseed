@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_ENCOUNTER } from '../../src/data/casters';
 import { TUNING } from '../../src/data/tuning';
+import { BURNING_VILLAGE } from '../../src/data/scenarios';
+import { ENDINGS, debtTier, endingFor, forestNote } from '../../src/data/endings';
 import {
   createEncounter, currentActor, deathChance, drawProblem, isAlive, lifeSources, previewCast, step, toVael,
   type Action, type Encounter,
@@ -142,5 +144,39 @@ describe('paying with life', () => {
     });
     const s = ok(s0, freeze(['puddle-1'], PINE));
     expect(s.drawsSeen.wild).toBeUndefined();
+  });
+});
+
+describe('the forest remembers (life debt carried in)', () => {
+  it('withers nothing at zero debt, one source per witherPerDebt, never past the cap, by a seeded roll', () => {
+    const base = BURNING_VILLAGE.setup;
+    const clean = createEncounter(base);
+    expect(clean.objects.filter((o) => o.withered).length).toBe(0);
+    const sources = clean.objects.filter(isAlive).length;
+    expect(sources).toBeGreaterThan(3);
+
+    const one = createEncounter({ ...base, lifeDebt: TUNING.life.witherPerDebt });
+    const withered = one.objects.filter((o) => o.withered);
+    expect(withered.length).toBe(1);
+    expect(isAlive(withered[0]!)).toBe(false);
+    expect(one.objects.filter(isAlive).length).toBe(sources - 1);
+    // Same seed, same debt: same tree.
+    expect(createEncounter({ ...base, lifeDebt: TUNING.life.witherPerDebt }).objects.filter((o) => o.withered).map((o) => o.id)).toEqual(withered.map((o) => o.id));
+
+    const ruin = createEncounter({ ...base, lifeDebt: TUNING.life.witherPerDebt * 1000 });
+    const cap = Math.floor(sources * TUNING.life.witherMaxShare);
+    expect(ruin.objects.filter((o) => o.withered).length).toBe(cap);
+    expect(ruin.objects.filter(isAlive).length).toBe(sources - cap);
+  });
+
+  it('the ending and the picker note follow the debt tiers', () => {
+    const t = TUNING.life.debtTiers;
+    expect(debtTier(0)).toBe('clean');
+    expect(debtTier(t.stained)).toBe('stained');
+    expect(debtTier(t.hollow)).toBe('hollow');
+    expect(forestNote(0)).toBe('');
+    expect(forestNote(t.stained).length).toBeGreaterThan(0);
+    expect(endingFor(t.hollow)).toBe(ENDINGS.hollow);
+    expect(ENDINGS.clean).not.toEqual(ENDINGS.hollow);
   });
 });

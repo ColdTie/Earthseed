@@ -4,6 +4,7 @@ import type { Action, Caster, Encounter, Gem, GoalDef, Obstacle, RiverInfo, Side
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
+import { applyLifeDebt } from './life';
 import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, dropEverything, encounterResult, energyShare } from './knockout';
@@ -111,7 +112,7 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     lethal: setup.lethal ?? false,
     tile: { ...setup.tile },
     casters: setup.casters.map(createCaster),
-    objects: setup.objects.map((o) => ({ ...o, position: { ...o.position }, height: 0, speed: 0, heldBy: null })),
+    objects: setup.objects.map((o) => ({ ...o, position: { ...o.position }, ...(o.life ? { life: { ...o.life } } : {}), height: 0, speed: 0, heldBy: null })),
     river: setup.river ? structuredClone(setup.river) : null,
     order: [],
     initiative: {},
@@ -141,6 +142,7 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
   };
   syncWorn(state);
+  applyLifeDebt(state);
   return state;
 }
 

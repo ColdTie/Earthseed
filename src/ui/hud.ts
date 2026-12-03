@@ -7,6 +7,8 @@ import { targetCandidates, type Candidates } from '../engine/targeting';
 import { lifeSources } from '../engine/life';
 import { LifeVeil } from './lifeVeil';
 import { StoryScene } from './storyScene';
+import { campaignOrder } from '../data/campaign';
+import { endingFor } from '../data/endings';
 import type { VerbRune } from '../data/runes';
 import type { GameSession } from '../game/session';
 import { describeTouches } from './describe';
@@ -520,16 +522,22 @@ export class Hud {
 
   private renderResult(state: Encounter): void {
     const over = state.phase === 'over' && state.result;
-    const epilogue = this.session.scenario?.epilogue;
-    if (over && epilogue && state.result?.reason === 'goal' && !this.epilogueShown) {
+    const scenario = this.session.scenario;
+    const won = !!over && state.result?.winner === this.session.player.side;
+    // The campaign's last win ends on the forest's count (spec 6): the ending follows the epilogue.
+    const last = scenario && campaignOrder().at(-1)?.id === scenario.id;
+    const pages = [
+      ...(scenario?.epilogue && state.result?.reason === 'goal' ? scenario.epilogue : []),
+      ...(won && last ? endingFor(this.session.ledger.debt) : []),
+    ];
+    if (over && pages.length > 0 && !this.epilogueShown) {
       this.epilogueShown = true;
-      this.story.show(epilogue, () => this.refresh());
+      this.story.show(pages, () => this.refresh());
     }
     if (state.phase !== 'over') this.epilogueShown = false;
     this.result.classList.toggle('hidden', !over);
     if (!over) return;
     clear(this.result);
-    const won = state.result!.winner === this.session.player.side;
     const reason = state.result!.reason;
     const goal = this.session.scenario?.goal.text.toLowerCase();
     const how = reason === 'knockout' ? 'Decided by knockout.'

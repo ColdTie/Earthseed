@@ -27,7 +27,6 @@ export class WorldView {
   private readonly villagers = new Map<string, THREE.Mesh>();
   private readonly pineIndex = new Map<string, number>();
   private readonly withered = new Set<string>();
-  private readonly witheredTint = new THREE.Color(PALETTE.withered);
   private readonly witheredMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.withered, flatShading: true, roughness: 0.95 });
   private readonly puff = new THREE.IcosahedronGeometry(1, 1);
   private readonly cloudMaterials: Record<Cloud['kind'], THREE.MeshStandardMaterial> = {
@@ -118,8 +117,16 @@ export class WorldView {
       this.withered.add(o.id);
       const k = this.pineIndex.get(o.id);
       if (pines && k !== undefined && k >= 0) {
-        pines.setColorAt(k, this.witheredTint);
-        if (pines.instanceColor) pines.instanceColor.needsUpdate = true;
+        // A tint would only multiply the green; swap the instance for a grey tree of the same shape.
+        const m = new THREE.Matrix4();
+        pines.getMatrixAt(k, m);
+        const dead = new THREE.Mesh(pines.geometry, this.witheredMaterial);
+        dead.applyMatrix4(m);
+        dead.castShadow = true;
+        dead.receiveShadow = true;
+        this.group.add(dead);
+        pines.setMatrixAt(k, new THREE.Matrix4().makeScale(0, 0, 0));
+        pines.instanceMatrix.needsUpdate = true;
       }
       const grass = o.kind === 'grass' ? this.view.allProps.get(o.id) : null;
       if (grass) grass.material = this.witheredMaterial;

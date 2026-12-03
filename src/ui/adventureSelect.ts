@@ -68,6 +68,8 @@ export interface AdventureSelectHandlers {
   onPick(id: string): void;
   /** Start the campaign over (forget wins and the life ledger). */
   onReset?(): void;
+  /** A line under the heading: what the forest looks like now (spec 6), or empty. */
+  note?: string;
 }
 
 /** The entry screen: chapters, each with its adventures as cards; picking an open one starts it. */
@@ -80,6 +82,7 @@ export class AdventureSelect {
       el('div', { class: 'adventure-heading', text: 'Choose an adventure' }),
       el('div', { class: 'adventure-sub', text: 'Every spell costs real energy, priced by physics and paid from your body. Each adventure is a situation with a goal; win one to open the next.' }),
     );
+    if (handlers.note) this.root.append(el('div', { class: 'adventure-note', text: handlers.note }));
     for (const { chapter, cards } of chapters) {
       const list = el('div', { class: 'adventure-list' });
       for (const card of cards) {

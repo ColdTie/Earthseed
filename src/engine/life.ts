@@ -83,3 +83,26 @@ export function reactToDraw(state: Encounter, caster: Caster): void {
     if (line) log(state, c.id, `${c.name} ${line}`);
   }
 }
+
+/**
+ * The forest remembers (spec 6): before a fight, life debt carried in withers part of the map's
+ * living things, chosen by a hidden roll, so sources grow scarcer the more has been taken.
+ * Returns the ids withered. Nothing is logged: the player only sees grey trunks.
+ */
+export function applyLifeDebt(state: Encounter): string[] {
+  const pool = state.objects.filter(isAlive);
+  if (pool.length === 0 || state.lifeDebt <= 0) return [];
+  const byDebt = Math.floor(state.lifeDebt / L.witherPerDebt);
+  const count = Math.min(byDebt, Math.floor(pool.length * L.witherMaxShare));
+  const withered: string[] = [];
+  for (let i = 0; i < count && pool.length > 0; i++) {
+    const [r, rng] = next(state.rng);
+    state.rng = rng;
+    const [o] = pool.splice(Math.floor(r * pool.length), 1);
+    if (!o?.life) continue;
+    o.life.energy = 0;
+    o.withered = true;
+    withered.push(o.id);
+  }
+  return withered;
+}

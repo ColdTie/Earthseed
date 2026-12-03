@@ -265,6 +265,11 @@ export const TUNING = {
     deathScale: 0.9, // added chance at a full draw, scaled by (share drawn)^deathPower
     deathPower: 2,
     debtPerDeath: 2_000_000, // J of life debt a death adds on top of what was drawn
+    /** The forest pays for debt on later maps: one source withers before the fight per this much debt. */
+    witherPerDebt: 5_000_000, // J (50 vael; about one killed pine)
+    witherMaxShare: 0.6, // never more than this share of the map's sources
+    /** Ending tiers (spec 6): the hidden count the forest keeps. */
+    debtTiers: { stained: 5_000_000, hollow: 20_000_000 }, // J
   },
   villagers: {
     speed: 3, // m walked at the end of each round when the way is clear
