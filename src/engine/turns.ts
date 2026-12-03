@@ -6,6 +6,7 @@ import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
 import { applyLifeDebt } from './life';
 import { duelProblem, mindDuel, tickBreaks } from './duel';
+import { planFeint } from './ai';
 import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, dropEverything, encounterResult, energyShare } from './knockout';
@@ -31,7 +32,8 @@ export function planIntents(state: Encounter, registry: RuneRegistry = RUNE_REGI
     if (!c.profile || c.knockedOut) continue;
     const { action, rng } = planMove(state, c.id, registry);
     state.rng = rng;
-    state.intents[c.id] = { action, round: state.round };
+    const feint = c.feints ? planFeint(state, c.id, action, registry) : null;
+    state.intents[c.id] = { action, round: state.round, ...(feint ? { feint } : {}) };
   }
 }
 
@@ -64,6 +66,10 @@ export interface CasterSetup {
   canDraw?: boolean;
   /** Has learned to break minds (spec 6.2). */
   canBreak?: boolean;
+  /** Extra Guard as a share of the base (spec 8.2 mind shields). */
+  mindShield?: number;
+  /** Shows a decoy intent until a won duel reveals the truth (spec 8.2 feints). */
+  feints?: boolean;
 }
 
 export interface EncounterSetup {
@@ -104,6 +110,8 @@ export function createCaster(setup: CasterSetup): Caster {
     ...(setup.sword ? { sword: true } : {}),
     ...(setup.canDraw ? { canDraw: true } : {}),
     ...(setup.canBreak ? { canBreak: true } : {}),
+    ...(setup.mindShield ? { mindShield: setup.mindShield } : {}),
+    ...(setup.feints ? { feints: true } : {}),
   };
 }
 

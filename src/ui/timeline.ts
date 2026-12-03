@@ -2,7 +2,7 @@ import type { RuneRegistry } from '../data/runes';
 import { WARDS } from '../data/wards';
 import type { Encounter } from '../engine/types';
 import { currentActor } from '../engine/turns';
-import { knownLayers, LAYERS } from '../engine/scry';
+import { knownLayers, LAYERS, shownIntent } from '../engine/scry';
 import { clear, el, svg } from './dom';
 import { formatPower } from './power';
 import type { VerbRune } from '../data/runes';
@@ -39,7 +39,7 @@ export class Timeline {
       if (c.broken && !c.knockedOut) chip.append(el('div', { class: 'tl-broken', title: `Mind broken by a duel: ${c.broken.turnsLeft} turns left.`, text: `mind broken · ${c.broken.turnsLeft}` }));
       if (c.side !== 'player' && !c.knockedOut) {
         const known = knownLayers(state, this.observerId, id);
-        chip.append(this.intentRow(state, id, known.has('intent')));
+        chip.append(this.intentRow(state, id));
         const pips = el('div', { class: 'tl-pips', title: 'What you know: wards, energy, intent, stats' });
         for (const layer of LAYERS) pips.append(el('span', { class: `pip${known.has(layer) ? ' on' : ''}`, title: layer }));
         chip.append(pips);
@@ -51,14 +51,15 @@ export class Timeline {
     }
   }
 
-  private intentRow(state: Encounter, id: string, clearView: boolean): HTMLElement {
-    const intent = state.intents[id];
-    const row = el('div', { class: `tl-intent${clearView ? '' : ' blurred'}` });
-    if (!intent) {
+  private intentRow(state: Encounter, id: string): HTMLElement {
+    const shown = shownIntent(state, this.observerId, id);
+    const clearView = !!shown?.seen;
+    const row = el('div', { class: `tl-intent${clearView ? '' : ' blurred'}`, title: clearView ? 'Their committed move. A feinting mage shows a decoy here; only a won mind duel shows the truth.' : 'Blurred until scried.' });
+    if (!shown) {
       row.textContent = '…';
       return row;
     }
-    const a = intent.action;
+    const a = shown.action;
     if (a.type === 'cast') {
       const glyphs = el('span', { class: 'tl-glyphs' });
       for (const r of a.runes) {

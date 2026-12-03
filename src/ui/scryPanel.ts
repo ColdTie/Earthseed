@@ -88,7 +88,7 @@ export class ScryPanel {
       this.onChange();
     });
     this.body.append(
-      el('div', { class: 'scry-row' }, el('span', { class: 'scry-target', text: t.name }), el('span', { class: 'scry-guard', text: `Guard ${Math.round(guard(t))}${isDrained(t) ? ' (open mind)' : guardWeight(t) > 0.005 ? ` (wards −${Math.round(guardWeight(t) * 100)}%)` : ''}` })),
+      el('div', { class: 'scry-row' }, el('span', { class: 'scry-target', text: t.name }), el('span', { class: 'scry-guard', text: `Guard ${Math.round(guard(t))}${t.mindShield ? ' · shielded' : ''}${isDrained(t) ? ' (open mind)' : guardWeight(t) > 0.005 ? ` (wards −${Math.round(guardWeight(t) * 100)}%)` : ''}` })),
       slider,
       steps,
       el('div', { class: 'scry-note', text: 'The spend wavers a little: a hidden roll. Scrying does not use your turn.' }),
@@ -108,7 +108,8 @@ export class ScryPanel {
     if (known.has('energy')) {
       const bar = el('div', { class: 'scry-bar' }, el('div', { class: 'scry-bar-fill' }));
       (bar.firstChild as HTMLElement).style.width = `${(100 * t.energy) / t.maxEnergy}%`;
-      line('energy', el('span', { class: 'scry-energy' }, bar, el('span', { text: ` ${vael(t.energy)} / ${vael(t.maxEnergy)}` })));
+      const gems = t.gems.reduce((sum, g) => sum + g.energy, 0);
+      line('energy', el('span', { class: 'scry-energy' }, bar, el('span', { text: ` ${vael(t.energy)} / ${vael(t.maxEnergy)}${gems > 0 ? ` · gem ${vael(gems)}` : ''}` })));
     } else line('energy', unknown);
     line('intent', known.has('intent') ? 'see the timeline' : unknown);
     line('stats', known.has('stats')

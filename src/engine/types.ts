@@ -88,11 +88,17 @@ export interface Caster {
   broken?: { by: string; turnsLeft: number };
   /** For a non-AI defender: what they will stake when their mind is met (hidden). */
   pendingCommit?: number;
+  /** A mind shield (spec 8.2): extra Guard as a share of the base, so scrying shows less and duels cost more. */
+  mindShield?: number;
+  /** Feints (spec 8.2): its committed intent shows a decoy until a won mind duel shows the truth. */
+  feints?: boolean;
 }
 
 /** What an AI mage has committed to do on its turn this round. */
 export interface Intent {
   action: Action;
+  /** A decoy (spec 8.2 feints): what scrying shows instead of the real move. */
+  feint?: Action;
   round: number;
 }
 
@@ -104,8 +110,10 @@ export interface Knowledge {
   stats?: boolean;
   /** Energy, true for this round only. */
   energyRound?: number;
-  /** Intent, true until the target acts. */
+  /** Intent, true until the target acts. Scrying shows the feint if the target feints. */
   intentRound?: number;
+  /** The true intent, from a won mind duel: sees through a feint. */
+  trueIntentRound?: number;
 }
 
 export type Phase = 'solid' | 'liquid' | 'gas';

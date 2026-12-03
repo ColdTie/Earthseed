@@ -71,6 +71,7 @@ export function mindDuel(state: Encounter, actor: Caster, target: Caster, commit
   const loser = winner === actor ? target : actor;
   const k = ((state.knowledge[winner.id] ??= {})[loser.id] ??= {});
   k.intentRound = state.round;
+  k.trueIntentRound = state.round; // a won duel sees through a feint (spec 8.2)
   log(state, winner.id, `${loser.name}'s mind gives: ${winner === actor ? 'their intent is laid bare' : `${winner.name} reads ${loser.name}'s next move`}.`);
   if (winner.canBreak) {
     loser.broken = { by: winner.id, turnsLeft: D.breakTurns };

@@ -1,5 +1,5 @@
 import { TUNING } from '../data/tuning';
-import type { Caster, Encounter, Knowledge } from './types';
+import type { Action, Caster, Encounter, Knowledge } from './types';
 import { guard } from './passives';
 import { spend } from './energy';
 import { next } from './rng';
@@ -70,15 +70,34 @@ export function knownLayers(state: Encounter, observerId: string, targetId: stri
   if (!k) return out;
   if (k.wards) out.add('wards');
   if (k.energyRound === state.round) out.add('energy');
-  if (k.intentRound !== undefined && state.intents[targetId]?.round === k.intentRound) out.add('intent');
+  const round = state.intents[targetId]?.round;
+  if ((k.intentRound !== undefined && round === k.intentRound) || (k.trueIntentRound !== undefined && round === k.trueIntentRound)) out.add('intent');
   if (k.stats) out.add('stats');
   return out;
+}
+
+/**
+ * The intent this observer would see on the timeline: the true move once a won duel has shown it,
+ * otherwise the feint if the target feints, otherwise the move itself. `seen` is whether it is
+ * unblurred for the observer; `feint` whether what shows is the decoy.
+ */
+export function shownIntent(state: Encounter, observerId: string, targetId: string): { action: Action; seen: boolean; feint: boolean } | null {
+  const intent = state.intents[targetId];
+  if (!intent) return null;
+  const k = state.knowledge[observerId]?.[targetId];
+  const truth = k?.trueIntentRound !== undefined && k.trueIntentRound === intent.round;
+  const seen = truth || knownLayers(state, observerId, targetId).has('intent');
+  if (truth || !intent.feint) return { action: intent.action, seen, feint: false };
+  return { action: intent.feint, seen, feint: true };
 }
 
 /** The target has acted: what anyone knew of its intent is spent. */
 export function forgetIntent(state: Encounter, targetId: string): void {
   for (const byObserver of Object.values(state.knowledge)) {
     const k = byObserver[targetId];
-    if (k) delete k.intentRound;
+    if (k) {
+      delete k.intentRound;
+      delete k.trueIntentRound;
+    }
   }
 }

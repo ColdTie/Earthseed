@@ -64,8 +64,17 @@ export const DRIVE_OFF: ScenarioDef = {
   brief: 'The Wildcaster holds the far bank with a hedge mage at his side. Knocking him out is not the point: wear him down until he turns and runs for the edge of the tile. A mage who runs low flees on his own turn.',
   goal: ROUT,
   rounds: 12,
-  setup: { ...SAMPLE_ENCOUNTER, goal: ROUT, rounds: 12 },
+  setup: {
+    ...SAMPLE_ENCOUNTER,
+    goal: ROUT,
+    rounds: 12,
+    // Chapter 2 (spec 8.2): a shielded mind that scrying reads less of, and a gem that pays his wards.
+    casters: SAMPLE_ENCOUNTER.casters.map((c) => (c.id === 'wild' ? { ...c, mindShield: 0.6, gems: [{ id: 'wild-gem', energy: 1_500_000 }] } : c)),
+  },
   prefight: SAMPLE_SCRIPT.prefight,
+  story: [
+    'The Wildcaster is back, and he has learned. There is a dull red stone at his throat now, and when you reach for his mind it is like pressing on a shut door.\n\n"Scry him if you like," Hesper says. "You will see less than before. And his wards are not his own to lose any more."',
+  ],
 };
 
 /** The plain duel: no villagers, no clock worth speaking of, two mages to put down. */
@@ -76,12 +85,19 @@ export const THE_DUEL: ScenarioDef = {
   brief: 'A straight fight across the river. Both enemy mages must be down before the rounds run out. Find the hole in each ward, or go around it.',
   goal: DUEL,
   rounds: 14,
-  setup: { ...SAMPLE_ENCOUNTER, goal: DUEL, rounds: 14 },
+  setup: {
+    ...SAMPLE_ENCOUNTER,
+    goal: DUEL,
+    rounds: 14,
+    // Chapter 3 (spec 8.2): both mages feint; only a won mind duel shows their true move.
+    casters: SAMPLE_ENCOUNTER.casters.map((c) => (c.side === 'enemy' ? { ...c, feints: true } : c)),
+  },
   prefight: SAMPLE_SCRIPT.prefight,
   teachesBreak: true,
   story: [
     'Hesper walks you to the bridge and stops at the near end.\n\n"When you are close enough to touch a mage, you are close enough to touch their mind. Meet it. Stake what you can spare: your stake and your Guard against theirs. The one who gives shows you their next move."',
     '"And if you win, Wren, you can do what I never taught anyone. Break them. For a few breaths their store is yours to spend as if it were a pine."\n\nShe does not say the rest. The forest keeps that count too.',
+    '"One more thing. They have learned to lie. What you scry of their next move may be a feint. Only a mind that has given to yours tells the truth."',
   ],
 };
 

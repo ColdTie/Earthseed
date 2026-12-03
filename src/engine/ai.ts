@@ -39,12 +39,21 @@ export function prefightWards(state: Encounter, casterId: string): Action[] {
   const p = c && profileOf(c);
   if (!c || !p) return [];
   const budget = wardBudget(c);
+  // A gem carrier (spec 8.2) pays its wards from the gem: wearing them down costs the mage nothing.
+  const gem = c.gems[0];
   return p.wards.map((w) => ({
     type: 'setWard' as const,
     casterId,
     wardType: w.type,
     pool: Math.floor((budget * w.share) / TUNING.wards.setupWaste),
+    ...(gem ? { gemId: gem.id } : {}),
   }));
+}
+
+/** A decoy for the timeline (spec 8.2 feints): the best move that is not the real one, or none. */
+export function planFeint(state: Encounter, casterId: string, real: Action, registry: RuneRegistry = RUNE_REGISTRY): Action | null {
+  const options = scoreOptions(state, casterId, registry).sort((a, b) => b.score - a.score);
+  return options.find((o) => !sameAction(o.action, real) && o.action.type !== 'pass')?.action ?? null;
 }
 
 function edgeDistance(state: Encounter, p: Vec2): number {

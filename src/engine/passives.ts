@@ -62,7 +62,7 @@ export function wasteMultiplier(caster: Caster): number {
 // ── Composure (Mind) and Guard ───────────────────────────────────────────
 
 export function baseGuard(caster: Caster): number {
-  return P.composure.guardBase + P.composure.guardPerMind * caster.stats.mind;
+  return (P.composure.guardBase + P.composure.guardPerMind * caster.stats.mind) * (1 + (caster.mindShield ?? 0));
 }
 
 export function composureKeepShare(caster: Caster): number {
