@@ -98,7 +98,7 @@ export class WorldView {
   /** Living pines are instanced decoration; each engine pine gets an unseen cylinder so it can glow and be picked. */
   private buildPinePicks(state: Encounter): void {
     for (const o of state.objects) {
-      if (o.kind !== 'tree') continue;
+      if (o.kind !== 'living') continue;
       const tree = this.arena.trees.find((t) => Math.abs(t.position.x - o.position.x) < 1e-6 && Math.abs(t.position.y - o.position.y) < 1e-6);
       const h = tree?.height ?? 3;
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, h, 8), new THREE.MeshBasicMaterial({ visible: false }));

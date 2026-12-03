@@ -1,7 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { VILLAGE } from './data/arenas/village';
 import { TUNING } from './data/tuning';
-import { RUNE_REGISTRY } from './data/runes';
+import { makeRegistry, RUNE_REGISTRY, RUNES } from './data/runes';
+import { runesForAdventure } from './data/campaign';
+import { CampaignProgress } from './game/campaign';
 import { GameSession } from './game/session';
 import { SCENARIOS, scenarioById } from './data/scenarios';
 import { AdventureSelect, adventureFromSearch, searchForAdventure } from './ui/adventureSelect';
@@ -52,23 +54,40 @@ async function start(): Promise<void> {
   const container = document.getElementById('stage');
   if (!container) return;
 
-  // Entry: pick an adventure. The choice lives in the query string, so a reload keeps it.
-  const scenario = scenarioById(adventureFromSearch(window.location.search));
-  if (!scenario) {
-    document.body.append(new AdventureSelect(SCENARIOS, (id) => {
-      window.location.search = searchForAdventure(id);
-    }).root);
-    return;
-  }
-  await RAPIER.init();
-
   let storage: KeyValueStore | null = null;
   try {
     storage = window.localStorage;
   } catch {
     storage = null;
   }
-  const session = new GameSession({ scenario, ledger: new LifeLedger(storage) });
+  const progress = new CampaignProgress(storage);
+
+  // Entry: pick an adventure. The choice lives in the query string, so a reload keeps it.
+  const scenario = scenarioById(adventureFromSearch(window.location.search));
+  if (!scenario) {
+    document.body.append(new AdventureSelect(SCENARIOS, {
+      onPick: (id) => {
+        window.location.search = searchForAdventure(id);
+      },
+      onReset: () => {
+        if (!window.confirm('Start the campaign over? Wins and the life you have drawn are forgotten. Saved sigils stay.')) return;
+        progress.reset();
+        try {
+          storage?.setItem('magic-engine.life.v1', '');
+        } catch {
+          // Blocked storage: nothing to clear.
+        }
+        window.location.reload();
+      },
+    }, progress, RUNE_REGISTRY).root);
+    return;
+  }
+  await RAPIER.init();
+
+  // The ring holds what the campaign has unlocked so far (spec 8.3); enemies always know every rune.
+  const unlocked = new Set(runesForAdventure(scenario.id));
+  const registry = makeRegistry(RUNES.filter((r) => unlocked.has(r.id)));
+  const session = new GameSession({ scenario, ledger: new LifeLedger(storage), campaign: progress, registry });
   const terrain = buildTerrain(VILLAGE);
   const physics = createPhysics(RAPIER, VILLAGE, terrain);
   const view = buildScene(VILLAGE, terrain, session.state);
@@ -83,7 +102,7 @@ async function start(): Promise<void> {
   };
 
   window.addEventListener('resize', () => renderer.setSize(container.clientWidth, container.clientHeight));
-  const hud = new Hud(session, RUNE_REGISTRY, new SigilStore(storage), {
+  const hud = new Hud(session, registry, new SigilStore(storage), {
     rotate: (d) => rig.rotate(d),
     adventures: () => {
       window.location.search = '';

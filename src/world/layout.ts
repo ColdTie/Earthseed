@@ -205,14 +205,14 @@ export function grassObjects(arena: ArenaDef): ObjectSetup[] {
   }));
 }
 
-/** Living pines: fixed, never burn, block walking, and are full of life (spec 6). No rune targets them. */
+/** Living pines: fixed, never burn, block walking, and are full of life (spec 6). No rune targets them (`wood` is dead wood). */
 export function treeObjects(arena: ArenaDef): ObjectSetup[] {
   return arena.trees.map((t, k) => {
     const life = Math.round(t.height * TUNING.life.pineLifePerMetre);
     return {
       id: `pine-${k + 1}`,
       name: 'pine',
-      kind: 'tree',
+      kind: 'living',
       material: 'greenwood',
       mass: Math.round(t.height * 120),
       temperature: 12,

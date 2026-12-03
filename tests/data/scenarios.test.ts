@@ -15,11 +15,13 @@ describe('adventures', () => {
       expect(s.setup.goal).toEqual(s.goal);
       expect(s.setup.rounds).toBe(s.rounds);
     }
-    const cards = adventureCards(SCENARIOS);
-    expect(cards.map((c) => c.id)).toEqual(SCENARIOS.map((s) => s.id));
+    const cards = adventureCards(SCENARIOS).flatMap((c) => c.cards);
+    expect(cards.map((c) => c.id).sort()).toEqual(SCENARIOS.map((s) => s.id).sort());
     const village = cards.find((c) => c.id === BURNING_VILLAGE.id)!;
     expect(village.goal).toBe(BURNING_VILLAGE.goal.text);
     expect(village.clock).toBe('10 rounds');
+    // Without saved progress every adventure is open (free play).
+    expect(cards.every((c) => c.open && !c.won)).toBe(true);
   });
 
   it('finds an adventure by id and tolerates junk', () => {

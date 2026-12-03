@@ -29,8 +29,8 @@ export function blockedAt(state: Encounter, p: Vec2, moverId: string): string | 
   }
   for (const o of state.objects) {
     if (isHotPlate(o) && distance(p, o.position) < (o.radius ?? 0.3) + r) return `the hot ${o.name ?? o.id}`;
-    if (o.destroyed || o.wornBy || (o.fixed && o.kind !== 'tree') || o.kind === 'water') continue;
-    const solid = o.mass >= M.blockingMass || o.kind === 'tree' || o.kind === 'log';
+    if (o.destroyed || o.wornBy || (o.fixed && o.kind !== 'living') || o.kind === 'water') continue;
+    const solid = o.mass >= M.blockingMass || o.kind === 'tree' || o.kind === 'living' || o.kind === 'log';
     if (!solid) continue;
     const reach = o.kind === 'log' && o.fallLength === undefined ? (o.radius ?? 0.3) * 0.35 : (o.radius ?? 0.3);
     if (distance(p, o.position) < reach + r) return `the ${o.name ?? o.id}`;

@@ -25,13 +25,15 @@ Keep this current with every commit so the next session can pick up cold.
 - Milestone 11a: drawing life, engine side (`src/engine/life.ts`). Live pines are engine objects (`pine-k`, kind `tree`, green wood that never burns, block walking) and grass patches carry a little life. `CastParams.drawFrom` pays a spell from a living thing within `life.drawRange` (the body pays any rest); a hidden roll kills the source with chance `deathBase + deathScale × share²`, and a dead source withers. `lifeDebt` and `livesTaken` on the encounter (carried in through `EncounterSetup.lifeDebt`). Enemies who can see a draw say their profile's confusion lines in turn. Quick Recovery counts only what the body paid. `tests/engine/life.test.ts`.
 
 - Milestone 11b: drawing life, on screen. "pay from" chips in the energy box list every living thing in reach (your body first); the chosen source glows green in the scene, the hint says whether it should live, may wither or will likely wither, and the energy bar shows no body cost while a source pays. Withered pines go grey (instance tint) and withered grass turns to straw-grey. The first draw dims the screen with a slow heartbeat (`src/ui/lifeVeil.ts`); later draws that kill replay a short version. The campaign ledger (`src/game/lifeLedger.ts`, `magic-engine.life.v1`) keeps debt, lives taken, whether the secret is learned and whether the first draw was felt; the session carries the debt into every encounter.
+- Milestone 12a: the campaign layer. `src/data/campaign.ts` holds chapters, each a run of adventures with the runes it introduces (chapter 1: the lesson teaches the core runes, the village adds grass, air, fire, wide, narrow; chapters 2 and 3 hold the drive-off and the duel). `src/game/campaign.ts` saves wins (`magic-engine.campaign.v1`); an adventure opens when the one before it is won. The picker groups cards by chapter with ticks, locks ("win X first") and the new runes, and a "start the campaign over" button (wins and the life ledger). The player's ring holds only the runes unlocked so far (the session takes a `registry`); enemies always use the whole language. The village opens with a story page handing over its runes. `tests/game/campaign.test.ts`.
+- Fix: live pines are kind `living` (dead trees stay `tree`), so `heat wood` and the toppling AI no longer see a living pine as lumber.
 - Milestone 11c: the mentor's lesson. Adventure `lesson`: no enemies (a fight with no enemy side is decided by its goal alone), Old Hesper as a figure on the bank, three story pages before round 1 (`src/ui/storyScene.ts`), a `draw` goal (two living things), an epilogue, and finishing it marks the secret learned so the other adventures offer the chips.
 
 **Half done**
 - Nothing in flight.
 
 **Next**
-- Milestone 12: campaign layer (chapters, rune unlocks with intro trials, enemy escalation, mind duels, saved games, life debt consequences, names).
+- Milestone 12b: life debt consequences (pre-withered pines by debt, scarcer sources, the ending). 12c: mind duels and mind breaking. 12d: enemy escalation (mind shields, feints, gem carriers, ward specialists). 12e: true names.
 - Animals as life sources (spec 6 lists them; the arena has none yet).
 - Playtest balance: passing twice gets Wren knocked out by two boulders (hit factor now 6). The player must act from turn one.
 
@@ -160,3 +162,5 @@ Movement notes:
 ## New direction
 
 See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the spec where they conflict.
+- **Campaign saves are a list of won adventure ids**, nothing more; locks, the next adventure and the unlocked runes are derived from `src/data/campaign.ts`, so a campaign change never invalidates a save. Losing records nothing. "Start over" clears wins and the life ledger together (debt belongs to a run) but keeps saved sigils (they belong to the player).
+- **Runes unlock by adventure, not by trial.** The spec's "intro trials" fold into the adventure that introduces the runes: the lesson's three pages teach the core language, the village's opening page hands over the world runes. The ring shows only unlocked runes; enemies keep the full registry so their intents never depend on what the player has learned.

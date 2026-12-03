@@ -49,6 +49,9 @@ export const BURNING_VILLAGE: ScenarioDef = {
     ],
   },
   prefight: SAMPLE_SCRIPT.prefight,
+  story: [
+    'Smoke over the far bank. Hesper presses five new words into your hand before she goes for the children: grass, air, fire, and the shaping words wide and narrow.\n\n"The world does most of the work if you let it. Fire walks. Wind carries. Say less, aim better."',
+  ],
 };
 
 /** Wear the Wildcaster down until he runs: a win by fear, not by knockout. */

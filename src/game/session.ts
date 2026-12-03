@@ -3,6 +3,7 @@ import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
 import type { ScenarioDef } from '../data/scenarios';
 import { TUNING } from '../data/tuning';
 import { LifeLedger } from './lifeLedger';
+import type { CampaignProgress } from './campaign';
 import {
   aiAction, canWalk, createEncounter, strikeProblem, currentActor, prefightWards, previewCast, step,
   type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup, type WardType,
@@ -19,6 +20,8 @@ export interface SessionOptions {
   registry?: RuneRegistry;
   /** The campaign's life debt and what the player has learned (defaults to an unsaved ledger). */
   ledger?: LifeLedger;
+  /** Saved campaign progress: a win here is recorded on it. */
+  campaign?: CampaignProgress;
 }
 
 /**
@@ -30,6 +33,7 @@ export class GameSession {
   readonly playerId: string;
   readonly scenario: ScenarioDef | null;
   readonly ledger: LifeLedger;
+  readonly campaign: CampaignProgress | null;
   private readonly setup: EncounterSetup;
   private readonly prefight: NonNullable<SessionOptions['prefight']>;
   private readonly registry: RuneRegistry;
@@ -39,6 +43,7 @@ export class GameSession {
   constructor(opts: SessionOptions = {}) {
     this.scenario = opts.scenario ?? null;
     this.ledger = opts.ledger ?? new LifeLedger(null);
+    this.campaign = opts.campaign ?? null;
     this.playerId = opts.playerId ?? 'player';
     const base = opts.setup ?? opts.scenario?.setup ?? SAMPLE_ENCOUNTER;
     // The player knows the secret once the mentor has taught it (or in the lesson itself); the debt carries in.
@@ -136,8 +141,14 @@ export class GameSession {
     this.state = r.state;
     this.recordDraws();
     if (this.scenario?.lesson && this.state.result?.reason === 'goal') this.ledger.markLearned();
+    this.recordWin();
     this.emit();
     return { ok: true };
+  }
+
+  /** A won adventure goes on the campaign save. */
+  private recordWin(): void {
+    if (this.scenario && this.campaign && this.state.result?.winner === this.player.side) this.campaign.markWon(this.scenario.id);
   }
 
   /** What the player drew this step goes on the campaign's ledger (hidden, spec 6). */
@@ -162,11 +173,13 @@ export class GameSession {
   stepEnemy(): boolean {
     if (!this.enemyToAct) return false;
     const actor = currentActor(this.state)!;
-    const action = aiAction(this.state, this.registry) ?? { type: 'pass' as const, casterId: actor.id };
-    let r = step(this.state, action, this.registry);
-    if (!r.ok) r = step(this.state, { type: 'pass', casterId: actor.id }, this.registry);
+    // Enemies know every rune, whatever the player has unlocked.
+    const action = aiAction(this.state, RUNE_REGISTRY) ?? { type: 'pass' as const, casterId: actor.id };
+    let r = step(this.state, action, RUNE_REGISTRY);
+    if (!r.ok) r = step(this.state, { type: 'pass', casterId: actor.id }, RUNE_REGISTRY);
     if (!r.ok) return false;
     this.state = r.state;
+    this.recordWin();
     this.emit();
     return true;
   }
