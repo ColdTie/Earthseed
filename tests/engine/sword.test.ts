@@ -18,44 +18,6 @@ function turnOf(id: string, mutate?: (s: Encounter) => void): Encounter {
   return s;
 }
 const mage = (s: Encounter, id: string) => s.casters.find((c) => c.id === id)!;
-const sword = (s: Encounter) => s.objects.find((o) => o.id === 'player-sword')!;
-const gem = (s: Encounter) => mage(s, 'player').gems[0]!;
-const heatSword: (power: number) => Action = (power) => ({ type: 'cast', casterId: 'wild', runes: ['heat', 'metal'], params: { power, targetIds: ['player-sword'] } });
-
-describe('the runed sword', () => {
-  it('its runes take an enemy heat spell; the pommel gem pays, not the wearer', () => {
-    const s0 = turnOf('wild');
-    const s = ok(s0, heatSword(0.3));
-    expect(mage(s, 'player').energy).toBe(mage(s0, 'player').energy);
-    expect(sword(s).temperature).toBe(sword(s0).temperature);
-    expect(sword(s).wards![0]!.pool + gem(s).energy).toBeLessThan(sword(s0).wards![0]!.pool + gem(s0).energy);
-    expect(s.log.some((l) => l.text.startsWith('The runes on the runed sword take the heat'))).toBe(true);
-  });
-  it('a full-power heat spell can overpower runes and gem together', () => {
-    const s0 = turnOf('wild');
-    const s = ok(s0, heatSword(1));
-    expect(gem(s).energy).toBe(0);
-    expect(mage(s, 'player').energy).toBeLessThan(mage(s0, 'player').energy);
-  });
-  it('with the gem empty and the heat rune broken, the heat gets through to the wearer', () => {
-    const s0 = turnOf('wild', (x) => {
-      gem(x).energy = 0;
-      sword(x).wards![0]!.pool = 0;
-    });
-    const s = ok(s0, heatSword(1));
-    expect(sword(s).wards![0]!.broken).toBe(true);
-    expect(mage(s, 'player').energy).toBeLessThan(mage(s0, 'player').energy);
-  });
-  it('the runes are not wards on the wearer: no ward weight', () => {
-    const s = turnOf('player');
-    expect(mage(s, 'player').wards.every((w) => w.type === 'object' || w.type === 'body' || w.type === 'elemental')).toBe(true);
-    expect(mage(s, 'player').wards.length).toBe(0);
-  });
-  it('the sword cannot be thrown or lifted by anyone', () => {
-    const s = turnOf('wild');
-    expect(step(s, { type: 'cast', casterId: 'wild', runes: ['push', 'metal'], params: { power: 1, targetIds: ['player-sword'] } }).ok).toBe(false);
-  });
-});
 
 describe('sword strike', () => {
   it('needs you within reach', () => {

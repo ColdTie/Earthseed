@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import type { VerbRune } from '../data/runes';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import { powerValue } from '../engine/cost';
 
 /** The slider's value in the verb's own unit. */
@@ -14,7 +14,7 @@ export function formatPower(verb: VerbRune, power: number): string {
     case '°C':
       return `${(verb.heatSign ?? 1) > 0 ? '+' : '−'}${v.toFixed(0)} °C`;
     case 'J':
-      return `${kj(v)} ward`;
+      return `${vael(v)} ward`;
     case 'none':
       return '';
   }

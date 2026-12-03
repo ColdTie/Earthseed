@@ -55,6 +55,24 @@ export const MATERIALS: Record<string, Material> = {
     latentFusion: 105_000,
     latentVaporization: 2_390_000,
   },
+  grass: {
+    id: 'grass',
+    specificHeat: { solid: 1500, liquid: 1500, gas: 1500 },
+    meltPoint: 10_000, // dry grass burns rather than melts
+    boilPoint: 20_000,
+    latentFusion: 0,
+    latentVaporization: 0,
+    ignitionPoint: 200,
+    ignitionMass: 0.05,
+  },
+  air: {
+    id: 'air',
+    specificHeat: { solid: 1005, liquid: 1005, gas: 1005 },
+    meltPoint: -300, // always a gas here
+    boilPoint: -200,
+    latentFusion: 0,
+    latentVaporization: 0,
+  },
   flesh: {
     id: 'flesh',
     specificHeat: { solid: 3500, liquid: 3500, gas: 3500 },

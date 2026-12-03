@@ -1,14 +1,17 @@
 import { TUNING } from '../data/tuning';
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
-import type { Action, Caster, Encounter, Gem, Obstacle, RiverInfo, Side, Stats, StepResult, Tile, Vec2, WardType, WorldObject } from './types';
+import type { Action, Caster, Cloud, Encounter, Gem, Goal, Obstacle, RiverInfo, Side, Stats, StepResult, Tile, Vec2, WardType, WorldObject, WorldRules } from './types';
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
 import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, encounterResult, energyShare } from './knockout';
-import { article, kj, log, newId } from './log';
-import { beginEvents, endOfRoundBurn, startOfTurnHazards, syncWorn, takeEvents } from './hazards';
+import { article, vael, log, newId } from './log';
+import { beginEvents, startOfTurnHazards, syncWorn, takeEvents } from './hazards';
+import { endOfRoundWorld } from './reactions';
+import { feedSmoke } from './clouds';
+import { villagerCounts } from './villagers';
 import { canScry, forgetIntent, scry } from './scry';
 import { canWalk } from './movement';
 import { intentStillValid, planMove, planPosition } from './ai';
@@ -56,6 +59,8 @@ export interface CasterSetup {
   gems?: Gem[];
   profile?: string;
   sword?: boolean;
+  /** Max energy in joules, overriding the Stores formula (real-world-scale encounters). */
+  maxEnergy?: number;
 }
 
 export interface EncounterSetup {
@@ -66,10 +71,15 @@ export interface EncounterSetup {
   objects: Omit<WorldObject, 'height' | 'speed' | 'heldBy'>[];
   river?: RiverInfo | null;
   obstacles?: Obstacle[];
+  villagers?: { id: string; name: string; position: Vec2 }[];
+  goal?: Goal | null;
+  wind?: Vec2;
+  rules?: Partial<WorldRules>;
+  clouds?: Omit<Cloud, 'id'>[];
 }
 
 export function createCaster(setup: CasterSetup): Caster {
-  const max = maxEnergyFor(setup.stats);
+  const max = setup.maxEnergy ?? maxEnergyFor(setup.stats);
   return {
     id: setup.id,
     name: setup.name,
@@ -118,6 +128,19 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     harm: { player: 0, enemy: 0 },
     events: [],
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
+    clouds: (setup.clouds ?? []).map((c, k) => ({ ...c, id: `cloud-start-${k}`, position: { ...c.position } })),
+    villagers: (setup.villagers ?? []).map((v) => ({ ...v, position: { ...v.position }, status: 'walking' as const })),
+    goal: setup.goal ? { ...setup.goal } : null,
+    wind: { ...(setup.wind ?? { x: 0, y: 0 }) },
+    rules: {
+      fireDamage: TUNING.world.fireDamage,
+      scaldDamage: TUNING.world.fireDamage,
+      riverDamage: TUNING.world.riverDamage,
+      fallFactor: TUNING.hits.energyFactor,
+      shoveFactor: 1,
+      ...setup.rules,
+    },
+    lastCast: {},
   };
   syncWorn(state);
   return state;
@@ -194,6 +217,7 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
       if (action.type === 'cast') {
         const res = castSpell(state, actor, action.runes, action.params, registry);
         if (!res.ok) return { ok: false, error: res.error };
+        state.lastCast[actor.id] = action.runes.join(' ');
       } else if (action.type === 'strike') {
         const target = state.casters.find((c) => c.id === action.targetId);
         const err = strikeProblem(actor, target);
@@ -230,7 +254,7 @@ function setWard(state: Encounter, caster: Caster, type: WardType, pool: number,
     source: gemId ? { kind: 'gem', gemId } : { kind: 'caster' },
     broken: false,
   });
-  log(state, caster.id, `${caster.name} sets ${article(type)} ${type} ward (${kj(pool)}).`);
+  log(state, caster.id, `${caster.name} sets ${article(type)} ${type} ward (${vael(pool)}).`);
   return null;
 }
 
@@ -251,6 +275,7 @@ function beginCombat(state: Encounter): void {
     .map((c) => c.id);
   state.phase = 'combat';
   state.round = 1;
+  feedSmoke(state);
   state.turnIndex = 0;
   log(state, null, `Round 1. Order: ${state.order.map((id) => state.casters.find((c) => c.id === id)?.name ?? id).join(', ')}.`);
   planIntents(state, registryFor(state));
@@ -270,7 +295,8 @@ function settle(state: Encounter): void {
 function finish(state: Encounter, result: NonNullable<Encounter['result']>): void {
   state.result = result;
   state.phase = 'over';
-  log(state, null, result.winner ? `The ${result.winner} side wins ${result.reason === 'knockout' ? 'by knockout' : result.reason === 'harmLead' ? 'on harm dealt' : 'on energy'}.` : 'Nobody is left standing.');
+  const how = { knockout: 'by knockout', harmLead: 'on harm dealt', energyLead: 'on energy', rescued: 'the villagers are safe', failed: 'the villagers could not be saved' }[result.reason];
+  log(state, null, result.reason === 'rescued' || result.reason === 'failed' ? `${how.charAt(0).toUpperCase()}${how.slice(1)}.` : result.winner ? `The ${result.winner} side wins ${how}.` : 'Nobody is left standing.');
 }
 
 /** Move to the next standing caster, closing rounds as needed. */
@@ -283,7 +309,7 @@ function startTurnOrSkip(state: Encounter): void {
   // Bounded loop: each pass either starts a turn or moves the index.
   for (let guard = 0; guard < 1000 && state.phase === 'combat'; guard++) {
     if (state.turnIndex >= state.order.length) {
-      endOfRoundBurn(state);
+      endOfRoundWorld(state);
       settle(state);
       if (state.phase !== 'combat') return;
       endRound(state);
@@ -310,7 +336,7 @@ function beginTurn(state: Encounter, c: Caster): void {
   applyRegen(c);
   for (const s of c.sustained) {
     spend(c, s.upkeep);
-    log(state, c.id, `${c.name} holds "${s.label}" (${kj(s.upkeep)}).`);
+    log(state, c.id, `${c.name} holds "${s.label}" (${vael(s.upkeep)}).`);
   }
   for (const p of c.installments) {
     spend(c, p.perTurn);
@@ -328,13 +354,20 @@ function soakedThisTurn(before: Encounter, id: string): boolean {
 
 /** After the last scheduled round: a clear energy lead wins, otherwise sudden death. */
 function endRound(state: Encounter): void {
+  if (state.goal) {
+    if (state.round < state.goal.rounds) return;
+    const { safe } = villagerCounts(state);
+    log(state, null, `Time is up: ${safe} of ${state.villagers.length} villagers reached safety.`);
+    finish(state, safe >= state.goal.needed ? { winner: 'player', reason: 'rescued' } : { winner: 'enemy', reason: 'failed' });
+    return;
+  }
   if (state.suddenDeath || state.round < TUNING.rounds.count) return;
   // Whoever did more harm (energy and ward strength taken from the other side) wins.
   const p = state.harm.player;
   const e = state.harm.enemy;
   const margin = Math.max(TUNING.rounds.harmMarginMin, TUNING.rounds.harmMarginShare * Math.max(p, e));
   if (Math.abs(p - e) >= margin) {
-    log(state, null, `Harm dealt: you ${kj(p)}, them ${kj(e)}.`);
+    log(state, null, `Harm dealt: you ${vael(p)}, them ${vael(e)}.`);
     finish(state, { winner: p > e ? 'player' : 'enemy', reason: 'harmLead' });
   } else {
     state.suddenDeath = true;

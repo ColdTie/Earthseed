@@ -21,14 +21,26 @@ describe('targetCandidates', () => {
     expect(c.aims).toEqual(['e']);
     expect(c.needsAim).toBe(false);
   });
-  it('after lift stone: no aims', () => {
+  it('after lift stone: a mage or a spot to hold it over, but no aim needed', () => {
     const c = targetCandidates(s, 'p', ['lift', 'stone']);
-    expect(c.aims).toEqual([]);
+    expect(c.aims).toEqual(['e']);
+    expect(c.wantsSpot).toBe(true);
     expect(c.needsAim).toBe(false);
   });
+  it('after cool air: a spot must be picked', () => {
+    const c = targetCandidates(s, 'p', ['cool', 'air']);
+    expect(c.targets).toEqual([]);
+    expect(c.wantsSpot).toBe(true);
+    expect(c.needsAim).toBe(true);
+  });
+  it('things hidden in a cloud are not candidates', () => {
+    const t = structuredClone(s);
+    t.clouds.push({ id: 'fog', kind: 'fog', position: { x: -3, y: 0 }, radius: 0.6, rounds: 2 });
+    expect(ids(targetCandidates(t, 'p', ['push', 'stone']).targets)).toEqual(['boulder']);
+  });
   it('after block, or nothing: no candidates', () => {
-    expect(targetCandidates(s, 'p', ['block'])).toEqual({ targets: [], aims: [], needsAim: false });
-    expect(targetCandidates(s, 'p', [])).toEqual({ targets: [], aims: [], needsAim: false });
+    expect(targetCandidates(s, 'p', ['block'])).toEqual({ targets: [], aims: [], needsAim: false, wantsSpot: false });
+    expect(targetCandidates(s, 'p', [])).toEqual({ targets: [], aims: [], needsAim: false, wantsSpot: false });
     expect(targetCandidates(s, 'nobody', ['push']).targets).toEqual([]);
   });
   it('leaves out things out of range and knocked-out mages', () => {

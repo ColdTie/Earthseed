@@ -36,10 +36,13 @@ export class Highlighter {
     if (existing) return existing;
     const host = this.meshFor(id);
     if (!host) return null;
+    // Flat things (grass, the river's surface) are seen from above: light their top.
+    const flat = /^(grass|river)-/.test(id);
     const shell = new THREE.Mesh(
       host.geometry,
-      new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ side: flat ? THREE.DoubleSide : THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
     );
+    if (flat) shell.position.y = 0.04;
     shell.name = `shell-${id}`;
     shell.visible = false;
     host.add(shell);

@@ -52,14 +52,6 @@ describe('diffWorld', () => {
     c.objects.find((o) => o.id === 'puddle-2')!.temperature = 2;
     expect(types(b, c)).toEqual(expect.arrayContaining(['destroy:bridge', 'thaw:puddle-2']));
   });
-  it('worn items report heat, never movement', () => {
-    const a = base();
-    const b = structuredClone(a);
-    const torc = b.objects.find((o) => o.id === 'wild-necklace')!;
-    torc.position = { x: 9, y: 9 };
-    torc.temperature = 300;
-    expect(diffWorld(a, b)).toEqual([{ type: 'heat', id: 'wild-necklace', temperature: 300 }]);
-  });
   it('ward hits and breaks', () => {
     const a = base();
     a.casters[0]!.wards.push({ id: 'w1', type: 'object', pool: 1000, source: { kind: 'caster' }, broken: false });

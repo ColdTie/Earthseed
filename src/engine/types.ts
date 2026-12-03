@@ -56,7 +56,7 @@ export interface Installment {
   turnsLeft: number;
 }
 
-export type KnockoutReason = 'collapse' | 'offTile';
+export type KnockoutReason = 'collapse' | 'offTile' | 'fled';
 
 export interface Caster {
   id: string;
@@ -128,8 +128,56 @@ export interface WorldObject {
   destroyed?: boolean;
   /** Who set it alight (their side is credited with the fire's harm). */
   ignitedBy?: string;
-  /** Protection runes carved into a warded item (the sword), paid by its wearer's gem. */
-  wards?: Ward[];
+  /** Mass a heat or cool spell changes (a river's surface), when not the whole mass. */
+  thermalMass?: number;
+  /** A strip of river: frozen, it carries walkers; lifted away, the river refills it. */
+  river?: boolean;
+  /** Where it returns to after it falls (river water flows back into place). */
+  home?: Vec2;
+}
+
+/** Smoke, steam or fog. Nobody can see into or through a cloud. */
+export interface Cloud {
+  id: string;
+  kind: 'smoke' | 'steam' | 'fog';
+  position: Vec2;
+  radius: number;
+  /** Rounds left before it thins away. */
+  rounds: number;
+  /** The fire that feeds it (smoke). */
+  sourceId?: string;
+}
+
+/** A villager trying to get across the river to safety. Walks on its own at the end of each round. */
+export interface Villager {
+  id: string;
+  name: string;
+  position: Vec2;
+  status: 'walking' | 'waiting' | 'safe' | 'lost';
+  /** Why it is waiting, for the HUD. */
+  note?: string;
+}
+
+/** What winning means when it isn't a knockout. */
+export interface Goal {
+  kind: 'rescue';
+  /** Villagers that must reach safety. */
+  needed: number;
+  /** They must be safe by the end of this round. */
+  rounds: number;
+  /** West of this x, a villager is safe. */
+  safeX: number;
+}
+
+/** Per-encounter numbers for hazards (energy scale differs between encounters). */
+export interface WorldRules {
+  fireDamage: number;
+  scaldDamage: number;
+  riverDamage: number;
+  /** Energy lost per joule of a falling thing's impact. */
+  fallFactor: number;
+  /** Scales how far a shove slides a mage (1 = physics as is). */
+  shoveFactor: number;
 }
 
 /** Things that happened during one step, for previews, animation and floating numbers. */
@@ -137,7 +185,11 @@ export type CastEvent =
   | { type: 'plunge'; id: string; entry: Vec2 }
   | { type: 'topple'; id: string; base: Vec2; direction: Vec2 }
   | { type: 'ignite'; id: string }
-  | { type: 'hit'; id: string; energy: number; ward: number; broke: boolean };
+  | { type: 'hit'; id: string; energy: number; ward: number; broke: boolean }
+  | { type: 'extinguish'; id: string }
+  | { type: 'cloud'; id: string }
+  | { type: 'drop'; id: string; at: Vec2 }
+  | { type: 'flee'; id: string };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {
@@ -161,7 +213,7 @@ export interface LogEntry {
 
 export interface EncounterResult {
   winner: Side | null;
-  reason: 'knockout' | 'energyLead' | 'harmLead';
+  reason: 'knockout' | 'energyLead' | 'harmLead' | 'rescued' | 'failed';
 }
 
 export interface Encounter {
@@ -197,6 +249,18 @@ export interface Encounter {
   harm: Record<Side, number>;
   /** What happened during the last step (hits, plunges, topples). */
   events: CastEvent[];
+  /** Smoke, steam and fog hanging over the arena. */
+  clouds: Cloud[];
+  /** Villagers to bring to safety (rescue encounters). */
+  villagers: Villager[];
+  /** What winning means; null for a plain duel. */
+  goal: Goal | null;
+  /** Wind, in metres per round: clouds drift with it and fire leans into it. */
+  wind: Vec2;
+  /** Hazard numbers for this encounter. */
+  rules: WorldRules;
+  /** The last spell each mage cast (runes joined), so the AI can avoid repeating itself. */
+  lastCast: Record<string, string>;
 }
 
 /** A rotated rectangle on the tile. */
@@ -213,8 +277,10 @@ export interface CastParams {
   power: number;
   /** Explicit targets. Omit for the broadest reading (every match in range). */
   targetIds?: string[];
-  /** Caster or object the spell is aimed at (throw destination, air push target). */
+  /** Caster or object the spell is aimed at (throw destination, air push target, where to hold a lift). */
   aimAt?: string;
+  /** A spot on the ground the spell is aimed at (the `air` target, a gust, a lift). */
+  at?: Vec2;
   /** Ward type for `block`. */
   wardType?: WardType;
 }

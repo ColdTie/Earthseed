@@ -1,5 +1,5 @@
 import type { VerbRune } from '../data/runes';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import { el } from './dom';
 import { clampPower, formatPower } from './power';
 
@@ -20,6 +20,6 @@ export class PowerSlider {
     if (!verb) return;
     this.input.value = String(power);
     this.value.textContent = formatPower(verb, power);
-    this.cost.textContent = cost === null ? '' : `−${kj(cost)}`;
+    this.cost.textContent = cost === null ? '' : `−${vael(cost)}`;
   }
 }

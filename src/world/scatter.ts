@@ -19,7 +19,7 @@ export interface Scatter {
 function blockers(arena: ArenaDef): { p: Point; r: number }[] {
   const clear = TUNING.scene.decorClearance;
   return [
-    ...arena.props.filter((p) => p.shape !== 'bridge').map((p) => ({ p: p.position, r: propRadius(p) + clear })),
+    ...arena.props.filter((p) => p.shape !== 'bridge' && p.shape !== 'grass' && p.shape !== 'riverStrip').map((p) => ({ p: p.position, r: propRadius(p) + clear })),
     ...arena.trees.map((t) => ({ p: t.position, r: 0.6 + clear })),
     ...Object.values(arena.starts).map((p) => ({ p, r: 0.4 + clear })),
   ];

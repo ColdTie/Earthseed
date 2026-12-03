@@ -89,3 +89,11 @@ Movement notes:
 ## New direction
 
 See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the spec where they conflict.
+
+## Burning village: follow-ups
+
+- Holding river water over the bridge costs only 0.3 vael. It's the cleverest answer, and maybe too cheap. Consider pricing held water by its spray, or letting the raider target the wall.
+- The raider never looks up (`looksUp: false`), so dropping things on him always works. Later enemies should watch the sky.
+- The old duel (`SAMPLE_ENCOUNTER`) still runs in joules at its old scale. Each scenario sets its own `maxEnergy`.
+- The fire start corners are near the tile edge. Consider moving them into view.
+- Villagers are tiny on screen. They may need a marker or a name tag.

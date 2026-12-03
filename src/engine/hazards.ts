@@ -3,7 +3,7 @@ import type { CastEvent, Caster, Encounter, Side, Vec2, WorldObject } from './ty
 import { distanceToPolyline, inRect, type P2 } from './geometry';
 import { spend } from './energy';
 import { next } from './rng';
-import { kj, log } from './log';
+import { vael, log } from './log';
 
 const W = TUNING.world;
 
@@ -68,11 +68,16 @@ export function onBridge(state: Encounter, p: P2): boolean {
   return !!b && bridgeIntact(state) && inRect(p, b.center, b.halfLength, b.halfWidth);
 }
 
-/** In the water: inside the river and not held up by an intact bridge. */
+/** On a frozen strip of river (ice that carries a walker). */
+export function onRiverIce(state: Encounter, p: P2): boolean {
+  return state.objects.some((o) => o.river && isFrozen(o) && o.height === 0 && Math.hypot(o.position.x - p.x, o.position.y - p.y) <= (o.radius ?? 0));
+}
+
+/** In the water: inside the river and not held up by an intact bridge or river ice. */
 export function inRiver(state: Encounter, p: P2): boolean {
   const r = state.river;
   if (!r) return false;
-  return distanceToPolyline(p, r.points) <= r.halfWidth && !onBridge(state, p);
+  return distanceToPolyline(p, r.points) <= r.halfWidth && !onBridge(state, p) && !onRiverIce(state, p);
 }
 
 /** Keep worn items on their wearer. */
@@ -107,12 +112,13 @@ export function riverPlunge(state: Encounter, victim: Caster, dir: P2, by: Side 
   state.rng = rng;
   const ahead = exitAlong(state, victim.position, dir);
   if (roll < W.riverCurrentChance) {
-    const lost = Math.min(victim.energy, W.riverDamage);
-    spend(victim, W.riverDamage);
+    const damage = state.rules.riverDamage;
+    const lost = Math.min(victim.energy, damage);
+    spend(victim, damage);
     addHarm(state, by, victim, lost);
     recordEvent(state, { type: 'hit', id: victim.id, energy: lost, ward: 0, broke: false });
     victim.position = { x: ahead.x + dir.x * W.riverCarryMargin, y: ahead.y + dir.y * W.riverCarryMargin };
-    log(state, victim.id, `The current catches ${victim.name}: ${kj(W.riverDamage)} lost, dragged to the far bank.`);
+    log(state, victim.id, `The current catches ${victim.name}: ${vael(damage)} lost, dragged to the far bank.`);
   } else {
     const back = { x: -dir.x, y: -dir.y };
     const behind = exitAlong(state, victim.position, back);
@@ -135,25 +141,44 @@ export function startOfTurnHazards(state: Encounter, c: Caster): void {
     const near = Math.hypot(o.position.x - c.position.x, o.position.y - c.position.y) <= (o.radius ?? 0.5) + W.fireReach;
     const onTop = state.river?.bridge?.id === o.id && onBridge(state, c.position);
     if (near || onTop) {
-      const lost = Math.min(c.energy, W.fireDamage);
-      spend(c, W.fireDamage);
+      const damage = state.rules.fireDamage;
+      const lost = Math.min(c.energy, damage);
+      spend(c, damage);
       const igniter = state.casters.find((x) => x.id === o.ignitedBy);
       addHarm(state, igniter?.side, c, lost);
       recordEvent(state, { type: 'hit', id: c.id, energy: lost, ward: 0, broke: false });
-      log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${kj(W.fireDamage)}).`);
+      log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${vael(damage)}).`);
     }
   }
+  // Hot plates: hot stone or metal on the ground scalds whoever stands by it.
+  for (const o of state.objects) {
+    if (o.burning || o.destroyed || o.wornBy || o.heldBy || !isHotPlate(o)) continue;
+    if (Math.hypot(o.position.x - c.position.x, o.position.y - c.position.y) > (o.radius ?? 0.5) + TUNING.reactions.scaldReach) continue;
+    const damage = state.rules.scaldDamage;
+    const lost = Math.min(c.energy, damage);
+    spend(c, damage);
+    recordEvent(state, { type: 'hit', id: c.id, energy: lost, ward: 0, broke: false });
+    log(state, c.id, `${c.name} is scalded by the hot ${objectName(o)} (${vael(damage)}).`);
+  }
+}
+
+/** Hot stone or metal lying on the ground: nobody wants to stand by it. */
+export function isHotPlate(o: WorldObject): boolean {
+  return (o.material === 'stone' || o.material === 'iron' || o.material === 'silver') && o.temperature >= TUNING.reactions.scaldTemp;
 }
 
 /** End of a round: fires burn down; burned-out things are gone. */
 export function endOfRoundBurn(state: Encounter): void {
+  let grass = 0;
   for (const o of state.objects) {
     if (!o.burning || o.destroyed) continue;
     o.burning -= 1;
     if (o.burning <= 0) {
       o.burning = 0;
       o.destroyed = true;
-      log(state, null, `The ${objectName(o)} burns away.`);
+      if (o.kind === 'grass') grass++;
+      else log(state, null, `The ${objectName(o)} burns away.`);
     }
   }
+  if (grass > 0) log(state, null, `${grass} patch${grass > 1 ? 'es' : ''} of grass burn${grass > 1 ? '' : 's'} out.`);
 }

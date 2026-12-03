@@ -33,6 +33,12 @@ export type CastPreview =
       energies: Record<string, number>;
       /** Ward strength each mage loses. */
       wardLoss: Record<string, number>;
+      /** Things the cast sets alight. */
+      ignites: string[];
+      /** Fires the cast puts out. */
+      extinguishes: string[];
+      /** Clouds the cast makes. */
+      clouds: number;
     }
   | { ok: false; error: string };
 
@@ -85,7 +91,7 @@ export function previewCast(
   for (const c of copy.casters) {
     const was = state.casters.find((x) => x.id === c.id)!;
     // Hide the river roll's damage too.
-    energies[c.id] = plunges.includes(c.id) ? Math.min(was.energy, c.energy + TUNING.world.riverDamage) : c.energy;
+    energies[c.id] = plunges.includes(c.id) ? Math.min(was.energy, c.energy + copy.rules.riverDamage) : c.energy;
   }
   const wardLoss: Record<string, number> = {};
   for (const c of copy.casters) {
@@ -96,6 +102,9 @@ export function previewCast(
   }
   return {
     ok: true,
+    ignites: res.events.filter((e) => e.type === 'ignite').map((e) => e.id),
+    extinguishes: res.events.filter((e) => e.type === 'extinguish').map((e) => e.id),
+    clouds: res.events.filter((e) => e.type === 'cloud').length,
     energies,
     wardLoss,
     plunges,

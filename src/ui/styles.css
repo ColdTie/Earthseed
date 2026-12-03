@@ -265,3 +265,27 @@
 .sword-info { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 .sword-info:empty { display: none; }
 @media (max-width: 860px) { .sword-info { font-size: 10.5px; } }
+
+/* The burning village: goal, villagers, ward rules */
+.scenario { position: absolute; top: 44px; left: 16px; width: 270px; font-size: 12.5px; }
+.sc-title { font-size: 15px; font-weight: 600; }
+.sc-goal { margin: 2px 0 4px; }
+.sc-count { color: var(--muted); margin-bottom: 6px; }
+.sc-villagers { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.sc-villager { display: flex; justify-content: space-between; gap: 8px; }
+.sc-villager .sc-status { color: var(--muted); text-align: right; }
+.sc-villager.safe .sc-status { color: #3f7d4a; }
+.sc-villager.lost .sc-status { color: #b0452f; }
+.sc-villager.waiting .sc-status { color: #b07a1f; }
+.sc-wards { border-top: 1px solid var(--panel-line); padding-top: 6px; }
+.sc-mage { font-weight: 600; margin-bottom: 2px; }
+.sc-rule { font-style: italic; }
+.sc-rule.object { color: #5b6f80; }
+.sc-rule.elemental { color: #b0602f; }
+.sc-rule.body { color: #6d55a0; }
+.sc-rule.none { color: var(--muted); font-style: normal; }
+@media (max-width: 760px) {
+  .scenario { top: 76px; left: 8px; width: 200px; font-size: 11px; padding: 6px 8px; }
+  .sc-title { font-size: 12px; }
+  .sc-goal { display: none; }
+}

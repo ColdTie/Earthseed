@@ -78,6 +78,32 @@ function puddleGeometry(prop: PropDef): THREE.BufferGeometry {
   return g;
 }
 
+/** A patch of dry meadow grass: a low ragged mat with a few stiff tufts. */
+function grassGeometry(prop: PropDef): THREE.BufferGeometry {
+  const rand = makeRand(hashSeed(prop.id));
+  const circle = new THREE.CircleGeometry(prop.size, 8);
+  const p = circle.attributes.position!;
+  for (let i = 1; i < p.count; i++) {
+    const k = 0.72 + rand() * 0.4;
+    p.setXY(i, p.getX(i) * k, p.getY(i) * k);
+  }
+  const parts = [part(circle, PALETTE.dryGrass, { rotation: [-Math.PI / 2, 0, 0] })];
+  for (let k = 0; k < 5; k++) {
+    const a = rand() * Math.PI * 2;
+    const r = rand() * prop.size * 0.7;
+    const h = 0.14 + rand() * 0.14;
+    parts.push(part(new THREE.ConeGeometry(0.05, h, 4), k % 2 ? PALETTE.dryGrass : PALETTE.dryGrassDark, { position: [Math.cos(a) * r, h / 2, Math.sin(a) * r] }));
+  }
+  const g = merge(parts);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A strip of the river's surface: a thin slab you can freeze into a crossing. */
+function riverStripGeometry(prop: PropDef): THREE.BufferGeometry {
+  return part(new THREE.BoxGeometry(prop.size * 2, 0.08, 1.5), PALETTE.ice);
+}
+
 /** Geometry for a prop, centred on its physics body origin. */
 export function propGeometry(prop: PropDef): THREE.BufferGeometry {
   switch (prop.shape) {
@@ -97,7 +123,21 @@ export function propGeometry(prop: PropDef): THREE.BufferGeometry {
     }
     case 'bridge':
       return new THREE.BufferGeometry(); // drawn by buildBridge
+    case 'grass':
+      return grassGeometry(prop);
+    case 'riverStrip':
+      return riverStripGeometry(prop);
   }
+}
+
+/** A villager: smaller than a mage, no hat, a bundle on the back. Origin at the feet. */
+export function villagerGeometry(): THREE.BufferGeometry {
+  const g = merge([
+    part(new THREE.ConeGeometry(0.27, 0.85, 7), PALETTE.robeVillager, { position: [0, 0.425, 0] }),
+    part(new THREE.IcosahedronGeometry(0.14, 0), PALETTE.skin, { position: [0, 0.98, 0] }),
+    part(new THREE.BoxGeometry(0.26, 0.24, 0.16), PALETTE.wood, { position: [0, 0.62, -0.18] }),
+  ]);
+  return g;
 }
 
 const ROBES = { player: PALETTE.robePlayer, enemy: PALETTE.robeEnemy } as const;
@@ -120,42 +160,17 @@ export function mageGeometry(caster: Pick<Caster, 'side' | 'id'>, isAdd = false)
 
 export { prep };
 
-/** A small worn metal item placed on a mage by its id (bracelet, necklace or torc, buckle). */
-export function wornItemMesh(id: string, material: string): THREE.Mesh {
-  const color = material === 'silver' ? PALETTE.silver : PALETTE.iron;
-  const mat = new THREE.MeshStandardMaterial({ color, flatShading: true, metalness: 0.6, roughness: 0.35, emissive: '#000000' });
-  let geo: THREE.BufferGeometry;
-  let at: [number, number, number];
-  let rot: [number, number, number] = [0, 0, 0];
-  if (/sword/.test(id)) {
-    const blade = merge([
-      part(new THREE.BoxGeometry(0.035, 0.85, 0.09), PALETTE.silver, { position: [0, 0.42, 0] }),
-      part(new THREE.BoxGeometry(0.05, 0.05, 0.28), PALETTE.iron, { position: [0, 0, 0] }),
-      part(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), PALETTE.woodDark, { position: [0, -0.11, 0] }),
-      part(new THREE.IcosahedronGeometry(0.045, 0), PALETTE.target, { position: [0, -0.23, 0] }),
-    ]);
-    const m = new THREE.Mesh(blade, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, metalness: 0.15, roughness: 0.4, emissive: '#000000' }));
-    m.position.set(-0.3, 0.55, -0.18);
-    m.rotation.set(0.25, 0, 0.35);
-    m.name = id;
-    return m;
-  }
-  if (/bracelet/.test(id)) {
-    geo = new THREE.TorusGeometry(0.075, 0.025, 5, 10);
-    at = [0.3, 0.66, 0.1];
-    rot = [Math.PI / 2, 0, 0.3];
-  } else if (/buckle/.test(id)) {
-    geo = new THREE.BoxGeometry(0.14, 0.1, 0.05);
-    at = [0, 0.62, 0.27];
-  } else {
-    geo = new THREE.TorusGeometry(0.14, 0.03, 5, 12);
-    at = [0, 1.04, 0];
-    rot = [Math.PI / 2, 0, 0];
-  }
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(...at);
-  m.rotation.set(...rot);
-  m.name = id;
-  m.castShadow = false;
+/** The player's sword, worn at the hip. */
+export function swordMesh(name: string): THREE.Mesh {
+  const blade = merge([
+    part(new THREE.BoxGeometry(0.035, 0.85, 0.09), PALETTE.silver, { position: [0, 0.42, 0] }),
+    part(new THREE.BoxGeometry(0.05, 0.05, 0.28), PALETTE.iron, { position: [0, 0, 0] }),
+    part(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), PALETTE.woodDark, { position: [0, -0.11, 0] }),
+    part(new THREE.IcosahedronGeometry(0.045, 0), PALETTE.target, { position: [0, -0.23, 0] }),
+  ]);
+  const m = new THREE.Mesh(blade, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, metalness: 0.15, roughness: 0.4 }));
+  m.position.set(-0.3, 0.55, -0.18);
+  m.rotation.set(0.25, 0, 0.35);
+  m.name = name;
   return m;
 }

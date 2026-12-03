@@ -13,11 +13,13 @@ export interface PropDef {
   mass: number; // kg (engine and physics)
   temperature: number; // °C
   position: Point;
-  shape: 'boulder' | 'rock' | 'log' | 'barrel' | 'puddle' | 'deadTree' | 'bridge';
+  shape: 'boulder' | 'rock' | 'log' | 'barrel' | 'puddle' | 'deadTree' | 'bridge' | 'grass' | 'riverStrip';
   /** Visual and collider size: radius for round things, length for logs, height for dead trees. */
   size: number;
   /** Rotation about the vertical axis, radians. */
   rotation?: number;
+  /** Mass a heat or cool spell changes, when not the whole mass (a river's surface). */
+  thermalMass?: number;
 }
 
 export interface HouseDef {

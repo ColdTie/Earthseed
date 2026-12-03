@@ -51,6 +51,15 @@ export const PALETTE = {
   wardElemental: '#f08a4b',
   wardBody: '#a68ad8',
 
+  // The burning village
+  dryGrass: '#c4ab6a',
+  dryGrassDark: '#a88f52',
+  ash: '#4b4540',
+  smoke: '#6d6660',
+  steam: '#f7f7f4',
+  fog: '#e6edf0',
+  robeVillager: '#b9a27a',
+
   // Lighting
   sky: '#fff1d6',
   groundBounce: '#6b6a3e',

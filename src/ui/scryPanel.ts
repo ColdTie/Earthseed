@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import type { Encounter } from '../engine/types';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import { baseGuard, composureKeepShare, guard, quickRecoveryShare, reboundWasteCut } from '../engine/passives';
 import { guardWeight, isDrained, regenFor, regenWeight } from '../engine/energy';
 import { canScry, knownLayers, LAYERS, layersFor, scryCost } from '../engine/scry';
@@ -74,9 +74,9 @@ export class ScryPanel {
     });
     const steps = el('div', { class: 'scry-steps' });
     LAYERS.forEach((layer, k) => {
-      steps.append(el('span', { class: `scry-step${k < reach ? ' on' : ''}`, title: `${kj(scryCost(t, k + 1))}`, text: LAYER_LABEL[layer] }));
+      steps.append(el('span', { class: `scry-step${k < reach ? ' on' : ''}`, title: `${vael(scryCost(t, k + 1))}`, text: LAYER_LABEL[layer] }));
     });
-    const go = el('button', { class: 'chip-btn scry-go', type: 'button', text: `scry ${t.name} · ${kj(this.spend)}` });
+    const go = el('button', { class: 'chip-btn scry-go', type: 'button', text: `scry ${t.name} · ${vael(this.spend)}` });
     (go as HTMLButtonElement).disabled = !!blocked || this.spend <= 0;
     go.addEventListener('click', () => {
       const r = this.session.scry(t.id, this.spend);
@@ -99,16 +99,16 @@ export class ScryPanel {
     const line = (label: string, value: Node | string) => card.append(el('div', { class: 'scry-line' }, el('span', { class: 'scry-k', text: label }), typeof value === 'string' ? el('span', { text: value }) : value));
     const unknown = '?';
     line('wards', known.has('wards')
-      ? t.wards.map((w) => `${w.type} ${w.broken ? 'broken' : kj(w.pool)}`).join(' · ') || 'none'
+      ? t.wards.map((w) => `${w.type} ${w.broken ? 'broken' : vael(w.pool)}`).join(' · ') || 'none'
       : t.wards.length ? `${t.wards.map((w) => w.type).join(' · ')} (strength ${unknown})` : 'none');
     if (known.has('energy')) {
       const bar = el('div', { class: 'scry-bar' }, el('div', { class: 'scry-bar-fill' }));
       (bar.firstChild as HTMLElement).style.width = `${(100 * t.energy) / t.maxEnergy}%`;
-      line('energy', el('span', { class: 'scry-energy' }, bar, el('span', { text: ` ${kj(t.energy)} / ${kj(t.maxEnergy)}` })));
+      line('energy', el('span', { class: 'scry-energy' }, bar, el('span', { text: ` ${vael(t.energy)} / ${vael(t.maxEnergy)}` })));
     } else line('energy', unknown);
     line('intent', known.has('intent') ? 'see the timeline' : unknown);
     line('stats', known.has('stats')
-      ? `stores ${t.stats.stores} · fitness ${t.stats.fitness} · mind ${t.stats.mind} · regen +${kj(regenFor(t))}${regenWeight(t) > 0.005 ? ` (wards −${Math.round(regenWeight(t) * 100)}%)` : ''} · refund ${Math.round(quickRecoveryShare(t) * 100)}% · rebound −${Math.round(reboundWasteCut(t) * 100)}% waste · keeps ${Math.round(composureKeepShare(t) * 100)}% Guard`
+      ? `stores ${t.stats.stores} · fitness ${t.stats.fitness} · mind ${t.stats.mind} · regen +${vael(regenFor(t))}${regenWeight(t) > 0.005 ? ` (wards −${Math.round(regenWeight(t) * 100)}%)` : ''} · refund ${Math.round(quickRecoveryShare(t) * 100)}% · rebound −${Math.round(reboundWasteCut(t) * 100)}% waste · keeps ${Math.round(composureKeepShare(t) * 100)}% Guard`
       : unknown);
     this.body.append(card);
   }

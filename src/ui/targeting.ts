@@ -1,13 +1,21 @@
-import type { CastParams, WardType } from '../engine/types';
+import type { CastParams, Vec2, WardType } from '../engine/types';
 import type { Candidates } from '../engine/targeting';
 import type { SpellBuilder } from './spellBuilder';
 
 export interface Targeting {
   targetIds: string[];
   aimAt: string | null;
+  /** A spot on the ground (air spells, gusts, where to hold a lift). */
+  at?: Vec2 | null;
 }
 
-export const NO_TARGETING: Targeting = { targetIds: [], aimAt: null };
+export const NO_TARGETING: Targeting = { targetIds: [], aimAt: null, at: null };
+
+/** A ground click while the spell wants a spot: aim there instead of at a mage. */
+export function chooseSpot(t: Targeting, candidates: Candidates, p: Vec2): Targeting {
+  if (!candidates.wantsSpot) return t;
+  return { ...t, at: { ...p }, aimAt: null };
+}
 
 function targetRune(b: SpellBuilder): string | null {
   return b.runes.find((id) => b.registry.get(id)?.type === 'target') ?? null;
@@ -25,7 +33,7 @@ export function clickCandidate(
   shift: boolean,
 ): { builder: SpellBuilder; targeting: Targeting } {
   if (candidates.aims.includes(id) && !candidates.targets.some((c) => c.id === id)) {
-    return { builder, targeting: { ...t, aimAt: t.aimAt === id ? null : id } };
+    return { builder, targeting: { ...t, aimAt: t.aimAt === id ? null : id, at: null } };
   }
   const cand = candidates.targets.find((c) => c.id === id);
   if (!cand) return { builder, targeting: t };
@@ -49,7 +57,8 @@ export function syncTargeting(before: SpellBuilder, after: SpellBuilder, t: Targ
   if (after.isEmpty) return NO_TARGETING;
   const ids = targetRune(before) === targetRune(after) ? t.targetIds.filter((id) => candidates.targets.some((c) => c.id === id)) : [];
   const aimAt = t.aimAt && candidates.aims.includes(t.aimAt) ? t.aimAt : null;
-  return { targetIds: ids, aimAt };
+  const at = t.at && candidates.wantsSpot ? t.at : null;
+  return { targetIds: ids, aimAt, at };
 }
 
 export function toParams(t: Targeting, power: number, wardType: WardType | null): CastParams {
@@ -57,6 +66,7 @@ export function toParams(t: Targeting, power: number, wardType: WardType | null)
     power,
     ...(t.targetIds.length > 0 ? { targetIds: [...t.targetIds] } : {}),
     ...(t.aimAt ? { aimAt: t.aimAt } : {}),
+    ...(t.at && !t.aimAt ? { at: { ...t.at } } : {}),
     ...(wardType ? { wardType } : {}),
   };
 }

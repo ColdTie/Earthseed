@@ -127,11 +127,16 @@ export class Animator {
         const y0 = pose.position.y;
         const y1 = this.ground(o.position) + propCenterHeight(def) + c.height;
         const start = { ...pose.position };
+        // Carried over a mage or a spot: it rises and drifts across.
+        const end = c.to ? { x: c.to.x, z: c.to.y } : { x: start.x, z: start.z };
         this.physics.setAnimated(c.id, true);
         this.anims.push({
           t: 0,
-          duration: A.animLift,
-          step: (k) => this.physics.setPose(c.id, { x: start.x, y: y0 + (y1 - y0) * ease(k), z: start.z }, { x: 0, y: 0, z: 0, w: 1 }),
+          duration: c.to ? A.animLift * 1.8 : A.animLift,
+          step: (k) => {
+            const e = ease(k);
+            this.physics.setPose(c.id, { x: start.x + (end.x - start.x) * e, y: y0 + (y1 - y0) * e, z: start.z + (end.z - start.z) * e }, { x: 0, y: 0, z: 0, w: 1 });
+          },
         });
         break;
       }
@@ -176,6 +181,8 @@ export class Animator {
         break;
       }
       case 'destroy': {
+        // Burned-out grass stays as ash (drawn by the world layer).
+        if (this.propDef(c.id)?.shape === 'grass') break;
         const mesh = this.view.allProps.get(c.id);
         if (c.id === this.arena.props.find((p) => p.shape === 'bridge')?.id) this.physics.removeBridge();
         if (!mesh) break;

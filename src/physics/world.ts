@@ -38,7 +38,7 @@ const P = TUNING.physics3d;
 
 /** Physics shapes for dynamic props; puddles have no body. */
 export function propIsDynamic(prop: PropDef): boolean {
-  return prop.shape !== 'puddle' && prop.shape !== 'deadTree' && prop.shape !== 'bridge';
+  return prop.shape !== 'puddle' && prop.shape !== 'deadTree' && prop.shape !== 'bridge' && prop.shape !== 'grass' && prop.shape !== 'riverStrip';
 }
 
 /** Resting height of a prop's centre above the ground. */
@@ -54,6 +54,8 @@ export function propCenterHeight(prop: PropDef): number {
     case 'puddle':
     case 'deadTree':
     case 'bridge':
+    case 'grass':
+    case 'riverStrip':
       return 0;
   }
 }
@@ -206,6 +208,8 @@ function colliderFor(R: Rapier, prop: PropDef): RAPIER_NS.ColliderDesc {
     case 'puddle':
     case 'deadTree':
     case 'bridge':
+    case 'grass':
+    case 'riverStrip':
       return R.ColliderDesc.ball(0.01);
   }
 }

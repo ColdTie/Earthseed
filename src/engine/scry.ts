@@ -3,7 +3,7 @@ import type { Caster, Encounter, Knowledge } from './types';
 import { guard } from './passives';
 import { spend } from './energy';
 import { next } from './rng';
-import { kj, log } from './log';
+import { vael, log } from './log';
 
 export const LAYERS = ['wards', 'energy', 'intent', 'stats'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -50,7 +50,7 @@ export function scry(state: Encounter, observer: Caster, targetId: string, spend
   if (layers >= 3) k.intentRound = state.round;
   if (layers >= 4) k.stats = true;
   const what = layers === 0 ? 'nothing' : LAYERS.slice(0, layers).join(', ');
-  log(state, observer.id, `${observer.name} scries ${target.name} (${kj(spendJ)}) and learns ${what}.`);
+  log(state, observer.id, `${observer.name} scries ${target.name} (${vael(spendJ)}) and learns ${what}.`);
   return layers;
 }
 

@@ -3,7 +3,7 @@ import { RUNES, RUNE_REGISTRY } from '../../src/data/runes';
 import { TUNING } from '../../src/data/tuning';
 import type { Candidates } from '../../src/engine/targeting';
 import { SpellBuilder } from '../../src/ui/spellBuilder';
-import { clickCandidate, NO_TARGETING, syncTargeting, toParams } from '../../src/ui/targeting';
+import { chooseSpot, clickCandidate, NO_TARGETING, syncTargeting, toParams } from '../../src/ui/targeting';
 import { pickAt } from '../../src/ui/picking';
 import { clampPower, formatPower, hasPower, stepPower } from '../../src/ui/power';
 import type { VerbRune } from '../../src/data/runes';
@@ -16,7 +16,7 @@ const CANDS: Candidates = {
     { id: 'puddle', kind: 'object', runeId: 'water' },
   ],
   aims: ['wild', 'add'],
-  needsAim: true,
+  needsAim: true, wantsSpot: false,
 };
 
 describe('targeting clicks', () => {
@@ -54,10 +54,18 @@ describe('targeting clicks', () => {
   it('changing the target rune clears the old targets; clearing the spell clears everything', () => {
     const t = { targetIds: ['rock'], aimAt: 'wild' };
     const before = b.add('push').add('stone');
-    expect(syncTargeting(before, b.add('push'), t, CANDS)).toEqual({ targetIds: [], aimAt: 'wild' });
-    expect(syncTargeting(before, before, t, CANDS)).toEqual(t);
+    expect(syncTargeting(before, b.add('push'), t, CANDS)).toEqual({ targetIds: [], aimAt: 'wild', at: null });
+    expect(syncTargeting(before, before, t, CANDS)).toEqual({ ...t, at: null });
     expect(syncTargeting(before, b, t, CANDS)).toEqual(NO_TARGETING);
     expect(syncTargeting(before, before, t, { ...CANDS, aims: [] }).aimAt).toBeNull();
+  });
+  it('a ground click aims at a spot only when the spell wants one, and replaces a mage aim', () => {
+    const t = { targetIds: [], aimAt: 'wild', at: null };
+    expect(chooseSpot(t, CANDS, { x: 1, y: 2 })).toBe(t);
+    const spot = chooseSpot(t, { ...CANDS, wantsSpot: true }, { x: 1, y: 2 });
+    expect(spot).toEqual({ targetIds: [], aimAt: null, at: { x: 1, y: 2 } });
+    expect(toParams(spot, 0.5, null)).toEqual({ power: 0.5, at: { x: 1, y: 2 } });
+    expect(syncTargeting(b.add('push'), b.add('push'), spot, CANDS).at).toBeNull();
   });
   it('builds engine params', () => {
     expect(toParams(NO_TARGETING, 0.4, null)).toEqual({ power: 0.4 });
@@ -89,7 +97,7 @@ describe('power', () => {
     expect(formatPower(verb('push'), 1)).toBe('40 m/s');
     expect(formatPower(verb('heat'), 0)).toBe('+1 °C');
     expect(formatPower(verb('cool'), 1)).toBe('−60 °C');
-    expect(formatPower(verb('block'), 0)).toBe('1.0 kJ ward');
+    expect(formatPower(verb('block'), 0)).toBe('0.01 vael ward');
     expect(formatPower(verb('stop'), 0.5)).toBe('');
   });
   it('knows which spells have a power setting', () => {

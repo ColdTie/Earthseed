@@ -6,10 +6,10 @@ import type { WorldChange } from '../world/changes';
 import { isInRiver, type Terrain } from '../world/layout';
 import type { ArenaView } from './scene';
 
-const MAX_FLAMES = 90;
+const MAX_FLAMES = 420;
 const MAX_DROPS = 24;
 
-/** Fire, ice, splashes, Soaked droplets and hot jewelry. Reads state only. */
+/** Fire, ice, splashes and Soaked droplets. Reads state only. */
 export class Effects {
   readonly group = new THREE.Group();
   private readonly flames: THREE.InstancedMesh;
@@ -114,18 +114,6 @@ export class Effects {
       } else if (!frozen && mesh.material === this.ice) {
         mesh.material = this.normal.get(o.id) ?? mesh.material;
       }
-    }
-
-    // Hot or icy jewelry glows.
-    for (const o of state.objects) {
-      if (!o.wornBy) continue;
-      const mesh = this.view.allProps.get(o.id);
-      const mat = mesh?.material as THREE.MeshStandardMaterial | undefined;
-      if (!mat || !('emissive' in mat)) continue;
-      const hot = Math.min(1, Math.max(0, (o.temperature - 60) / 250));
-      const cold = Math.min(1, Math.max(0, (0 - o.temperature) / 40));
-      mat.emissive.set(hot > 0 ? PALETTE.flame : PALETTE.ice);
-      mat.emissiveIntensity = hot > 0 ? hot * 2.5 : cold * 1.5;
     }
 
     // Splash rings expand and fade.

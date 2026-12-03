@@ -12,14 +12,15 @@ describe('nextAllowed', () => {
     expect(next([])).toEqual(VERBS);
   });
   it('after a verb: more verbs, a target, or a modifier', () => {
-    expect(next(['lift'])).toEqual(['cool', 'heat', 'lift', 'metal', 'push', 'stone', 'stop', 'water', 'wood'].sort());
-    expect(next(['push'])).toEqual(['cool', 'heat', 'lift', 'metal', 'push', 'slowly', 'stone', 'stop', 'water', 'wood', 'block'].sort());
+    const targets = ['air', 'fire', 'grass', 'stone', 'water', 'wood'];
+    expect(next(['lift'])).toEqual(['cool', 'heat', 'lift', 'push', 'stop', ...targets].sort());
+    expect(next(['push'])).toEqual(['cool', 'heat', 'lift', 'push', 'stop', 'block', 'slowly', 'wide', 'narrow', ...targets].sort());
   });
   it('after a target: only modifiers', () => {
-    expect(next(['lift', 'stone'])).toEqual(['slowly']);
+    expect(next(['lift', 'stone'])).toEqual(['narrow', 'slowly', 'wide']);
   });
   it('block never takes a target, and cannot mix with verbs that need one', () => {
-    expect(next(['block'])).toEqual(['block', 'push', 'slowly']);
+    expect(next(['block'])).toEqual(['block', 'narrow', 'push', 'slowly', 'wide']);
     expect(next(['lift'])).not.toContain('block');
   });
   it('a broken prefix allows nothing', () => {

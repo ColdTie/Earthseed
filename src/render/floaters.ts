@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CastEvent, Encounter } from '../engine/types';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import type { ArenaView } from './scene';
 
 /**
@@ -47,8 +47,8 @@ export class Floaters {
       box.append(d);
     };
     if (h.broke) line('ward breaks!', 'f-break');
-    if (h.ward > 0) line(`−${kj(h.ward)} ward`, 'f-ward');
-    if (h.energy > 0) line(`−${kj(h.energy)}`, 'f-energy');
+    if (h.ward > 0) line(`−${vael(h.ward)} ward`, 'f-ward');
+    if (h.energy > 0) line(`−${vael(h.energy)}`, 'f-energy');
     if (!box.firstChild) return;
     this.root.append(box);
     window.setTimeout(() => box.remove(), 1900);

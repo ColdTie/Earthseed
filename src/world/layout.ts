@@ -162,6 +162,8 @@ export function arenaObjects(arena: ArenaDef): Omit<WorldObject, 'height' | 'spe
     radius: propRadius(p),
     ...(p.shape === 'bridge' ? { fixed: true } : {}),
     ...(p.shape === 'deadTree' ? { fallLength: p.size } : {}),
+    ...(p.shape === 'riverStrip' ? { river: true, home: { ...p.position } } : {}),
+    ...(p.thermalMass !== undefined ? { thermalMass: p.thermalMass } : {}),
   }));
 }
 
@@ -205,6 +207,10 @@ export function validateArena(arena: ArenaDef): string[] {
     if (ids.has(prop.id)) problems.push(`Duplicate prop id ${prop.id}.`);
     ids.add(prop.id);
     if (prop.shape === 'bridge') continue; // the bridge is checked below
+    if (prop.shape === 'riverStrip') {
+      if (!isInRiver(arena, prop.position)) problems.push(`${prop.id} is not in the river.`);
+      continue;
+    }
     const r = propRadius(prop);
     if (!isOnTile(arena, prop.position, r)) problems.push(`${prop.id} is off the tile.`);
     if (arena.houses.some((h) => isInHouse(h, prop.position, prop.shape === 'log' ? 0.3 : r))) problems.push(`${prop.id} is inside a house.`);

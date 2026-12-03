@@ -1,3 +1,4 @@
+import { RUNE_REGISTRY } from '../../src/data/runes';
 import { describe, expect, it } from 'vitest';
 import { MATERIALS } from '../../src/data/materials';
 import { SAMPLE_ENCOUNTER } from '../../src/data/casters';
@@ -197,31 +198,9 @@ describe('ice', () => {
   });
 });
 
-describe('worn metal', () => {
-  it('heating an enemy bracelet is cheap and lands as heat on the wearer', () => {
-    const s0 = village();
-    const pv = previewCast(s0, 'player', ['heat', 'metal'], { power: 1, targetIds: ['wild-necklace'] });
-    expect(pv.ok && pv.price.total).toBeLessThan(mage(s0, 'player').maxEnergy * 0.15);
-    const s = cast(s0, ['heat', 'metal'], { power: 1, targetIds: ['wild-necklace'] });
-    expect(mage(s, 'wild').energy).toBeLessThan(mage(s0, 'wild').energy);
-  });
-  it('the elemental ward takes it first', () => {
-    let s = structuredClone(village());
-    mage(s, 'wild').wards = [{ id: 'w', type: 'elemental', pool: 50_000, source: { kind: 'caster' }, broken: false }];
-    const before = mage(s, 'wild').energy;
-    s = cast(s, ['heat', 'metal'], { power: 1, targetIds: ['wild-necklace'] });
-    expect(mage(s, 'wild').wards[0]!.pool).toBeLessThan(50_000);
-    expect(mage(s, 'wild').energy).toBe(before);
-  });
-  it('your own jewelry is never a target, and worn items cannot be thrown', () => {
-    const s = village();
-    const heat = targetCandidates(s, 'player', ['heat', 'metal']).targets.map((t) => t.id);
-    expect(heat).toContain('wild-necklace');
-    expect(heat).not.toContain('player-bracelet');
-    expect(targetCandidates(s, 'player', ['push', 'metal']).targets).toEqual([]);
-  });
-  it('worn items move with their wearer', () => {
-    const s = cast(village(), ['push'], { power: 0.8, aimAt: 'wild' });
-    expect(obj(s, 'wild-necklace').position).toEqual(mage(s, 'wild').position);
+describe('no heating of worn metal', () => {
+  it('there is no metal rune, and nobody wears metal to heat', () => {
+    expect(RUNE_REGISTRY.has('metal')).toBe(false);
+    expect(village().objects.some((o) => o.wornBy)).toBe(false);
   });
 });

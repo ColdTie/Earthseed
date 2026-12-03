@@ -73,11 +73,10 @@ describe('walking', () => {
 });
 
 describe('the move action', () => {
-  it('does not end the turn, and worn items come along', () => {
+  it('does not end the turn', () => {
     const s = ok(turnOf('player'), { type: 'move', casterId: 'player', to: { x: -6, y: 2.5 } });
     expect(currentActor(s)!.id).toBe('player');
     expect(mage(s, 'player').position).toEqual({ x: -6, y: 2.5 });
-    expect(s.objects.find((o) => o.id === 'player-bracelet')!.position).toEqual({ x: -6, y: 2.5 });
   });
   it('moves are measured from where the turn began, so they can be undone', () => {
     let s = ok(turnOf('player'), { type: 'move', casterId: 'player', to: { x: -6, y: 2.8 } });

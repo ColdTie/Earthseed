@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { VILLAGE } from './data/arenas/village';
+import { BURNING_VILLAGE, BURNING_VILLAGE_ARENA as VILLAGE, BURNING_VILLAGE_PREFIGHT } from './data/scenarios/burningVillage';
+import { WorldFx } from './render/world';
 import { TUNING } from './data/tuning';
 import { RUNE_REGISTRY } from './data/runes';
 import { GameSession } from './game/session';
@@ -49,7 +50,7 @@ async function start(): Promise<void> {
   if (!container) return;
   await RAPIER.init();
 
-  const session = new GameSession();
+  const session = new GameSession({ setup: BURNING_VILLAGE, prefight: BURNING_VILLAGE_PREFIGHT });
   const terrain = buildTerrain(VILLAGE);
   const physics = createPhysics(RAPIER, VILLAGE, terrain);
   const view = buildScene(VILLAGE, terrain, session.state);
@@ -81,6 +82,8 @@ async function start(): Promise<void> {
   view.scene.add(effects.group);
   const wards = new WardShells(view);
   const floaters = new Floaters(view, () => rig.camera, renderer.domElement);
+  const worldFx = new WorldFx(VILLAGE, terrain, view, session.state);
+  view.scene.add(worldFx.group);
   const moveGuide = new MoveGuide(VILLAGE, terrain);
   view.scene.add(moveGuide.group);
   const tip = document.createElement('div');
@@ -107,6 +110,12 @@ async function start(): Promise<void> {
     else if (hits.length > 1) hud.showOverlap(hits.map((h) => h.id), e.clientX, e.clientY, e.shiftKey);
     else {
       hud.overlap.hide();
+      // A spell aimed at a spot (air, a gust, where to hold a lift): the ground click is the aim.
+      if (hud.targetingView.wantsSpot) {
+        const p = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
+        if (p) hud.pickSpot(p);
+        return;
+      }
       // Nothing being built: a ground click walks there (and can be redone until you act).
       if (hud.idle) {
         const p = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
@@ -180,6 +189,8 @@ async function start(): Promise<void> {
     effects.update(session.state, now / 1000, dt);
     wards.update(session.state, dt);
     floaters.update(session.state);
+    worldFx.update(session.state, now / 1000, dt);
+    worldFx.showSpot(hud.targetingView.wantsSpot ? hud.targetingView.at : null);
     if (hud.idle && !animator.busy) {
       const me = session.player;
       const start = session.state.turnStart?.casterId === me.id ? session.state.turnStart.position : me.position;

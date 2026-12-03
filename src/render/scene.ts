@@ -9,7 +9,7 @@ import { materials } from './materials';
 import { buildGround, buildSoil, buildWater } from './models/tile';
 import { buildBridge, buildHouses } from './models/structures';
 import { buildCobbles, buildDecor, buildTrees } from './models/nature';
-import { mageGeometry, propGeometry, wornItemMesh } from './models/actors';
+import { mageGeometry, propGeometry, swordMesh } from './models/actors';
 import { buildLights } from './lights';
 
 export interface ArenaView {
@@ -56,9 +56,11 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
       allProps.set(prop.id, bridgeMesh);
       continue;
     }
-    const m = mesh(propGeometry(prop), mat.flat, prop.id, prop.shape !== 'puddle', true);
+    const flat = prop.shape === 'puddle' || prop.shape === 'grass' || prop.shape === 'riverStrip';
+    const m = mesh(propGeometry(prop), mat.flat, prop.id, !flat, true);
     const ground = surfaceHeight(arena, terrain, prop.position);
-    m.position.set(prop.position.x, prop.shape === 'puddle' ? ground + 0.03 : ground, prop.position.y);
+    const y = prop.shape === 'riverStrip' ? arena.river.waterLevel + 0.03 : prop.shape === 'puddle' ? ground + 0.03 : prop.shape === 'grass' ? ground + 0.02 : ground;
+    m.position.set(prop.position.x, y, prop.position.y);
     m.rotation.y = -(prop.rotation ?? 0);
     if (propIsDynamic(prop)) props.set(prop.id, m);
     allProps.set(prop.id, m);
@@ -77,14 +79,9 @@ export function buildScene(arena: ArenaDef, terrain: Terrain, encounter: Encount
     scene.add(m);
   }
 
-  // Worn metal sits on its wearer and can be highlighted and picked.
-  for (const o of encounter.objects) {
-    if (!o.wornBy) continue;
-    const wearer = mages.get(o.wornBy);
-    if (!wearer) continue;
-    const item = wornItemMesh(o.id, o.material);
-    wearer.add(item);
-    allProps.set(o.id, item);
+  // A mage who carries a sword wears it at the hip.
+  for (const c of encounter.casters) {
+    if (c.sword) mages.get(c.id)?.add(swordMesh(`${c.id}-sword`));
   }
 
   const extent = Math.max(arena.tile.width, arena.tile.depth) * 0.75;

@@ -1,7 +1,7 @@
 import { TUNING } from '../data/tuning';
 import type { RuneRegistry } from '../data/runes';
 import type { CastParams, Encounter, WardType } from '../engine/types';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { targetCandidates, type Candidates } from '../engine/targeting';
 import type { VerbRune } from '../data/runes';
@@ -13,7 +13,8 @@ import { EnergyBar, PassiveIcons, SigilBar } from './panels';
 import type { SigilStore } from './sigilStore';
 import { PowerSlider } from './powerSlider';
 import { OverlapList, type OverlapItem } from './overlapList';
-import { clickCandidate, NO_TARGETING, syncTargeting, toParams, type Targeting } from './targeting';
+import { chooseSpot, clickCandidate, NO_TARGETING, syncTargeting, toParams, type Targeting } from './targeting';
+import { ScenarioPanel } from './scenarioPanel';
 import { stepPower } from './power';
 import { Timeline } from './timeline';
 import { ScryPanel } from './scryPanel';
@@ -36,7 +37,7 @@ export class Hud {
   private message = '';
   private power: number = TUNING.ui.defaultPower;
   private targeting: Targeting = NO_TARGETING;
-  private cands: Candidates = { targets: [], aims: [], needsAim: false };
+  private cands: Candidates = { targets: [], aims: [], needsAim: false, wantsSpot: false };
   private readonly slider = new PowerSlider((p) => {
     this.power = p;
     this.refresh();
@@ -58,6 +59,9 @@ export class Hud {
   private readonly displayBtn = el('button', { class: 'chip-btn', type: 'button' });
   private readonly waitBtn = el('button', { class: 'chip-btn', type: 'button', text: 'wait · W' });
   private readonly result = el('div', { class: 'result hidden' });
+  private readonly scenario = new ScenarioPanel();
+  /** A spell that would kill you needs a second Space (the game warns; it won't stop you). */
+  private armed: string | null = null;
 
   constructor(
     private readonly session: GameSession,
@@ -97,7 +101,7 @@ export class Hud {
       el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root),
       el('div', { class: 'panel sigil-box' }, this.sigils.root),
     );
-    this.root.append(top, tools, bottom, this.result, this.overlap.root, this.scryPanel.root);
+    this.root.append(top, tools, bottom, this.scenario.root, this.result, this.overlap.root, this.scryPanel.root);
 
     this.displayBtn.addEventListener('click', () => this.cycleDisplay());
     this.waitBtn.addEventListener('click', () => this.wait());
@@ -136,7 +140,7 @@ export class Hud {
   }
 
   /** Candidates, chosen targets and aim, for the scene highlight and picker. */
-  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null } {
+  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null; at: { x: number; y: number } | null; wantsSpot: boolean } {
     const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0);
     return {
       active,
@@ -144,7 +148,17 @@ export class Hud {
       aims: this.cands.aims,
       chosen: [...this.targeting.targetIds, ...(this.targeting.aimAt ? [this.targeting.aimAt] : [])],
       aimAt: this.targeting.aimAt,
+      at: this.targeting.at ?? null,
+      wantsSpot: this.session.isPlayersTurn && this.cands.wantsSpot,
     };
+  }
+
+  /** A ground click while the spell wants a spot (air, a gust, where to hold a lift). */
+  pickSpot(p: { x: number; y: number }): void {
+    if (!this.session.isPlayersTurn) return;
+    this.targeting = chooseSpot(this.targeting, this.cands, p);
+    this.armed = null;
+    this.refresh();
   }
 
   private params(): CastParams {
@@ -162,6 +176,7 @@ export class Hud {
     this.targeting = syncTargeting(before, b, this.targeting, this.cands);
     if (!b.needsWardType) this.wardType = null;
     this.message = '';
+    this.armed = null;
     this.overlap.hide();
     this.refresh();
   }
@@ -207,6 +222,15 @@ export class Hud {
   cast(): void {
     if (!this.builder.isValid || !this.preview?.ok) return;
     const label = this.builder.label;
+    // "A spell does exactly what it says." Warn once before it kills you; then let it.
+    const key = JSON.stringify([this.builder.runes, this.params()]);
+    if (this.preview.collapses && this.armed !== key) {
+      this.armed = key;
+      this.message = `This will take ${vael(this.preview.payNow)} and you have ${vael(this.preview.energyBefore)}: you will collapse. Press Space again to cast anyway.`;
+      this.refresh();
+      return;
+    }
+    this.armed = null;
     const r = this.session.cast(this.builder.runes, this.params());
     if (!r.ok) {
       this.message = r.error;
@@ -313,6 +337,7 @@ export class Hud {
     this.scryPanel.update(state);
     this.renderFeed(state);
     this.renderResult(state);
+    this.scenario.update(state, this.session.playerId);
 
     this.displayBtn.textContent = `energy: ${this.display} · B`;
     this.root.dataset.display = this.display;
@@ -328,9 +353,10 @@ export class Hud {
   /** One short line for the circle centre: what to do next, or what the spell will cause. */
   private hint(): string | null {
     if (!this.session.isPlayersTurn || this.builder.isEmpty) return null;
-    if (this.cands.needsAim && !this.targeting.aimAt) return 'click a mage to aim';
+    if (this.cands.needsAim && !this.targeting.aimAt && !this.targeting.at) return this.cands.aims.length > 0 && this.cands.wantsSpot ? 'click a mage or a spot' : this.cands.wantsSpot ? 'click a spot' : 'click a mage to aim';
     const p = this.preview;
     if (p?.ok) {
+      if (p.collapses) return 'this will kill you';
       const dunk = p.plunges.find((id) => id !== this.session.playerId);
       if (dunk) {
         const name = this.session.state.casters.find((c) => c.id === dunk)?.name ?? dunk;
@@ -348,17 +374,10 @@ export class Hud {
     return null;
   }
 
-  private renderSword(state: Encounter): void {
-    const sword = state.objects.find((o) => o.wornBy === this.session.playerId && o.wards);
+  private renderSword(_state: Encounter): void {
     const me = this.session.player;
-    if (!sword || !me.sword) {
-      this.swordInfo.textContent = '';
-      return;
-    }
-    const gem = me.gems[0];
-    const runes = sword.wards!.map((w) => (w.broken ? `${w.type === 'elemental' ? 'heat' : 'bind'} rune broken` : `${w.type === 'elemental' ? 'heat' : 'bind'} rune ${kj(w.pool)}`));
-    this.swordInfo.textContent = `Runed sword · pommel gem ${gem ? kj(gem.energy) : 'empty'} · ${runes.join(' · ')}`;
-    this.swordInfo.title = "Protection runes stop enemies from heating or moving your sword. The pommel gem pays for them, not you.";
+    this.swordInfo.textContent = me.sword ? `Sword · strike within ${TUNING.sword.reach} m (F)` : '';
+    this.swordInfo.title = 'A physical strike, not magic. Object wards stop it.';
   }
 
   private renderHeld(sustained: Encounter['casters'][number]['sustained']): void {
@@ -367,14 +386,14 @@ export class Hud {
       this.held.append(el('div', { class: 'soaked-chip', title: 'Dunked in the river: spells waste more this turn', text: 'Soaked · spells waste more this turn' }));
     }
     for (const s of sustained) {
-      const btn = el('button', { class: 'held-chip', type: 'button', title: 'Release this spell' }, `holding "${s.label}" · −${kj(s.upkeep)}/turn · release`);
+      const btn = el('button', { class: 'held-chip', type: 'button', title: 'Release this spell' }, `holding "${s.label}" · −${vael(s.upkeep)}/turn · release`);
       btn.addEventListener('click', () => this.session.release(s.id));
       this.held.append(btn);
     }
   }
 
   private renderTurn(state: Encounter): void {
-    const round = state.suddenDeath ? `Round ${state.round} · sudden death` : `Round ${state.round} of ${TUNING.rounds.count}`;
+    const round = state.goal ? `Round ${state.round} of ${state.goal.rounds}` : state.suddenDeath ? `Round ${state.round} · sudden death` : `Round ${state.round} of ${TUNING.rounds.count}`;
     const actor = currentActor(state);
     const who = state.phase === 'over' ? 'the fight is over' : this.session.isPlayersTurn ? 'your turn' : `${actor?.name ?? 'enemy'}'s turn`;
     this.turn.textContent = `${round} · ${who}`;
@@ -394,15 +413,22 @@ export class Hud {
     if (!over) return;
     clear(this.result);
     const won = state.result!.winner === this.session.player.side;
-    const how = state.result!.reason === 'knockout' ? 'by knockout' : state.result!.reason === 'harmLead' ? `on harm dealt after the last round (you ${kj(state.harm.player)}, them ${kj(state.harm.enemy)})` : 'on energy after the last round';
+    const safe = state.villagers.filter((v) => v.status === 'safe').length;
+    const reason = state.result!.reason;
+    const how = reason === 'knockout'
+      ? (state.goal ? 'You collapsed' : 'Decided by knockout')
+      : reason === 'harmLead' ? `Decided on harm dealt after the last round (you ${vael(state.harm.player)}, them ${vael(state.harm.enemy)})`
+      : reason === 'rescued' ? `${safe} of ${state.villagers.length} villagers reached the far bank`
+      : reason === 'failed' ? `Only ${safe} of ${state.villagers.length} villagers reached the far bank (${state.goal?.needed ?? 0} needed)`
+      : 'Decided on energy after the last round';
     const again = el('button', { class: 'chip-btn', type: 'button', text: 'play again · R' });
     again.addEventListener('click', () => {
       this.session.restart();
       this.setBuilder(this.builder.clear());
     });
     this.result.append(
-      el('div', { class: 'result-title', text: won ? 'Victory' : state.result!.winner ? 'Defeat' : 'Nobody stands' }),
-      el('div', { class: 'result-sub', text: `Decided ${how}.` }),
+      el('div', { class: 'result-title', text: reason === 'rescued' ? 'The villagers are safe' : reason === 'failed' ? 'The village is lost' : won ? 'Victory' : state.result!.winner ? 'Defeat' : 'Nobody stands' }),
+      el('div', { class: 'result-sub', text: `${how}.` }),
       again,
     );
   }

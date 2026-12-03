@@ -2,7 +2,8 @@ import { TUNING } from '../data/tuning';
 import { MATERIALS } from '../data/materials';
 import type { Caster, CastParams, Encounter, VerbRune } from './types';
 import type { ParsedSpell } from './parser';
-import { type Bound, boundId, boundPosition } from './binding';
+import { type Bound, areaScale, boundId, boundPosition, isFireRune } from './binding';
+import { fireMass } from './fire';
 import { airPushCost, distance, distanceMultiplier, kineticCost, liftCost, thermalCost } from './physics';
 import { wasteMultiplier } from './passives';
 
@@ -31,15 +32,17 @@ export function powerValue(verb: VerbRune, power: number): number {
 }
 
 export function massOf(b: Bound): number {
-  return b.kind === 'object' ? b.object.mass : TUNING.physics.casterMass;
+  return b.kind === 'object' ? b.object.mass : b.kind === 'point' ? TUNING.reactions.fogAirMass : TUNING.physics.casterMass;
 }
 
 function temperatureOf(b: Bound): number {
-  return b.kind === 'object' ? b.object.temperature : BODY_TEMPERATURE;
+  return b.kind === 'object' ? b.object.temperature : b.kind === 'point' ? AIR_TEMPERATURE : BODY_TEMPERATURE;
 }
 
+const AIR_TEMPERATURE = 12;
+
 function materialOf(b: Bound) {
-  const id = b.kind === 'object' ? b.object.material : 'flesh';
+  const id = b.kind === 'object' ? b.object.material : b.kind === 'point' ? 'air' : 'flesh';
   const m = MATERIALS[id];
   if (!m) throw new Error(`Unknown material ${id}`);
   return m;
@@ -50,9 +53,57 @@ export function toppleCost(mass: number, height: number): number {
   return (mass * TUNING.physics.gravity * height) / 2;
 }
 
+/** Physics energy for one verb on the air at a spot. */
+function airPhysics(verb: VerbRune, value: number, scale: number): number {
+  const R = TUNING.reactions;
+  switch (verb.costModel) {
+    case 'kinetic':
+      return airPushCost(R.gustVolume * scale, value);
+    case 'thermal': {
+      const air = MATERIALS.air!;
+      return thermalCost(air, R.fogAirMass * scale, AIR_TEMPERATURE, AIR_TEMPERATURE + (verb.heatSign ?? 1) * value) * TUNING.physics.heatScale;
+    }
+    case 'lift':
+      return liftCost(R.fogAirMass * scale, value);
+    case 'stop':
+      return R.smotherCost * scale;
+    case 'ward':
+      return 0;
+  }
+}
+
+/** Physics energy for one verb on a fire: the flames, not the thing burning. */
+function firePhysics(verb: VerbRune, o: Bound & { kind: 'object' }, value: number, scale: number): number {
+  const R = TUNING.reactions;
+  const material = MATERIALS[o.object.material]!;
+  switch (verb.costModel) {
+    case 'kinetic':
+      return airPushCost(R.gustVolume * scale, value);
+    case 'thermal': {
+      const t0 = o.object.temperature;
+      return thermalCost(material, fireMass(o.object), t0, t0 + (verb.heatSign ?? 1) * value) * TUNING.physics.heatScale;
+    }
+    case 'stop':
+      return R.smotherCost;
+    case 'lift':
+    case 'ward':
+      return 0;
+  }
+}
+
+export interface VerbContext {
+  /** The target rune names fire. */
+  fire?: boolean;
+  /** Area scale from modifiers. */
+  scale?: number;
+}
+
 /** Physics energy for one verb on one bound target. `temps` tracks heat changes from earlier verbs. */
-export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps: Map<string, number>): number {
+export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps: Map<string, number>, ctx: VerbContext = {}): number {
   const value = powerValue(verb, power);
+  const scale = ctx.scale ?? 1;
+  if (target.kind === 'point') return airPhysics(verb, value, scale);
+  if (ctx.fire && target.kind === 'object') return firePhysics(verb, target, value, scale);
   const mass = massOf(target);
   switch (verb.costModel) {
     case 'lift':
@@ -66,8 +117,13 @@ export function verbPhysics(verb: VerbRune, target: Bound, power: number, temps:
       const t1 = t0 + (verb.heatSign ?? 1) * value;
       temps.set(id, t1);
       const material = materialOf(target);
-      // Wood catches from a small hot spot: only that spot is heated.
-      const heated = target.kind === 'object' && material.ignitionMass ? Math.min(mass, material.ignitionMass) : mass;
+      // Wood catches from a small hot spot: only that spot is heated. A river: only its surface.
+      // Something already burning: the whole fire must change, not a spot.
+      const heated = target.kind === 'object' && target.object.burning && !target.object.destroyed
+        ? fireMass(target.object)
+        : target.kind === 'object' && material.ignitionMass
+        ? Math.min(mass, material.ignitionMass)
+        : target.kind === 'object' && target.object.thermalMass !== undefined ? target.object.thermalMass : mass;
       return thermalCost(material, heated, t0, t1) * TUNING.physics.heatScale;
     }
     case 'stop': {
@@ -90,9 +146,11 @@ export function priceSpell(
   targets: readonly Bound[],
   params: CastParams,
 ): SpellPrice {
-  const waste = wasteMultiplier(caster);
+  const narrow = spell.modifiers.some((m) => m.effect === 'narrow');
+  const waste = wasteMultiplier(caster) * (narrow ? TUNING.modifiers.narrowWaste : 1);
   const lines: CostLine[] = [];
   const temps = new Map<string, number>();
+  const ctx: VerbContext = { fire: isFireRune(spell.target), scale: areaScale(spell) };
 
   for (const verb of spell.verbs) {
     if (!spell.target) {
@@ -103,15 +161,15 @@ export function priceSpell(
           waste: TUNING.wards.setupWaste, total: pool * TUNING.wards.setupWaste,
         });
       } else if (verb.noTarget === 'air') {
-        const physics = airPushCost(TUNING.physics.airPushVolume, powerValue(verb, params.power));
-        const aim = params.aimAt ? findPosition(state, params.aimAt) : null;
+        const physics = airPushCost(TUNING.physics.airPushVolume * (ctx.scale ?? 1), powerValue(verb, params.power));
+        const aim = params.at ?? (params.aimAt ? findPosition(state, params.aimAt) : null);
         const mult = distanceMultiplier(aim ? distance(caster.position, aim) : 0);
         lines.push({ verb: verb.id, targetId: params.aimAt ?? null, physics, distanceMult: mult, waste, total: physics * mult * waste });
       }
       continue;
     }
     for (const target of targets) {
-      const physics = verbPhysics(verb, target, params.power, temps);
+      const physics = verbPhysics(verb, target, params.power, temps, ctx);
       const mult = distanceMultiplier(distance(caster.position, boundPosition(target)));
       lines.push({ verb: verb.id, targetId: boundId(target), physics, distanceMult: mult, waste, total: physics * mult * waste });
     }

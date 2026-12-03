@@ -152,9 +152,13 @@ Starting runes:
 | block | verb | Create a ward |
 | stone | target | Rocks and boulders |
 | water | target | River, puddles, barrels |
-| metal | target | Worn items (necklaces, bracelets, buckles, gem settings) and metal objects |
 | wood | target | Logs, dead trees and the bridge (living trees are life sources, see 6) |
+| grass | target | Dry grass on the meadows |
+| air | target | The air at a chosen spot (push makes a gust, cool makes fog, heat lifts clouds away) |
+| fire | target | Flames on whatever is burning (cannot be lifted) |
 | slowly | modifier | Lower draw rate, spread cost over time |
+| wide | modifier | Larger area, more matching things, higher cost |
+| narrow | modifier | One nearest thing, smaller area, less waste |
 
 Many more runes will be added. The rune system must be data driven (one definition per rune) so adding one is a data change, not a code change.
 
@@ -170,18 +174,13 @@ Many more runes will be added. The rune system must be data driven (one definiti
 
 - Vague spells take the broadest reading ("heat water" heats all nearby water). There are no misfires: a spell always does what it says.
 
-### 4.4 Heating worn metal
+### 4.4 No heating of worn metal
 
-- Metal needs little energy per degree, and jewelry is light, so heating what an enemy wears is far cheaper than heating the enemy. This is the efficient way to use heat.
-- Enemies wear metal items (necklaces, bracelets, buckles, gem settings), targeted with the `metal` rune.
-- Heating or cooling a worn item counts as heat aimed at the wearer's body: the elemental ward takes it first.
-- Whatever gets through drains the wearer once, when the spell lands. There is no burn over time.
+- Heating weapons and worn metal is out of the game. There is no `metal` rune and nobody wears targetable jewelry.
 
-### 4.5 The runed sword
+### 4.5 The sword
 
-- The player carries a sword carved with protection runes: small wards of its own against heat and cold, and against being moved or pulled. Its pommel gem pays for them, so an enemy trying to heat the sword drains the gem, not the wearer.
-- A strong enough spell can overpower runes and gem together; an empty gem leaves the sword open, and then heating it burns the wearer like any worn metal.
-- The sword's runes are not the wearer's wards: they add no ward weight.
+- The player carries a sword. It cannot be targeted by spells.
 - **Strike:** a physical action at close range (1.8 m). It costs a little body energy, hits like a thrown rock, and object wards stop it. It is the player's reason to cross the bridge.
 
 ### 4.6 Saved and custom spells

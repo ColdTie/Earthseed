@@ -39,7 +39,7 @@ export class Timeline {
         chip.append(pips);
         chip.addEventListener('click', () => this.onPick(id));
       } else if (c.knockedOut) {
-        chip.append(el('div', { class: 'tl-intent', text: c.knockedOut === 'offTile' ? 'off the edge' : 'collapsed' }));
+        chip.append(el('div', { class: 'tl-intent', text: c.knockedOut === 'offTile' ? 'off the edge' : c.knockedOut === 'fled' ? 'fled' : 'collapsed' }));
       }
       this.root.append(chip);
     }

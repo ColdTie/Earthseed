@@ -73,7 +73,7 @@ describe('enemy AI', () => {
   });
   it('prefers the cheaper of two moves that do the same', () => {
     const s = atWild();
-    const heat = scoreOptions(s, 'wild').filter((o) => o.action.type === 'cast' && o.action.runes.join() === 'heat,metal');
+    const heat = scoreOptions(s, 'wild').filter((o) => o.action.type === 'cast' && o.action.runes.join() === 'push' && o.action.params.aimAt === 'player');
     // All three powers do one hit; the scores must rank by cost when damage is equal or lower.
     expect(heat.length).toBeGreaterThan(0);
     expect(new Set(heat.map((o) => Math.round(o.score))).size).toBe(heat.length);

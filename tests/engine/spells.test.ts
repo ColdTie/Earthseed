@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeRegistry, RUNES } from '../../src/data/runes';
 import { TUNING } from '../../src/data/tuning';
-import { kj, lowLine, quickRecoveryRefund, step } from '../../src/engine';
+import { vael, lowLine, quickRecoveryRefund, step } from '../../src/engine';
 import { duel, find, ok, turnOf } from './helpers';
 
 const WITH_FOE = makeRegistry([...RUNES, { id: 'foe', type: 'target', word: 'foe', glyph: 'M12 4v16 M6 9h12', matches: ['caster'] }]);
@@ -37,7 +37,7 @@ describe('casting', () => {
     s = ok(s, { type: 'cast', casterId: 'p', runes: ['push', 'stone'], params: { power: 0.5, targetIds: ['rock'], aimAt: 'e' } });
     const v = 2 + (40 - 2) * 0.5;
     const loss = 0.5 * 10 * v * v * TUNING.hits.energyFactor;
-    expect(s.log.some((l) => l.text.includes(`E loses ${kj(loss)}`))).toBe(true);
+    expect(s.log.some((l) => l.text.includes(`E loses ${vael(loss)}`))).toBe(true);
   });
   it('air gets past an object ward and shoves the target', () => {
     let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'object', pool: 20_000 });

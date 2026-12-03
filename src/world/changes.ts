@@ -7,7 +7,7 @@ import type { Encounter, Vec2 } from '../engine/types';
 export type WorldChange =
   | { type: 'throw'; id: string; from: Vec2; to: Vec2 }
   | { type: 'fling'; id: string; speed: number }
-  | { type: 'lift'; id: string; height: number }
+  | { type: 'lift'; id: string; height: number; to?: Vec2 }
   | { type: 'drop'; id: string }
   | { type: 'slide'; id: string; from: Vec2; to: Vec2; plunged: boolean; walked: boolean }
   | { type: 'topple'; id: string; base: Vec2; to: Vec2 }
@@ -17,8 +17,7 @@ export type WorldChange =
   | { type: 'freeze'; id: string }
   | { type: 'thaw'; id: string }
   | { type: 'wardHit'; casterId: string; wardId: string }
-  | { type: 'wardBreak'; casterId: string; wardId: string }
-  | { type: 'heat'; id: string; temperature: number };
+  | { type: 'wardBreak'; casterId: string; wardId: string };
 
 const moved = (a: Vec2, b: Vec2) => a.x !== b.x || a.y !== b.y;
 
@@ -27,14 +26,12 @@ export function diffWorld(prev: Encounter, next: Encounter): WorldChange[] {
   for (const o of next.objects) {
     const p = prev.objects.find((x) => x.id === o.id);
     if (!p) continue;
-    if (o.wornBy) {
-      if (o.temperature !== p.temperature) out.push({ type: 'heat', id: o.id, temperature: o.temperature });
-      continue;
-    }
+    if (o.wornBy) continue;
+    const carried = o.height > p.height && moved(p.position, o.position);
     if (p.kind === 'tree' && o.kind === 'log') out.push({ type: 'topple', id: o.id, base: { ...p.position }, to: { ...o.position } });
-    else if (moved(p.position, o.position)) out.push({ type: 'throw', id: o.id, from: { ...p.position }, to: { ...o.position } });
+    else if (moved(p.position, o.position) && !carried) out.push({ type: 'throw', id: o.id, from: { ...p.position }, to: { ...o.position } });
     if (o.speed > p.speed) out.push({ type: 'fling', id: o.id, speed: o.speed });
-    if (o.height > p.height) out.push({ type: 'lift', id: o.id, height: o.height });
+    if (o.height > p.height) out.push({ type: 'lift', id: o.id, height: o.height, ...(carried ? { to: { ...o.position } } : {}) });
     if (p.height > 0 && o.height === 0) out.push({ type: 'drop', id: o.id });
     if (!p.burning && o.burning) out.push({ type: 'ignite', id: o.id });
     if (p.burning && !o.burning && !o.destroyed) out.push({ type: 'extinguish', id: o.id });

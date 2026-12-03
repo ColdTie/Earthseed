@@ -15,6 +15,8 @@ import { wardBudget } from './wards';
 import { reachableSamples } from './movement';
 import { distanceToPolyline } from './geometry';
 import { syncWorn } from './hazards';
+import { isBurning } from './fire';
+import { acrossRiver } from './villagers';
 import { next } from './rng';
 
 const AI = TUNING.ai;
@@ -71,11 +73,6 @@ export function listOptions(state: Encounter, me: Caster, profile: EnemyProfile)
     if (has('airPush')) {
       for (const power of AI.powers) out.push({ runes: ['push'], params: { power, aimAt: foe.id }, tag: 'airPush' });
     }
-    if (has('heatMetal')) {
-      for (const o of state.objects.filter((x) => x.wornBy === foe.id && x.kind === 'metal')) {
-        for (const power of AI.powers) out.push({ runes: ['heat', 'metal'], params: { power, targetIds: [o.id] }, tag: 'heatMetal' });
-      }
-    }
     if (has('toppleTree')) {
       for (const o of objects.filter((x) => x.fallLength && distance(x.position, foe.position) <= (x.fallLength ?? 0) + TUNING.world.toppleHitRadius)) {
         out.push({ runes: ['push', 'wood'], params: { power: 0.5, targetIds: [o.id], aimAt: foe.id }, tag: 'toppleTree' });
@@ -88,6 +85,21 @@ export function listOptions(state: Encounter, me: Caster, profile: EnemyProfile)
         }
       }
     }
+  }
+  // Goals of its own: trap the villagers.
+  const fleeing = state.villagers.filter((v) => v.status === 'walking' || v.status === 'waiting');
+  const needBridge = fleeing.some((v) => !acrossRiver(state, v.position));
+  if (has('burnBridge') && needBridge && state.river?.bridge) {
+    const bridge = objects.find((o) => o.id === state.river!.bridge!.id && !o.burning);
+    if (bridge) out.push({ runes: ['heat', 'wood'], params: { power: 1, targetIds: [bridge.id] }, tag: 'burnBridge' });
+  }
+  if (has('igniteGrass') && fleeing.length > 0) {
+    const near = (o: { position: Vec2 }) => Math.min(...fleeing.map((v) => distance(v.position, o.position)));
+    const grass = objects
+      .filter((o) => o.kind === 'grass' && !o.burning && near(o) <= AI.grassNear)
+      .sort((a, b) => near(a) - near(b))
+      .slice(0, 4);
+    for (const o of grass) out.push({ runes: ['heat', 'grass'], params: { power: 1, targetIds: [o.id] }, tag: 'igniteGrass' });
   }
   if (has('block')) {
     const covered = new Set(me.wards.filter((w) => !w.broken).map((w) => w.type));
@@ -129,6 +141,9 @@ export function scoreOptions(state: Encounter, casterId: string, registry: RuneR
       if (move) gain += AI.edgeBonus * (edgeDanger(state, move.to) - edgeDanger(state, move.from));
     }
     if (o.tag === 'block') gain += AI.blockValue;
+    gain += goalGain(state, o.tag, pv.ignites);
+    // Don't just repeat last turn's spell.
+    if (state.lastCast[casterId] === o.runes.join(' ') && gain > 0) gain *= 1 - AI.repeatPenalty;
     options.push({ action: { type: 'cast', casterId, runes: o.runes, params: o.params }, score: gain - net * profile.costWeight, protective });
   }
 
@@ -137,6 +152,22 @@ export function scoreOptions(state: Encounter, casterId: string, registry: RuneR
   }
   options.push({ action: { type: 'pass', casterId }, score: AI.waitValue, protective: true });
   return options;
+}
+
+/** Value of a move toward the raider's own goal: a burning bridge, grass alight near the villagers. */
+function goalGain(state: Encounter, tag: TemplateId, ignites: readonly string[]): number {
+  const fleeing = state.villagers.filter((v) => v.status === 'walking' || v.status === 'waiting');
+  if (fleeing.length === 0) return 0;
+  let gain = 0;
+  const bridgeId = state.river?.bridge?.id;
+  if (bridgeId && ignites.includes(bridgeId) && fleeing.some((v) => !acrossRiver(state, v.position))) gain += AI.bridgeValue;
+  if (tag === 'igniteGrass' || tag === 'burnBridge') {
+    for (const id of ignites) {
+      const o = state.objects.find((x) => x.id === id);
+      if (o?.kind === 'grass' && fleeing.some((v) => distance(v.position, o.position) <= AI.grassNear)) gain += AI.grassValue;
+    }
+  }
+  return gain;
 }
 
 /** Pick a move: the best, or one of those within the pick band of it (seeded). */
@@ -163,6 +194,17 @@ export function intentStillValid(state: Encounter, action: Action, registry: Run
   return true;
 }
 
+/** 1 inside a fire's reach, falling to 0 a little way beyond it. */
+export function fireDanger(state: Encounter, p: Vec2): number {
+  let worst = 0;
+  for (const o of state.objects) {
+    if (!isBurning(o)) continue;
+    const d = distance(o.position, p) - (o.radius ?? 0.5) - TUNING.world.fireReach;
+    worst = Math.max(worst, d <= 0 ? 1 : Math.max(0, 1 - d / AI.fireDanger));
+  }
+  return worst;
+}
+
 /** 0 far from the river, rising toward 1 at its bank (0 when the bridge or the bank is far). */
 export function riverDanger(state: Encounter, p: Vec2): number {
   const r = state.river;
@@ -173,7 +215,11 @@ export function riverDanger(state: Encounter, p: Vec2): number {
 
 /** Value of standing at `p` for this mage, ignoring what it will cast. */
 function placeValue(state: Encounter, me: Caster, profile: EnemyProfile, p: Vec2): number {
-  let v = -AI.safetyWeight * (edgeDanger(state, p) + riverDanger(state, p));
+  let v = -AI.safetyWeight * (edgeDanger(state, p) + riverDanger(state, p) + fireDanger(state, p));
+  if (profile.looksUp ?? true) {
+    const over = state.objects.some((o) => o.heldBy && o.heldBy !== me.id && o.height > 0 && distance(o.position, p) <= TUNING.reactions.dropRadius + 0.3);
+    if (over) v -= AI.dropDanger;
+  }
   const foes = state.casters.filter((c) => c.side !== me.side && !c.knockedOut);
   if (foes.length > 0) {
     const nearest = Math.min(...foes.map((f) => distance(f.position, p)));

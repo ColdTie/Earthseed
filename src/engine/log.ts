@@ -1,7 +1,12 @@
+import { TUNING } from '../data/tuning';
 import type { Encounter } from './types';
 
-export function kj(joules: number): string {
-  return `${(joules / 1000).toFixed(1)} kJ`;
+/** Energy for display, in vael (1 vael = 100 kJ). Joules stay internal; the math stays hidden. */
+export function vael(joules: number): string {
+  const v = joules / TUNING.display.joulesPerVael;
+  const a = Math.abs(v);
+  if (a > 0 && a < 0.01) return '<0.01 vael';
+  return `${a >= 10 ? v.toFixed(0) : a >= 1 ? v.toFixed(1) : v.toFixed(2)} vael`;
 }
 
 export function log(state: Encounter, actor: string | null, text: string): void {

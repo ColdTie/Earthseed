@@ -102,3 +102,27 @@ A small, playable scenario that proves the new loop is fun. It should include:
 - wards written as rules, with loopholes
 - free rune combinations, with new targets (air, fire) and modifiers (wide, narrow)
 - a goal other than knockout, such as getting villagers across the bridge or making the Wildcaster flee
+
+### Built (prototype v1)
+
+Playable at the start of the game. What's in:
+
+- **Fire** spreads through dry grass and wood at the end of each round (hidden roll, leaning with the wind). Burning grass turns to ash. A gust carries flames ahead of it.
+- **Smoke, steam and fog** block sight: you can't target anything inside or behind a cloud. Smoke rises downwind of burning wood. Boiling water raises steam. `cool air` makes fog. Clouds drift with the wind and thin away.
+- **The river** is split into strips. `cool water` on one strip freezes it into an ice crossing (about 25 vael). Thawing it drops whoever stands on it into the water. `lift water` raises a strip into a hanging wall of water that stops anything nearby from catching fire. Dropping it soaks, douses and lands on whoever is underneath.
+- **Wards as rules.** Each ward is shown as a sentence ("Nothing thrown at me may touch me."). The loophole: nothing is *thrown* when something held overhead is simply let go. Falling things pass every ward.
+- **New runes:** targets `air`, `fire`, `grass`; modifiers `wide`, `narrow`.
+- **Goal:** get 2 of 3 villagers across the river by the end of round 8. They walk on their own and wait rather than walk into fire. The Wildcaster raider burns the bridge and lights grass ahead of them. He flees once he drops below 60% energy.
+- **Energy in vael** everywhere in the UI (player 80 vael, raider 50).
+- **Open problems folded in:**
+  - Air push is weaker here (shoves at half strength).
+  - The round limit ends the fight.
+  - The AI is penalised for repeating its last spell.
+  - The river is now a tool: ice, walls of water, dropping water.
+- **Heating worn metal and weapons is removed** entirely (Steve's call).
+
+Verified by scripted runs (`tests/game/burningVillage.test.ts`). Doing nothing loses. Each of these wins:
+
+- hold river water over the bridge (0.3 vael);
+- put a bank of fog between the raider and the bridge (11 to 22 vael);
+- freeze an ice crossing once the bridge is burning (25 vael).
