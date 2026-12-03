@@ -65,11 +65,13 @@ describe('previewCast: what the ghost shows', () => {
     const off = previewCast(edge, 'p', ['push'], { power: 1, aimAt: 'e' });
     expect(off.ok && off.knockouts).toEqual([{ id: 'e', reason: 'offTile' }]);
   });
-  it('a throw moves the object to the victim', () => {
+  it('a throw moves the object to the victim, landing at their feet', () => {
     const s = turnOf(duel(), 'p');
     const pv = previewCast(s, 'p', ['push', 'stone'], { power: 0.5, targetIds: ['rock'], aimAt: 'e' });
     const move = pv.ok ? pv.moves.find((m) => m.id === 'rock') : undefined;
-    expect(move?.to).toEqual(find(s, 'e').position);
+    const e = find(s, 'e').position;
+    expect(Math.hypot(move!.to.x - e.x, move!.to.y - e.y)).toBeLessThan(1);
+    expect(move!.to).not.toEqual(e);
   });
   it('an unaimed throw is a fling', () => {
     const s = turnOf(duel(), 'p');

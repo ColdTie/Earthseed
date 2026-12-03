@@ -148,3 +148,15 @@ describe('overcasting and held spells', () => {
     expect(s.log.some((l) => l.text.includes('rebounds'))).toBe(true);
   });
 });
+
+describe('thrown things come to rest', () => {
+  it('a rock that hits a mage lands at their feet, on the side it came from, not inside them', () => {
+    let s = turnOf(duel(), 'p');
+    s = ok(s, { type: 'cast', casterId: 'p', runes: ['push', 'stone'], params: { power: 0.5, targetIds: ['rock'], aimAt: 'e' } });
+    const rock = s.objects.find((o) => o.id === 'rock')!;
+    const e = find(s, 'e');
+    const gap = Math.hypot(rock.position.x - e.position.x, rock.position.y - e.position.y);
+    expect(gap).toBeCloseTo(TUNING.movement.bodyRadius + (rock.radius ?? 0));
+    expect(rock.position.x).toBeLessThan(e.position.x);
+  });
+});

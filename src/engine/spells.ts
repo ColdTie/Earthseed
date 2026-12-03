@@ -153,7 +153,7 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
       o.heldBy = null;
       const victim = params.aimAt ? state.casters.find((c) => c.id === params.aimAt) : undefined;
       if (victim) {
-        o.position = { ...victim.position };
+        o.position = landBeside(o, victim.position);
         const through = hit(state, caster, victim, 'object', kineticCost(o.mass, value), `The ${name}`);
         if (o.kind === 'water') {
           if (through > 0) soak(state, victim);
@@ -316,6 +316,14 @@ function gust(state: Encounter, caster: Caster, at: Vec2, speed: number, scale: 
     const through = hit(state, caster, victim, 'air', airEnergy * TUNING.physics.airCoupling, 'a wall of air', false);
     shove(state, victim, caster.position, through, caster);
   }
+}
+
+/** Where a thrown thing comes to rest after hitting a mage: at their feet, on the side it came from, not inside them. */
+export function landBeside(o: Encounter['objects'][number], target: Vec2): Vec2 {
+  const gap = TUNING.movement.bodyRadius + (o.radius ?? 0);
+  const d = Math.hypot(o.position.x - target.x, o.position.y - target.y);
+  const dir = d > 1e-6 ? { x: (o.position.x - target.x) / d, y: (o.position.y - target.y) / d } : { x: 1, y: 0 };
+  return { x: target.x + dir.x * gap, y: target.y + dir.y * gap };
 }
 
 /** Soaked: wet through, wasteful and slow for a turn. */
