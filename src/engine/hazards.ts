@@ -2,6 +2,7 @@ import { TUNING } from '../data/tuning';
 import type { CastEvent, Caster, Encounter, Side, Vec2, WorldObject } from './types';
 import { distanceToPolyline, distanceToSegment, inRect, unit, type P2 } from './geometry';
 import { spend } from './energy';
+import { resolveHit, wardRule } from './wards';
 import { next } from './rng';
 import { vael, log } from './log';
 
@@ -194,12 +195,17 @@ export function startOfTurnHazards(state: Encounter, c: Caster): void {
     }
     const near = d <= (o.radius ?? 0.5) + W.fireReach;
     if (near || onTop) {
-      const lost = Math.min(c.energy, W.fireDamage);
-      spend(c, W.fireDamage);
+      // Fire beside or underfoot is a ground hit: ordinary heat wards let it through (their hole), a hearth ward does not.
+      const before = c.energy;
+      const out = resolveHit(c, ['heat', 'ground'], W.fireDamage);
+      for (const t of out.held) recordEvent(state, { type: 'ward', id: c.id, wardType: t, rule: wardRule(t), held: true });
+      spend(c, out.through);
+      const lost = before - c.energy;
       const igniter = state.casters.find((x) => x.id === o.ignitedBy);
-      addHarm(state, igniter?.side, c, lost);
-      recordEvent(state, { type: 'hit', id: c.id, energy: lost, ward: 0, broke: false });
-      log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${vael(W.fireDamage)}).`);
+      addHarm(state, igniter?.side, c, lost + out.absorbedByPool);
+      recordEvent(state, { type: 'hit', id: c.id, energy: lost, ward: out.absorbedByPool, broke: out.broken.length > 0 });
+      if (out.through <= 0) log(state, c.id, `The burning ${objectName(o)} licks at ${c.name}: "${wardRule(out.held[0]!).replace(/\.$/, '')}" holds.`);
+      else log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${vael(out.through)}).`);
     }
   }
 }

@@ -31,6 +31,7 @@ const LESSON_GOAL: GoalDef = { kind: 'draw', count: 2, text: 'Draw life from the
 const CROSSING: GoalDef = { kind: 'villagersCross', count: 3, safe: { x: -7.5, y: 4.5 }, text: 'Get the villagers across the river' };
 const ROUT: GoalDef = { kind: 'flee', casterId: 'wild', text: 'Make the Wildcaster flee' };
 const DUEL: GoalDef = { kind: 'knockout', text: 'Knock out both enemy mages' };
+const BINDING: GoalDef = { kind: 'knockout', text: 'Put down the Binder and his hedge mage' };
 
 /** The first prototype: three villagers trapped on the far bank, a Wildcaster and a hedge mage in the way. */
 export const BURNING_VILLAGE: ScenarioDef = {
@@ -129,7 +130,31 @@ export const THE_LESSON: ScenarioDef = {
   ],
 };
 
-export const SCENARIOS: readonly ScenarioDef[] = [THE_LESSON, BURNING_VILLAGE, DRIVE_OFF, THE_DUEL];
+/** Chapter 4 (spec 8.2 ward specialists): a Binder whose rules guard the ground and everything near him. */
+export const THE_BINDER: ScenarioDef = {
+  id: 'binder',
+  title: "The Binder's rules",
+  summary: 'A Binder comes down from the hills. His rules are longer than any you have read.',
+  brief: 'The Binder\u2019s wards cover more than his skin: fire at his feet will not touch him, and nothing standing near him answers your spells. Every rule still has a hole. Read them on the timeline.',
+  goal: BINDING,
+  rounds: 14,
+  setup: {
+    ...SAMPLE_ENCOUNTER,
+    goal: BINDING,
+    rounds: 14,
+    casters: SAMPLE_ENCOUNTER.casters.map((c) => (c.id === 'wild'
+      ? { id: 'binder', name: 'Binder', side: 'enemy' as const, stats: { stores: 6, fitness: 3, mind: 5 }, position: c.position, profile: 'binder', trueName: 'Ismer Vale', mindShield: 0.3 }
+      : c)),
+    objects: SAMPLE_ENCOUNTER.objects.map((o) => (o.wornBy === 'wild' ? { ...o, id: 'binder-chain', name: 'binding chain', wornBy: 'binder' } : o)),
+  },
+  prefight: SAMPLE_SCRIPT.prefight.filter((w) => w.casterId !== 'wild'),
+  story: [
+    'The man who walks down to the ford wears grey, and a chain wound twice around his wrist. Hesper sees him from the bridge and goes very still.\n\n"A Binder. They write their rules long. Fire at his feet will not reach him. Nothing near him will move for you."',
+    '"But a rule is a sentence, Wren, and every sentence ends somewhere. Read his on the timeline. Find where it stops."',
+  ],
+};
+
+export const SCENARIOS: readonly ScenarioDef[] = [THE_LESSON, BURNING_VILLAGE, DRIVE_OFF, THE_DUEL, THE_BINDER];
 
 /** The adventure with this id, or null. */
 export function scenarioById(id: string | null | undefined): ScenarioDef | null {

@@ -14,9 +14,11 @@ export type HitTag =
   | 'body' // lift, push, stop cast straight on the mage
   | 'air' // a gust
   | 'solid'
-  | 'liquid';
+  | 'liquid'
+  | 'ground' // fire underfoot or beside: what an ordinary heat ward lets through
+  | 'near'; // a spell on something near the mage, not on the mage (ward specialists, spec 8.2)
 
-export type WardType = 'thrown' | 'solid' | 'heat' | 'cold' | 'elemental' | 'body' | 'wind';
+export type WardType = 'thrown' | 'solid' | 'heat' | 'cold' | 'elemental' | 'body' | 'wind' | 'hearth' | 'keep';
 
 export interface WardDef {
   type: WardType;
@@ -31,6 +33,8 @@ export interface WardDef {
   weight: 'physical' | 'elemental';
   /** The hole, in words, for the ward panel. */
   holes: string;
+  /** A ward specialist's rule reaches past the body (spec 8.2): it guards things within this many metres. */
+  reach?: number;
 }
 
 export const WARDS: Record<WardType, WardDef> = {
@@ -46,7 +50,7 @@ export const WARDS: Record<WardType, WardDef> = {
   },
   heat: {
     type: 'heat', name: 'Heat ward', rule: 'No heat touches my skin.',
-    stops: ['heat'], except: [], weight: 'elemental',
+    stops: ['heat'], except: ['ground'], weight: 'elemental',
     holes: 'cold, fire underfoot, steam, smoke',
   },
   cold: {
@@ -56,7 +60,7 @@ export const WARDS: Record<WardType, WardDef> = {
   },
   elemental: {
     type: 'elemental', name: 'Elemental ward', rule: 'Neither heat nor cold touches my skin.',
-    stops: ['heat', 'cold'], except: [], weight: 'elemental',
+    stops: ['heat', 'cold'], except: ['ground'], weight: 'elemental',
     holes: 'fire underfoot, the ground, the air',
   },
   body: {
@@ -69,9 +73,20 @@ export const WARDS: Record<WardType, WardDef> = {
     stops: ['air'], except: [], weight: 'physical',
     holes: 'everything that is not air',
   },
+  // Ward specialists (spec 8.2): longer rules that also cover the ground and nearby things.
+  hearth: {
+    type: 'hearth', name: 'Hearth ward', rule: 'No heat touches me, nor the ground beneath me.',
+    stops: ['heat', 'ground'], except: [], weight: 'elemental',
+    holes: 'cold, the air, anything thrown or dropped',
+  },
+  keep: {
+    type: 'keep', name: 'Keeping ward', rule: 'No spell takes hold of what stands near me.',
+    stops: ['near'], except: [], weight: 'physical', reach: 3,
+    holes: 'the mage, things already flying, anything beyond arm\u2019s length and a step',
+  },
 };
 
-/** Every ward type, in the order the spell circle shows them. */
+/** The ward types the player can raise with `block`, in the order the spell circle shows them. Specialist rules are enemies' (for now). */
 export const WARD_TYPES: readonly WardType[] = ['thrown', 'solid', 'heat', 'cold', 'elemental', 'body', 'wind'];
 
 /** Whether a ward of this type stops a hit carrying these tags. */

@@ -185,6 +185,8 @@ export type CastEvent =
   | { type: 'ward'; id: string; wardType: WardType; rule: string; held: boolean }
   /** A hit spoken with the victim's true name: the wards did not answer. */
   | { type: 'named'; id: string }
+  /** A spell on this object was stopped by a ward specialist's rule (`by` holds the ward). */
+  | { type: 'kept'; id: string; by: string }
   | { type: 'drop'; id: string; onto: string | null }
   | { type: 'cloud'; id: string; kind: Cloud['kind'] }
   | { type: 'gust'; at: Vec2; dir: Vec2 }

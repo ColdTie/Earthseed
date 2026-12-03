@@ -38,6 +38,12 @@ export const CAMPAIGN: readonly ChapterDef[] = [
     blurb: 'At arm’s length, a mind can be fought as well as a body.',
     adventures: [{ id: 'duel', runes: [] }],
   },
+  {
+    id: 'ch4',
+    title: 'Chapter 4 · Longer rules',
+    blurb: 'A Binder comes down from the hills, with wards that guard the ground and everything near him.',
+    adventures: [{ id: 'binder', runes: [] }],
+  },
 ];
 
 /** Every adventure in campaign order. */

@@ -9,6 +9,7 @@ import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
 import { distance, kineticCost, liftCost, phaseAt, slideDistance, thermalCost } from './physics';
 import { resolveHit, resolveWards, wardRule, wardStops } from './wards';
+import { WARDS } from '../data/wards';
 import { article, vael, log, newId } from './log';
 import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
@@ -79,7 +80,7 @@ export function castSpell(
     if (refund > 0) log(state, caster.id, `Quick Recovery returns ${vael(refund)}.`);
   }
 
-  applyEffects(state, caster, spell, bound.targets, params, price, label);
+  applyEffects(state, caster, spell, guardNear(state, caster, bound.targets, price), params, price, label);
   syncWorn(state);
   const events = peekEvents(state).slice(mark);
   if (own) takeEvents(state);
@@ -488,6 +489,44 @@ function hit(state: Encounter, attacker: Caster | null, victim: Caster, tag: Hit
   }
   log(state, victim.id, `${what} hits ${victim.name}${parts.length ? `: ${parts.join(', ')}` : ''}.`);
   return out.through;
+}
+
+/**
+ * Ward specialists (spec 8.2): a rule with reach guards the things near its caster. Each guarded
+ * object's share of the spell (its physics, carried over the distance) meets the ward as a `near`
+ * hit; if the ward holds, the spell does not take hold of that object. The caster has paid anyway.
+ */
+function guardNear(state: Encounter, caster: Caster, targets: readonly Bound[], price: SpellPrice): Bound[] {
+  const out: Bound[] = [];
+  for (const t of targets) {
+    if (t.kind !== 'object' || t.object.wornBy) {
+      out.push(t);
+      continue;
+    }
+    const o = t.object;
+    const share = price.lines.filter((l) => l.targetId === o.id).reduce((sum, l) => sum + l.physics * l.distanceMult, 0);
+    let kept = false;
+    for (const owner of state.casters) {
+      if (owner.side === caster.side || owner.knockedOut) continue;
+      const wards = owner.wards.filter((w) => {
+        const reach = WARDS[w.type].reach;
+        return !w.broken && reach !== undefined && distance(owner.position, o.position) <= reach + (o.radius ?? 0);
+      });
+      if (wards.length === 0) continue;
+      const res = resolveWards(wards, owner, 'near', share);
+      for (const type of res.held) recordEvent(state, { type: 'ward', id: owner.id, wardType: type, rule: wardRule(type), held: true });
+      addHarm(state, caster.side, owner, res.absorbedByPool + res.paidBySource);
+      if (res.through <= 0) {
+        kept = true;
+        recordEvent(state, { type: 'kept', id: o.id, by: owner.id });
+        log(state, owner.id, `"${wardRule(res.held[0]!).replace(/\.$/, '')}" holds (${vael(res.absorbedByPool + res.paidBySource)}): the ${objectName(o)} does not answer.`);
+        break;
+      }
+      log(state, owner.id, `${owner.name}'s keeping ward breaks: the ${objectName(o)} answers.`);
+    }
+    if (!kept) out.push(t);
+  }
+  return out;
 }
 
 /** Hit tags a true name speaks past: spells cast at the body itself. */

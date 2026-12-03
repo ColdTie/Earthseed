@@ -56,4 +56,23 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
       'keeps as far from the trees as the tile allows.',
     ],
   },
+  /** A ward specialist (spec 8.2): long rules, a strong mind, and no running. */
+  binder: {
+    id: 'binder',
+    costWeight: 0.8,
+    safety: 0.05,
+    templates: ['throwStone', 'airPush', 'heatMetal', 'burnWood', 'douseFire', 'coolFire', 'block', 'release', 'wait'],
+    range: 'far',
+    wards: [
+      { type: 'keep', share: 0.5 },
+      { type: 'hearth', share: 0.4 },
+    ],
+    flees: false,
+    duelShare: 0.25,
+    confusion: [
+      'narrows his eyes: "So the old woman taught someone after all."',
+      'says, very quietly: "The Order will want to know your name."',
+      'begins a binding under his breath and does not finish it.',
+    ],
+  },
 };

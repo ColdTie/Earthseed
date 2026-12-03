@@ -15,15 +15,15 @@ export function debtTier(debt: number): DebtTier {
 
 export const ENDINGS: Record<DebtTier, readonly string[]> = {
   clean: [
-    'The Wildcaster is carried off the bridge by his own hedge mage, swearing. The villagers come down to the bank one at a time, then all at once.',
+    'The last of them goes down at the ford, and the valley is quiet. The villagers come down to the bank one at a time, then all at once.',
     'Hesper finds you by the pines. She looks at the trees a long while, every one of them green, and then at you.\n\n"Good," she says. That is all. It is enough.',
   ],
   stained: [
-    'The Wildcaster is carried off the bridge by his own hedge mage, swearing. The villagers come down to the bank one at a time, then all at once.',
+    'The last of them goes down at the ford, and the valley is quiet. The villagers come down to the bank one at a time, then all at once.',
     'Hesper finds you by the pines. Some stand green. Some stand grey, and the villagers walk around those without knowing why.\n\n"It is a purse," she says. "It is not your purse. Remember the count." You do. You always will.',
   ],
   hollow: [
-    'The Wildcaster is carried off the bridge by his own hedge mage, swearing. The villagers come down to the bank, slowly, and stop at the treeline.',
+    'The last of them goes down at the ford, and the valley is quiet. The villagers come down to the bank, slowly, and stop at the treeline.',
     'There are more grey trunks than green now, and the grass between the houses is straw. Hesper does not come to find you.\n\nYou know what the forest knows. The valley is safe. It is also quieter than it was, and that is yours.',
   ],
 };

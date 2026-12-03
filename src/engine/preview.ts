@@ -48,6 +48,8 @@ export type CastPreview =
       draw: { id: string; amount: number; deathChance: number } | null;
       /** Mages hit by their true name: their wards did not answer (spec 6.3). */
       named: string[];
+      /** Objects a ward specialist's rule kept from the spell (spec 8.2). */
+      kept: string[];
     }
   | { ok: false; error: string };
 
@@ -131,6 +133,7 @@ export function previewCast(
     holds,
     draw,
     named: [...new Set(res.events.flatMap((e) => (e.type === 'named' ? [e.id] : [])))],
+    kept: res.events.flatMap((e) => (e.type === 'kept' ? [e.id] : [])),
     clouds,
     wind,
     energies,
