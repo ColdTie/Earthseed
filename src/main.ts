@@ -13,6 +13,7 @@ import { groundPoint, projectCandidates } from './render/picker';
 import { MoveGuide } from './render/moveGuide';
 import { Floaters } from './render/floaters';
 import { moveReach } from './engine';
+import { describeThing } from './ui/inspect';
 import { pickAt } from './ui/picking';
 import './ui/styles.css';
 import { buildTerrain, surfaceHeight } from './world/layout';
@@ -96,6 +97,13 @@ async function start(): Promise<void> {
     const t = hud.targetingView;
     return t.active ? projectCandidates(view, rig.camera, renderer.domElement, t.targets, t.aims) : [];
   };
+  /** Every mage and visible object, for the hover card. Grass only once it burns, so it doesn't crowd the rest. */
+  const thingsOnScreen = () => {
+    const s = session.state;
+    const objects = s.objects.filter((o) => !o.wornBy && !o.destroyed && (o.kind !== 'grass' || !!o.burning)).map((o) => o.id);
+    const mages = s.casters.map((c) => c.id);
+    return projectCandidates(view, rig.camera, renderer.domElement, objects, mages);
+  };
   renderer.domElement.addEventListener('click', (e) => {
     if (hud.scryPanel.open) {
       const foes = session.state.casters.filter((c) => c.side !== session.player.side && !c.knockedOut).map((c) => c.id);
@@ -142,6 +150,17 @@ async function start(): Promise<void> {
     }
     hud.hover(null, null);
     hover = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
+    // Over a thing: say what it is and its state (no spell being built).
+    const thing = pickAt(thingsOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx)[0]?.id ?? null;
+    const card = thing ? describeThing(session.state, thing, session.playerId) : null;
+    if (card) {
+      tip.style.display = 'block';
+      tip.className = 'move-tip spell-tip';
+      tip.textContent = card;
+      tip.style.left = `${e.clientX + 16}px`;
+      tip.style.top = `${e.clientY + 14}px`;
+      return;
+    }
     if (!hover) {
       tip.style.display = 'none';
       return;

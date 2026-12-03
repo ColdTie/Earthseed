@@ -101,4 +101,4 @@ See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the 
 - Thrown things can be aimed at any spot (`at`), not just a mage. They reach v²/g and fall short otherwise. Thrown water douses fire where it lands, then flows home.
 - Casting is now a guided flow: verb → what → where → cast. The guide panel and the mouse tooltip preview the outcome for the spot under the mouse.
 - Fixed from the playtest: the ice route (a frozen strip is now a bank-to-bank band, and villagers on a crossing keep going instead of turning back), villagers spread out at a crossing, they walk around mages, and a villager stopped partway shows "waiting". The lift aim works now that the slider no longer covers the map. Hovering previews where a lifted thing will hang.
-- Next idea from the report: a hover card on any object (name, temperature, burning) while no spell is being built.
+- Hover card: with no spell being built, pointing at a mage or object shows its state (temperature, burning, held, wards). Enemy energy stays hidden for scrying.
