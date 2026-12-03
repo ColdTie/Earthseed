@@ -32,7 +32,7 @@ describe('GameSession', () => {
   });
   it('an untargeted push needs an aim, and the aim reaches the engine', () => {
     const s = new GameSession();
-    expect(s.cast(['push'], { power: 1 })).toEqual({ ok: false, error: 'Pushing the air needs something to aim at.' });
+    expect(s.cast(['push'], { power: 1 })).toEqual({ ok: false, error: 'Pushing the air needs somewhere to aim.' });
     const before = s.state.casters.find((c) => c.id === 'wild')!.position.x;
     expect(s.cast(['push'], { power: 1, aimAt: 'wild' }).ok).toBe(true);
     expect(s.state.casters.find((c) => c.id === 'wild')!.position.x).toBeGreaterThan(before);

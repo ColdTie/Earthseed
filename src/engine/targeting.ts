@@ -3,7 +3,8 @@ import { RUNE_REGISTRY, type RuneRegistry, type TargetRune } from '../data/runes
 import type { Encounter, VerbRune } from './types';
 import { nextAllowed } from './parser';
 import { distance } from './physics';
-import { canAffect } from './binding';
+import { canAffect, runeMatches } from './binding';
+import { canSee } from './world';
 
 export interface TargetCandidate {
   id: string;
@@ -15,13 +16,15 @@ export interface TargetCandidate {
 export interface Candidates {
   /** Things the spell can act on (glow teal). */
   targets: TargetCandidate[];
-  /** Mages a throw, a lift or an air push can be aimed at (glow amber). */
+  /** Mages and objects a throw, a lift, a gust or a fog bank can be aimed at (glow amber). */
   aims: string[];
-  /** An untargeted air push must be aimed before it can be cast. */
+  /** The spell must be aimed (at a mage, an object or a point on the ground) before it can be cast. */
   needsAim: boolean;
+  /** A click on the ground sets the aim point. */
+  groundAim: boolean;
 }
 
-const NONE: Candidates = { targets: [], aims: [], needsAim: false };
+const NONE: Candidates = { targets: [], aims: [], needsAim: false, groundAim: false };
 
 /**
  * What the player can click for the spell being built. Targets come from the
@@ -43,28 +46,35 @@ export function targetCandidates(
   const chosen = defs.find((d): d is TargetRune => d?.type === 'target') ?? null;
   const open = chosen ? [] : nextAllowed(runes, registry).map((id) => registry.get(id)).filter((r): r is TargetRune => r?.type === 'target');
   const targetRunes = chosen ? [chosen] : open;
+  const airTarget = chosen?.matches.includes('air') ?? false;
 
   const range = TUNING.distance.maxRange;
   const inRange = (p: { x: number; y: number }) => distance(caster.position, p) <= range;
   const targets: TargetCandidate[] = [];
-  for (const rune of targetRunes) {
-    for (const o of state.objects) {
-      if (rune.matches.includes(o.kind) && canAffect(o, casterId, verbs) && inRange(o.position) && !targets.some((t) => t.id === o.id)) {
-        targets.push({ id: o.id, kind: 'object', runeId: rune.id });
+  if (!airTarget) {
+    for (const rune of targetRunes) {
+      if (rune.matches.includes('air')) continue; // the air is aimed, not clicked
+      for (const o of state.objects) {
+        if (runeMatches(rune.matches, o) && canAffect(o, casterId, verbs) && inRange(o.position) && !targets.some((t) => t.id === o.id)) {
+          targets.push({ id: o.id, kind: 'object', runeId: rune.id });
+        }
       }
-    }
-    if (rune.matches.includes('caster')) {
-      for (const c of state.casters) {
-        if (c.id !== casterId && c.knockedOut === null && inRange(c.position)) targets.push({ id: c.id, kind: 'caster', runeId: rune.id });
+      if (rune.matches.includes('caster')) {
+        for (const c of state.casters) {
+          if (c.id !== casterId && c.knockedOut === null && inRange(c.position) && canSee(state, caster, c)) targets.push({ id: c.id, kind: 'caster', runeId: rune.id });
+        }
       }
     }
   }
 
   const airPush = !chosen && verbs.some((v) => v.noTarget === 'air');
   const throws = verbs.some((v) => v.costModel === 'kinetic' || v.costModel === 'lift');
-  const aims = throws || airPush
-    ? state.casters.filter((c) => c.side !== caster.side && c.knockedOut === null).map((c) => c.id)
-    : [];
-  // An air push only exists while no target rune is chosen and no target is clicked.
-  return { targets, aims, needsAim: airPush && verbs.every((v) => v.targets !== 'required') };
+  const aimable = throws || airPush || airTarget;
+  const foes = aimable ? state.casters.filter((c) => c.side !== caster.side && c.knockedOut === null && canSee(state, caster, c)).map((c) => c.id) : [];
+  // Thrown things and water can also be aimed at what is burning, to douse it or feed it.
+  const fires = throws && !airTarget ? state.objects.filter((o) => o.burning && !o.destroyed && inRange(o.position)).map((o) => o.id) : [];
+  const aims = [...foes, ...fires];
+  // An untargeted air push and any spell on the air must be aimed; so must a thrown thing, at a mage, an object or the ground.
+  const needsAim = (airPush && verbs.every((v) => v.targets !== 'required')) || airTarget;
+  return { targets, aims, needsAim, groundAim: aimable };
 }

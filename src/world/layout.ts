@@ -149,8 +149,17 @@ export function surfaceHeight(arena: ArenaDef, t: Terrain, p: Point): number {
 
 // ── Engine bridge ──────────────────────────────────────────────────────────
 
-/** Arena props as engine world objects (puddles included; decoration excluded). */
-export function arenaObjects(arena: ArenaDef): Omit<WorldObject, 'height' | 'speed' | 'heldBy'>[] {
+type ObjectSetup = Omit<WorldObject, 'height' | 'speed' | 'heldBy'>;
+
+/**
+ * Everything the engine can act on: props (puddles included), the houses, the grass
+ * and the river in strips. Decoration (live pines, the path) is left out.
+ */
+export function arenaObjects(arena: ArenaDef): ObjectSetup[] {
+  return [...propObjects(arena), ...houseObjects(arena), ...grassObjects(arena), ...riverStrips(arena)];
+}
+
+export function propObjects(arena: ArenaDef): ObjectSetup[] {
   return arena.props.map((p) => ({
     id: p.id,
     name: p.name,
@@ -163,6 +172,65 @@ export function arenaObjects(arena: ArenaDef): Omit<WorldObject, 'height' | 'spe
     ...(p.shape === 'bridge' ? { fixed: true } : {}),
     ...(p.shape === 'deadTree' ? { fallLength: p.size } : {}),
   }));
+}
+
+/** Houses are fixed, flammable, and heavy: they can only burn. */
+export function houseObjects(arena: ArenaDef): ObjectSetup[] {
+  return arena.houses.map((h) => ({
+    id: h.id,
+    name: 'stone house',
+    kind: 'house',
+    material: 'timber',
+    mass: Math.round(h.width * h.depth * 120),
+    temperature: 12,
+    position: { ...h.position },
+    radius: Math.max(h.width, h.depth) / 2,
+    fixed: true,
+  }));
+}
+
+/** Dry grass patches: light, fixed, and the first thing a fire walks along. */
+export function grassObjects(arena: ArenaDef): ObjectSetup[] {
+  return arena.grass.map((g) => ({
+    id: g.id,
+    name: 'dry grass',
+    kind: 'grass',
+    material: 'grass',
+    mass: Math.round(Math.PI * g.radius * g.radius * 0.4 * 10) / 10,
+    temperature: 12,
+    position: { ...g.position },
+    radius: g.radius,
+    fixed: true,
+  }));
+}
+
+/** The river as strips along its centre line: each is the skin of water a spell can freeze, lift or hold. */
+export function riverStrips(arena: ArenaDef): ObjectSetup[] {
+  const W = TUNING.world;
+  const pts = arena.river.points;
+  const out: ObjectSetup[] = [];
+  let carry = W.riverStripSpacing / 2;
+  let k = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    let d = carry;
+    while (d <= len) {
+      const t = d / len;
+      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      if (isOnTile(arena, p, W.riverStripRadius * 0.5)) {
+        k += 1;
+        out.push({
+          id: `river-${k}`, name: 'river strip', kind: 'water', material: 'water', mass: W.riverStripMass, temperature: 8,
+          position: p, radius: W.riverStripRadius, river: true,
+        });
+      }
+      d += W.riverStripSpacing;
+    }
+    carry = d - len;
+  }
+  return out;
 }
 
 /** Footprint radius of a prop on the ground. */
@@ -214,6 +282,17 @@ export function validateArena(arena: ArenaDef): string[] {
     if (!isOnTile(arena, p, 0.5)) problems.push(`Start ${id} is off the tile.`);
     if (isInChannel(arena, p)) problems.push(`Start ${id} is in the river.`);
     if (arena.houses.some((h) => isInHouse(h, p, 0.4))) problems.push(`Start ${id} is inside a house.`);
+  }
+  for (const g of arena.grass) {
+    if (ids.has(g.id)) problems.push(`Duplicate id ${g.id}.`);
+    ids.add(g.id);
+    if (!isOnTile(arena, g.position, g.radius)) problems.push(`${g.id} is off the tile.`);
+    if (isInChannel(arena, g.position, g.radius * 0.5)) problems.push(`${g.id} is in the river.`);
+    if (arena.houses.some((h) => isInHouse(h, g.position, g.radius * 0.5))) problems.push(`${g.id} is inside a house.`);
+  }
+  for (const h of arena.houses) {
+    if (ids.has(h.id)) problems.push(`Duplicate id ${h.id}.`);
+    ids.add(h.id);
   }
   for (const [n, tree] of arena.trees.entries()) {
     if (!isOnTile(arena, tree.position, 0.3)) problems.push(`Tree ${n} is off the tile.`);

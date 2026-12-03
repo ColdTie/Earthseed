@@ -6,6 +6,7 @@ import { TUNING } from '../data/tuning';
 import type { Caster, Encounter, Vec2 } from './types';
 import { inRotatedRect } from './geometry';
 import { inRiver, isFrozen } from './hazards';
+import { isHotPlate } from './world';
 import { distance } from './physics';
 import { isOffTile } from './knockout';
 
@@ -27,6 +28,7 @@ export function blockedAt(state: Encounter, p: Vec2, moverId: string): string | 
     if (inRotatedRect(p, o.center, o.halfX, o.halfY, o.rotation, r)) return 'a house';
   }
   for (const o of state.objects) {
+    if (isHotPlate(o) && distance(p, o.position) < (o.radius ?? 0.3) + r) return `the hot ${o.name ?? o.id}`;
     if (o.destroyed || o.wornBy || o.fixed || o.kind === 'water') continue;
     const solid = o.mass >= M.blockingMass || o.kind === 'tree' || o.kind === 'log';
     if (!solid) continue;
@@ -52,7 +54,8 @@ export function canWalk(state: Encounter, caster: Caster, to: Vec2): WalkCheck {
     const why = blockedAt(state, p, caster.id);
     if (why) return { ok: false, reason: `blocked by ${why}` };
   }
-  const ice = state.objects.find((o) => isFrozen(o) && !o.wornBy && distance(o.position, to) <= (o.radius ?? 0));
+  // A frozen puddle is a slide hazard you can't stop on; a frozen river strip is a crossing.
+  const ice = state.objects.find((o) => isFrozen(o) && !o.wornBy && !o.river && distance(o.position, to) <= (o.radius ?? 0));
   if (ice) return { ok: false, reason: "can't stop on ice" };
   return { ok: true };
 }

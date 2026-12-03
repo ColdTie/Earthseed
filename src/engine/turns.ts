@@ -9,6 +9,7 @@ import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, encounterResult, energyShare } from './knockout';
 import { article, vael, log, newId } from './log';
 import { beginEvents, endOfRoundBurn, startOfTurnHazards, syncWorn, takeEvents } from './hazards';
+import { driftClouds, smokeFromFires, spreadFires } from './world';
 import { canScry, forgetIntent, scry } from './scry';
 import { canWalk } from './movement';
 import { intentStillValid, planMove, planPosition } from './ai';
@@ -117,6 +118,8 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     turnStart: null,
     harm: { player: 0, enemy: 0 },
     events: [],
+    clouds: [],
+    wind: null,
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
   };
   syncWorn(state);
@@ -284,6 +287,9 @@ function startTurnOrSkip(state: Encounter): void {
   for (let guard = 0; guard < 1000 && state.phase === 'combat'; guard++) {
     if (state.turnIndex >= state.order.length) {
       endOfRoundBurn(state);
+      spreadFires(state);
+      smokeFromFires(state);
+      driftClouds(state);
       settle(state);
       if (state.phase !== 'combat') return;
       endRound(state);

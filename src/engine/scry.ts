@@ -4,6 +4,7 @@ import { guard } from './passives';
 import { spend } from './energy';
 import { next } from './rng';
 import { vael, log } from './log';
+import { canSee } from './world';
 
 export const LAYERS = ['wards', 'energy', 'intent', 'stats'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -25,6 +26,8 @@ export function canScry(state: Encounter, observerId: string, targetId: string):
   const t = state.casters.find((c) => c.id === targetId);
   if (!t) return `Unknown mage ${targetId}.`;
   if (t.knockedOut) return `${t.name} is down.`;
+  const me = state.casters.find((c) => c.id === observerId);
+  if (me && !canSee(state, me, t)) return `You cannot see ${t.name} through the ${describeCover(state, me, t)}.`;
   const s = state.scried;
   if (s && s.round === state.round && s.turnIndex === state.turnIndex) return 'You have already scried this turn.';
   return null;
@@ -52,6 +55,12 @@ export function scry(state: Encounter, observer: Caster, targetId: string, spend
   const what = layers === 0 ? 'nothing' : LAYERS.slice(0, layers).join(', ');
   log(state, observer.id, `${observer.name} scries ${target.name} (${vael(spendJ)}) and learns ${what}.`);
   return layers;
+}
+
+function describeCover(state: Encounter, a: Caster, b: Caster): string {
+  const mid = { x: (a.position.x + b.position.x) / 2, y: (a.position.y + b.position.y) / 2 };
+  const near = [...state.clouds].sort((p, q) => Math.hypot(p.position.x - mid.x, p.position.y - mid.y) - Math.hypot(q.position.x - mid.x, q.position.y - mid.y))[0];
+  return near?.kind ?? 'haze';
 }
 
 /** Layers the observer currently knows about the target, with expiry applied. */

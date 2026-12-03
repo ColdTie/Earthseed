@@ -10,6 +10,8 @@ export interface Material {
   ignitionPoint?: number;
   /** Mass (kg) of the spot that must be heated to set it alight. */
   ignitionMass?: number;
+  /** Rounds it burns before it is gone (default: TUNING.world.fireRounds). */
+  burnRounds?: number;
 }
 
 export const MATERIALS: Record<string, Material> = {
@@ -54,6 +56,36 @@ export const MATERIALS: Record<string, Material> = {
     boilPoint: 2162,
     latentFusion: 105_000,
     latentVaporization: 2_390_000,
+  },
+  timber: {
+    id: 'timber', // house beams and thatch: catches like wood, burns long
+    specificHeat: { solid: 1700, liquid: 1700, gas: 1700 },
+    meltPoint: 10_000,
+    boilPoint: 20_000,
+    latentFusion: 0,
+    latentVaporization: 0,
+    ignitionPoint: 260,
+    ignitionMass: 0.5,
+    burnRounds: 5,
+  },
+  grass: {
+    id: 'grass', // dry grass: catches from almost nothing and is gone in a round or two
+    specificHeat: { solid: 1700, liquid: 1700, gas: 1700 },
+    meltPoint: 10_000,
+    boilPoint: 20_000,
+    latentFusion: 0,
+    latentVaporization: 0,
+    ignitionPoint: 230,
+    ignitionMass: 0.05,
+    burnRounds: 2,
+  },
+  air: {
+    id: 'air',
+    specificHeat: { solid: 1005, liquid: 1005, gas: 1005 },
+    meltPoint: -1000,
+    boilPoint: -900,
+    latentFusion: 0,
+    latentVaporization: 0,
   },
   flesh: {
     id: 'flesh',

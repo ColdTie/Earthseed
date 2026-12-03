@@ -17,6 +17,7 @@ const CANDS: Candidates = {
   ],
   aims: ['wild', 'add'],
   needsAim: true,
+  groundAim: true,
 };
 
 describe('targeting clicks', () => {

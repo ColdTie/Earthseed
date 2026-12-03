@@ -16,6 +16,7 @@ import { reachableSamples } from './movement';
 import { distanceToPolyline } from './geometry';
 import { syncWorn } from './hazards';
 import { next } from './rng';
+import { canSee } from './world';
 
 const AI = TUNING.ai;
 
@@ -55,7 +56,8 @@ export function edgeDanger(state: Encounter, p: Vec2): number {
 
 /** Every move the profile allows, filled in with real targets and power levels. */
 export function listOptions(state: Encounter, me: Caster, profile: EnemyProfile): { runes: string[]; params: CastParams; tag: TemplateId }[] {
-  const foes = state.casters.filter((c) => c.side !== me.side && !c.knockedOut);
+  // Smoke, steam and fog break line of sight: no aiming at what it cannot see.
+  const foes = state.casters.filter((c) => c.side !== me.side && !c.knockedOut && canSee(state, me, c));
   const out: { runes: string[]; params: CastParams; tag: TemplateId }[] = [];
   const range = TUNING.distance.maxRange;
   const objects = state.objects.filter((o) => !o.destroyed && distance(me.position, o.position) <= range);

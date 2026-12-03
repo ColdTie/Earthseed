@@ -1,6 +1,6 @@
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { TUNING } from '../data/tuning';
-import type { CastParams, Encounter, KnockoutReason, Vec2 } from './types';
+import type { CastParams, Cloud, Encounter, KnockoutReason, Vec2 } from './types';
 import type { SpellPrice } from './cost';
 import { castSpell } from './spells';
 import { isDrained } from './energy';
@@ -33,6 +33,14 @@ export type CastPreview =
       energies: Record<string, number>;
       /** Ward strength each mage loses. */
       wardLoss: Record<string, number>;
+      /** Everything the spell will touch: a vague spell names the lot. */
+      touches: string[];
+      /** Things the cast sets alight, and fires it puts out. */
+      ignites: string[];
+      douses: string[];
+      /** Clouds the cast raises (steam, fog), and whether it sets the wind. */
+      clouds: { id: string; kind: Cloud['kind'] }[];
+      wind: boolean;
     }
   | { ok: false; error: string };
 
@@ -94,8 +102,18 @@ export function previewCast(
     const after = c.wards.filter((w) => was.wards.some((x) => x.id === w.id)).reduce((sum, w) => sum + (w.broken ? 0 : w.pool), 0);
     wardLoss[c.id] = Math.max(0, before - after);
   }
+  const touches = [...new Set(res.price.lines.map((l) => l.targetId).filter((id): id is string => id !== null))];
+  const ignites = res.events.filter((e) => e.type === 'ignite').map((e) => e.id);
+  const douses = res.events.filter((e) => e.type === 'douse').map((e) => e.id);
+  const clouds = res.events.flatMap((e) => (e.type === 'cloud' ? [{ id: e.id, kind: e.kind }] : []));
+  const wind = res.events.some((e) => e.type === 'gust');
   return {
     ok: true,
+    touches,
+    ignites,
+    douses,
+    clouds,
+    wind,
     energies,
     wardLoss,
     plunges,

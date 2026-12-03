@@ -36,7 +36,7 @@ export class Hud {
   private message = '';
   private power: number = TUNING.ui.defaultPower;
   private targeting: Targeting = NO_TARGETING;
-  private cands: Candidates = { targets: [], aims: [], needsAim: false };
+  private cands: Candidates = { targets: [], aims: [], needsAim: false, groundAim: false };
   private readonly slider = new PowerSlider((p) => {
     this.power = p;
     this.refresh();

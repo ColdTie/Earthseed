@@ -31,10 +31,20 @@ export const VILLAGE: ArenaDef = {
     width: 1.3,
   },
   houses: [
-    { position: { x: -9.2, y: -4.8 }, width: 3.2, depth: 2.6, height: 1.8, rotation: 0.15 },
-    { position: { x: -9.0, y: 4.6 }, width: 2.8, depth: 2.4, height: 1.6, rotation: -0.2 },
-    { position: { x: 9.0, y: 4.8 }, width: 3.0, depth: 2.6, height: 1.7, rotation: 0.25 },
-    { position: { x: 9.6, y: -4.6 }, width: 2.6, depth: 2.4, height: 1.6, rotation: -0.1 },
+    { id: 'house-sw', position: { x: -9.2, y: -4.8 }, width: 3.2, depth: 2.6, height: 1.8, rotation: 0.15 },
+    { id: 'house-nw', position: { x: -9.0, y: 4.6 }, width: 2.8, depth: 2.4, height: 1.6, rotation: -0.2 },
+    { id: 'house-ne', position: { x: 9.0, y: 4.8 }, width: 3.0, depth: 2.6, height: 1.7, rotation: 0.25 },
+    { id: 'house-se', position: { x: 9.6, y: -4.6 }, width: 2.6, depth: 2.4, height: 1.6, rotation: -0.1 },
+  ],
+  // Dry grass runs from the east bank past the woodpile to the houses: fire can walk it.
+  grass: [
+    { id: 'grass-1', position: { x: 3.2, y: 2.4 }, radius: 0.9 },
+    { id: 'grass-2', position: { x: 4.9, y: 3.6 }, radius: 0.9 },
+    { id: 'grass-3', position: { x: 7.3, y: 3.3 }, radius: 0.8 },
+    { id: 'grass-4', position: { x: 4.4, y: -2.9 }, radius: 0.8 },
+    { id: 'grass-5', position: { x: 7.0, y: -3.6 }, radius: 0.9 },
+    { id: 'grass-6', position: { x: -4.2, y: 3.4 }, radius: 0.8 },
+    { id: 'grass-7', position: { x: -7.0, y: -3.8 }, radius: 0.8 },
   ],
   trees: [
     { type: 'pine', position: { x: -11, y: -7.2 }, height: 3.1 },

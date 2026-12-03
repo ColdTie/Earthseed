@@ -27,8 +27,8 @@ describe('targetCandidates', () => {
     expect(c.needsAim).toBe(false);
   });
   it('after block, or nothing: no candidates', () => {
-    expect(targetCandidates(s, 'p', ['block'])).toEqual({ targets: [], aims: [], needsAim: false });
-    expect(targetCandidates(s, 'p', [])).toEqual({ targets: [], aims: [], needsAim: false });
+    expect(targetCandidates(s, 'p', ['block'])).toEqual({ targets: [], aims: [], needsAim: false, groundAim: false });
+    expect(targetCandidates(s, 'p', [])).toEqual({ targets: [], aims: [], needsAim: false, groundAim: false });
     expect(targetCandidates(s, 'nobody', ['push']).targets).toEqual([]);
   });
   it('leaves out things out of range and knocked-out mages', () => {

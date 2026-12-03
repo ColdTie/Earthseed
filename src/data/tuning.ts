@@ -137,8 +137,8 @@ export const TUNING = {
   ui: {
     defaultPower: 0.5, // until the power slider (Milestone 4)
     ringRadius: 150, // SVG units in a 400×400 circle
-    runeRadius: 24,
-    groupGapDeg: 22, // gap between verb, target and modifier arcs
+    runeRadius: 22,
+    groupGapDeg: 16, // gap between verb, target and modifier arcs
     flickerHz: 3, // cost preview and Drained glow flicker
     glowMin: 0.15,
     glowMax: 1.6,
@@ -176,6 +176,40 @@ export const TUNING = {
     riverScrambleMargin: 0.4, // m past the near bank when you scramble out
     soakedTurns: 1,
     soakedWaste: 1.0, // added to the waste multiplier while Soaked
+    // Fire spread (spec 9.1): at the end of each round every fire rolls to jump to what can burn nearby.
+    fireSpreadChance: 0.45, // base chance per neighbour per round
+    fireSpreadReach: 1.6, // m between footprints
+    fireDownwind: 0.9, // chance multiplier gained straight downwind (and lost straight upwind)
+    fireSteerReach: 3.5, // m: how far "push fire" can make flames leap
+    // Clouds block sight and drift with the wind.
+    smokeRadius: 1.3,
+    smokeRounds: 2,
+    steamRadius: 1.0, // plus steamPerKg × √kg
+    steamPerKg: 0.3,
+    steamRounds: 2,
+    fogRadius: 2.0,
+    fogRounds: 3,
+    fogSlowlyRounds: 2, // extra rounds a fog made "slowly" lingers
+    fogCoolDelta: 8, // °C the air must drop for fog to form
+    cloudThin: 0.3, // m of radius a cloud loses each round
+    windRounds: 3,
+    windDrift: 1.5, // m clouds drift downwind each round
+    gustRadius: 2.0, // m around the aim a gust clears clouds and shoves mages
+    gustCarry: 3.0, // m a gust pushes a cloud
+    // Hot plates: heated stone nobody steps on.
+    hotPlateTemp: 80, // °C
+    hotPlateRounds: 3,
+    // Modifiers.
+    narrowMass: 4, // kg: the part of a target a `narrow` spell works on (a kettle's worth)
+    wideRadius: 3, // m: `wide` also takes every match this close to the chosen target
+    airVolume: 40, // m³ of air an `air` spell moves, heats or cools (a bank)
+    airWide: 3,
+    airNarrow: 0.3,
+    airTemperature: 15, // °C
+    // The river in strips.
+    riverStripMass: 90, // kg: the skin of a strip that freezes into a crossing (or lifts as a wall)
+    riverStripSpacing: 2.0, // m along the centre line
+    riverStripRadius: 1.4, // m (a little wider than the river, so a frozen strip spans bank to bank)
   },
 
   /** Enemy decisions (Milestone 6). */

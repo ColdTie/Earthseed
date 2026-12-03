@@ -36,7 +36,8 @@ export interface TargetRune extends RuneBase {
 
 export interface ModifierRune extends RuneBase {
   type: 'modifier';
-  effect: 'spread';
+  /** spread: pay over turns; wide: everything matching near the target; narrow: a small part of the target. */
+  effect: 'spread' | 'wide' | 'narrow';
 }
 
 export type RuneDef = VerbRune | TargetRune | ModifierRune;
@@ -68,9 +69,14 @@ export const RUNES: RuneDef[] = [
   },
   { id: 'stone', type: 'target', word: 'stone', flavor: 'Calcus', glyph: 'M12 3l7 9-7 9-7-9z M8 12h8', matches: ['stone'] },
   { id: 'water', type: 'target', word: 'water', flavor: 'Laqwa', glyph: 'M3 9l4.5-3 4.5 3 4.5-3 4.5 3 M3 16l4.5-3 4.5 3 4.5-3 4.5 3', matches: ['water'] },
-  { id: 'wood', type: 'target', word: 'wood', flavor: 'Silva', glyph: 'M12 21V3 M12 9l-5-4 M12 9l5-4 M12 15l-5-4 M12 15l5-4', matches: ['log', 'tree', 'bridge'] },
+  { id: 'wood', type: 'target', word: 'wood', flavor: 'Silva', glyph: 'M12 21V3 M12 9l-5-4 M12 9l5-4 M12 15l-5-4 M12 15l5-4', matches: ['log', 'tree', 'bridge', 'house'] },
   { id: 'metal', type: 'target', word: 'metal', flavor: 'Ferra', glyph: 'M5 8l7-4 7 4v8l-7 4-7-4z M12 4v16 M5 8l14 8', matches: ['metal'] },
+  { id: 'grass', type: 'target', word: 'grass', flavor: 'Herba', glyph: 'M4 20c2-6 3-10 3-14 M9 20c1-5 3-9 6-12 M14 20c0-4 2-7 6-9 M4 20h16', matches: ['grass'] },
+  { id: 'air', type: 'target', word: 'air', flavor: 'Aer', glyph: 'M3 8h11a2.5 2.5 0 1 0-2.5-2.5 M3 13h15a2.5 2.5 0 1 1-2.5 2.5 M3 18h8', matches: ['air'] },
+  { id: 'fire', type: 'target', word: 'fire', flavor: 'Ignis', glyph: 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 2 4 1-2 1-5 1-8', matches: ['burning'] },
   { id: 'slowly', type: 'modifier', word: 'slowly', flavor: 'Ala', glyph: 'M12 3v18 M12 7L7 10 M12 12l5 3 M12 17l-4 3', effect: 'spread' },
+  { id: 'wide', type: 'modifier', word: 'wide', flavor: 'Lata', glyph: 'M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4', effect: 'wide' },
+  { id: 'narrow', type: 'modifier', word: 'narrow', flavor: 'Acu', glyph: 'M4 4l8 8-8 8 M20 4l-8 8 8 8 M12 2v4 M12 18v4', effect: 'narrow' },
 ];
 
 export type RuneRegistry = ReadonlyMap<string, RuneDef>;

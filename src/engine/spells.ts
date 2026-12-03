@@ -3,8 +3,8 @@ import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { MATERIALS } from '../data/materials';
 import type { Caster, CastParams, Encounter, HitTag, Vec2, VerbRune, WardType, WorldObject } from './types';
 import { parseSpell, spellLabel, type ParsedSpell } from './parser';
-import { bindTargets, boundId, type Bound } from './binding';
-import { findPosition, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
+import { bindTargets, boundId, isAirTarget, type Bound } from './binding';
+import { aimPosition, airVolume, findPosition, heatedMass, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
 import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
 import { distance, kineticCost, liftCost, phaseAt, slideDistance, thermalCost } from './physics';
@@ -12,6 +12,9 @@ import { resolveHit, resolveWards, wardRule } from './wards';
 import { article, vael, log, newId } from './log';
 import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
+import { addCloud, extinguish, gustClouds, ignite, isWaterWall, setWind, standingOn, steamFrom, steerFire, updateHotPlate, warmClouds } from './world';
+import { isOffTile } from './knockout';
+import { canSee } from './world';
 
 export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[] } | { ok: false; error: string };
 
@@ -73,14 +76,16 @@ export function castSpell(
 }
 
 function checkParams(state: Encounter, caster: Caster, spell: ParsedSpell, params: CastParams): string | null {
-  if (!spell.target) {
-    if (spell.verbs.some((v) => v.noTarget === 'air')) {
-      if (!params.aimAt) return 'Pushing the air needs something to aim at.';
-      if (!findPosition(state, params.aimAt)) return `Unknown aim ${params.aimAt}.`;
-    }
-    if (spell.verbs.some((v) => v.noTarget === 'ward') && !params.wardType) return 'Choose a ward type.';
+  const needsAim = (!spell.target && spell.verbs.some((v) => v.noTarget === 'air')) || isAirTarget(spell);
+  if (needsAim && !params.aimAt && !params.aimPoint) return `${isAirTarget(spell) ? 'The air' : 'Pushing the air'} needs somewhere to aim.`;
+  if (!spell.target && spell.verbs.some((v) => v.noTarget === 'ward') && !params.wardType) return 'Choose a ward type.';
+  if (params.aimAt) {
+    if (params.aimAt === caster.id) return 'A caster cannot aim at themselves.';
+    if (!findPosition(state, params.aimAt)) return `Unknown aim ${params.aimAt}.`;
+    const who = state.casters.find((c) => c.id === params.aimAt);
+    if (who && !canSee(state, caster, who)) return `You cannot see ${who.name}.`;
   }
-  if (params.aimAt && params.aimAt === caster.id) return 'A caster cannot aim at themselves.';
+  if (params.aimPoint && isOffTile(state.tile, params.aimPoint)) return 'That is off the tile.';
   return null;
 }
 
@@ -93,20 +98,27 @@ function applyEffects(
   price: SpellPrice,
   label: string,
 ): void {
+  const narrow = spell.modifiers.some((m) => m.effect === 'narrow');
+  const wide = spell.modifiers.some((m) => m.effect === 'wide');
+  const slowly = spell.modifiers.some((m) => m.effect === 'spread');
   for (const verb of spell.verbs) {
+    if (spell.target && isAirTarget(spell)) {
+      onAir(state, caster, verb, params, { wide, narrow, slowly });
+      continue;
+    }
     if (!spell.target) {
       if (verb.noTarget === 'ward' && params.wardType) {
         const pool = powerValue(verb, params.power);
         caster.wards.push({ id: newId(state, 'ward'), type: params.wardType, pool, source: { kind: 'caster' }, broken: false });
         log(state, caster.id, `${caster.name} raises ${article(params.wardType)} ${params.wardType} ward (${vael(pool)}).`);
-      } else if (verb.noTarget === 'air' && params.aimAt) {
-        airPush(state, caster, verb, params);
+      } else if (verb.noTarget === 'air') {
+        gust(state, caster, verb, params, 1);
       }
       continue;
     }
     for (const target of targets) {
       if (target.kind === 'caster') onCaster(state, caster, verb, target.caster, params);
-      else onObject(state, caster, verb, target, params);
+      else onObject(state, caster, verb, target, params, narrow);
     }
   }
 
@@ -119,7 +131,7 @@ function applyEffects(
   }
 }
 
-function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Bound & { kind: 'object' }, params: CastParams): void {
+function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Bound & { kind: 'object' }, params: CastParams, narrow = false): void {
   const o = target.object;
   const name = objectName(o);
   const value = powerValue(verb, params.power);
@@ -127,11 +139,14 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
     case 'lift': {
       o.height = value;
       o.heldBy = caster.id;
-      const over = params.aimAt && params.aimAt !== o.id ? findPosition(state, params.aimAt) : null;
-      if (over) {
+      const over = o.river ? null : aimPosition(state, params);
+      if (over && params.aimAt !== o.id) {
         o.position = { ...over };
         const who = state.casters.find((c) => c.id === params.aimAt);
-        log(state, caster.id, `The ${name} rises ${value.toFixed(1)} m and hangs over ${who ? who.name : `the ${objectName(state.objects.find((x) => x.id === params.aimAt)!)}`}.`);
+        const what = who ? who.name : params.aimAt ? `the ${objectName(state.objects.find((x) => x.id === params.aimAt)!)}` : 'the aim';
+        log(state, caster.id, `The ${name} rises ${value.toFixed(1)} m and hangs over ${what}.`);
+      } else if (o.kind === 'water' && o.temperature >= 0) {
+        log(state, caster.id, `A wall of water rises ${value.toFixed(1)} m from the ${name}.`);
       } else log(state, caster.id, `The ${name} rises ${value.toFixed(1)} m.`);
       break;
     }
@@ -140,43 +155,51 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
         topple(state, caster, o, params);
         break;
       }
+      if (o.burning && o.fixed) {
+        steer(state, caster, o, params);
+        break;
+      }
+      if (o.kind === 'water' && o.temperature >= 0) {
+        throwWater(state, caster, o, value, params);
+        break;
+      }
       releaseHold(state, o.id);
       o.height = 0;
       o.heldBy = null;
-      const victim = params.aimAt ? state.casters.find((c) => c.id === params.aimAt) : undefined;
-      if (victim) {
-        o.position = { ...victim.position };
-        hit(state, caster, victim, ['thrown', matterOf(o)], kineticCost(o.mass, value), `The ${name}`);
-      } else {
-        o.speed = value;
-        log(state, caster.id, `The ${name} is flung at ${value.toFixed(0)} m/s.`);
-      }
+      throwObject(state, caster, o, value, params);
       break;
     }
     case 'thermal': {
       const material = MATERIALS[o.material];
-      const before = material ? phaseAt(material, o.temperature) : null;
-      const t0 = o.temperature;
+      const delta = (verb.heatSign ?? 1) * value;
       // Protection runes (the sword) take the heat first; their wearer's gem pays.
-      const share = o.wards && o.wornBy && material ? runeShield(state, caster, o, material, value * (verb.heatSign ?? 1)) : 1;
+      const share = o.wards && o.wornBy && material ? runeShield(state, caster, o, material, delta) : 1;
       if (share <= 0) break;
-      o.temperature += (verb.heatSign ?? 1) * value * share;
+      const t0 = o.temperature;
+      const part = narrow && material ? heatedMass(target, true) : o.mass;
+      if (narrow && part < o.mass) {
+        // A small part of the target: its own temperature, its own fate (steam, a hot spot, a skin of ice).
+        narrowHeat(state, caster, o, t0 + delta * share, part);
+        break;
+      }
+      const before = material ? phaseAt(material, t0) : null;
+      o.temperature = t0 + delta * share;
       const after = material ? phaseAt(material, o.temperature) : null;
       const change = before !== after && after
         ? o.kind === 'water' && after === 'solid' ? ' and freezes solid' : after === 'solid' ? ' and turns solid' : after === 'liquid' ? ' and melts' : ' and boils away'
         : '';
       log(state, caster.id, `The ${name} is now ${o.temperature.toFixed(0)} °C${change}.`);
+      if (o.kind === 'water') waterPhase(state, caster, o, t0, before, after);
       if (material?.ignitionPoint !== undefined) {
         if (!o.burning && o.temperature >= material.ignitionPoint) {
-          o.burning = TUNING.world.fireRounds;
-          o.ignitedBy = caster.id;
-          recordEvent(state, { type: 'ignite', id: o.id });
+          ignite(state, o, caster.id);
           log(state, caster.id, `The ${name} catches fire!`);
         } else if (o.burning && o.temperature < material.ignitionPoint) {
-          o.burning = 0;
+          extinguish(state, o);
           log(state, caster.id, `The fire on the ${name} goes out.`);
         }
       }
+      updateHotPlate(state, o, t0);
       if (o.wornBy && material) wornHeat(state, caster, o, t0);
       break;
     }
@@ -187,6 +210,156 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
     case 'ward':
       break;
   }
+}
+
+/** A thrown thing flies at its aim. A wall of water in the way stops it; otherwise it lands, and hits whoever is there. */
+function throwObject(state: Encounter, caster: Caster, o: WorldObject, speed: number, params: CastParams): void {
+  const name = objectName(o);
+  const aim = aimPosition(state, params);
+  if (!aim) {
+    o.speed = speed;
+    log(state, caster.id, `The ${name} is flung at ${speed.toFixed(0)} m/s.`);
+    return;
+  }
+  const wall = state.objects.find((w) => isWaterWall(w) && w.id !== o.id && distanceToSegment(w.position, o.position, aim) <= (w.radius ?? 0.5));
+  if (wall) {
+    o.position = { ...wall.position };
+    log(state, caster.id, `The ${name} smacks into the wall of water and drops.`);
+    return;
+  }
+  o.position = { ...aim };
+  const victim = state.casters.find((c) => c.id === params.aimAt) ?? state.casters.find((c) => !c.knockedOut && distance(c.position, aim) <= TUNING.world.dropHitRadius);
+  if (victim) hit(state, caster, victim, ['thrown', matterOf(o)], kineticCost(o.mass, speed), `The ${name}`);
+  else log(state, caster.id, `The ${name} lands.`);
+}
+
+/** Water thrown at something: it douses a fire, drenches a mage, and lands as a puddle. River strips refill. */
+function throwWater(state: Encounter, caster: Caster, o: WorldObject, speed: number, params: CastParams): void {
+  const name = objectName(o);
+  const aim = aimPosition(state, params);
+  if (!aim) {
+    log(state, caster.id, `The ${name} sloshes.`);
+    return;
+  }
+  releaseHold(state, o.id);
+  o.height = 0;
+  o.heldBy = null;
+  const fire = state.objects.find((f) => f.burning && !f.destroyed && (f.id === params.aimAt || distance(f.position, aim) <= (f.radius ?? 0.5) + TUNING.world.dropHitRadius));
+  if (fire) {
+    extinguish(state, fire);
+    log(state, caster.id, `The ${name} douses the fire on the ${objectName(fire)}.`);
+  }
+  const victim = state.casters.find((c) => c.id === params.aimAt) ?? state.casters.find((c) => !c.knockedOut && distance(c.position, aim) <= TUNING.world.dropHitRadius);
+  if (victim) {
+    hit(state, caster, victim, ['thrown', 'liquid'], kineticCost(o.mass, speed), `The ${name}`, false);
+    victim.soakedTurns = TUNING.world.soakedTurns;
+    log(state, victim.id, `${victim.name} is drenched.`);
+  }
+  if (!fire && !victim) log(state, caster.id, `The ${name} splashes down.`);
+  if (!o.river) o.position = { ...aim };
+}
+
+/** "push fire": the flames leap to the next thing that can burn in the aimed direction. */
+function steer(state: Encounter, caster: Caster, o: WorldObject, params: CastParams): void {
+  const aim = aimPosition(state, params) ?? { x: 2 * o.position.x - caster.position.x, y: 2 * o.position.y - caster.position.y };
+  const to = steerFire(state, o, aim);
+  if (to) log(state, caster.id, `The flames leap from the ${objectName(o)} to the ${objectName(to)}!`);
+  else log(state, caster.id, `The flames on the ${objectName(o)} gutter and settle back.`);
+}
+
+/** A small part of a thing, heated or cooled on its own (narrow). */
+function narrowHeat(state: Encounter, caster: Caster, o: WorldObject, t1: number, part: number): void {
+  const name = objectName(o);
+  const material = MATERIALS[o.material]!;
+  if (o.kind === 'water' && o.temperature >= 0 && t1 >= material.boilPoint) {
+    steamFrom(state, o.position, part);
+    if (!o.river) o.mass = Math.max(0, o.mass - part);
+    if (o.mass <= 0) o.destroyed = true;
+    log(state, caster.id, `A kettle's worth of the ${name} boils off into a cloud of steam.`);
+    return;
+  }
+  if (o.kind === 'water' && t1 < material.meltPoint) {
+    o.temperature = t1; // a skin of ice is still ice to stand on
+    log(state, caster.id, `A skin of ice forms on the ${name}.`);
+    waterPhase(state, caster, o, 0, 'liquid', 'solid');
+    return;
+  }
+  if (o.kind === 'stone' && t1 >= TUNING.world.hotPlateTemp) {
+    const from = o.temperature;
+    o.temperature = t1;
+    log(state, caster.id, `A spot on the ${name} is now ${t1.toFixed(0)} °C.`);
+    updateHotPlate(state, o, from);
+    return;
+  }
+  if (material.ignitionPoint !== undefined && t1 >= material.ignitionPoint && !o.burning) {
+    ignite(state, o, caster.id);
+    log(state, caster.id, `The ${name} catches fire!`);
+    return;
+  }
+  log(state, caster.id, `A part of the ${name} is now ${t1.toFixed(0)} °C.`);
+}
+
+/** Water that boils makes steam; a thawing strip drops whoever stood on it into the river. */
+function waterPhase(state: Encounter, caster: Caster, o: WorldObject, t0: number, before: string | null, after: string | null): void {
+  if (before === 'solid' && after !== 'solid' && o.river) {
+    for (const c of standingOn(state, o)) {
+      log(state, c.id, `The ice gives way under ${c.name}!`);
+      const dir = unit(c.position.x - caster.position.x, c.position.y - caster.position.y);
+      riverPlunge(state, c, dir, caster.side);
+    }
+  }
+  if (before !== 'gas' && after === 'gas') {
+    steamFrom(state, o.position, o.mass);
+    if (!o.river) o.destroyed = true;
+    else o.temperature = Math.max(t0, 0); // the river refills behind the steam
+  }
+}
+
+/** A verb cast on the air at the aim: a gust, a fog bank, a warm draught. */
+function onAir(state: Encounter, caster: Caster, verb: VerbRune, params: CastParams, mods: { wide: boolean; narrow: boolean; slowly: boolean }): void {
+  const W = TUNING.world;
+  const aim = aimPosition(state, params);
+  if (!aim) return;
+  const scale = mods.wide ? 1.6 : mods.narrow ? 0.6 : 1;
+  switch (verb.costModel) {
+    case 'kinetic':
+      gust(state, caster, verb, params, airVolume(mods.wide, mods.narrow) / W.airVolume);
+      break;
+    case 'thermal': {
+      const value = powerValue(verb, params.power);
+      if ((verb.heatSign ?? 1) < 0) {
+        if (value >= W.fogCoolDelta) {
+          addCloud(state, 'fog', aim, W.fogRadius * scale, W.fogRounds + (mods.slowly ? W.fogSlowlyRounds : 0));
+          log(state, caster.id, `A ${mods.slowly ? 'lingering ' : ''}bank of fog gathers.`);
+        } else log(state, caster.id, 'The air chills, but no fog forms.');
+      } else {
+        const gone = warmClouds(state, aim, W.fogRadius * scale);
+        log(state, caster.id, gone.length ? 'A warm draught thins the air.' : 'A warm draught stirs.');
+      }
+      break;
+    }
+    default:
+      log(state, caster.id, 'The air does not answer.');
+  }
+}
+
+/** A gust toward the aim: sets the wind, clears clouds there, and shoves a mage standing there. */
+function gust(state: Encounter, caster: Caster, verb: VerbRune, params: CastParams, volumeShare: number): void {
+  const aim = aimPosition(state, params);
+  if (!aim) return;
+  const dir = unit(aim.x - caster.position.x, aim.y - caster.position.y);
+  setWind(state, dir);
+  recordEvent(state, { type: 'gust', at: aim, dir });
+  const moved = gustClouds(state, aim, dir);
+  const speed = powerValue(verb, params.power);
+  const victim = state.casters.find((c) => c.id === params.aimAt) ?? state.casters.find((c) => !c.knockedOut && c.id !== caster.id && distance(c.position, aim) <= TUNING.world.gustRadius);
+  const fanned = state.objects.filter((o) => o.burning && !o.destroyed && distance(o.position, aim) <= TUNING.world.gustRadius + (o.radius ?? 0.5));
+  log(state, caster.id, `A gust rushes ${victim ? `at ${victim.name}` : moved.length ? 'through the haze' : fanned.length ? 'into the flames' : 'across the ground'}: the wind now blows that way.`);
+  if (!victim) return;
+  const airEnergy = 0.5 * TUNING.physics.airDensity * TUNING.physics.airPushVolume * volumeShare * speed * speed;
+  const delivered = airEnergy * TUNING.physics.airCoupling;
+  const through = hit(state, caster, victim, 'air', delivered, 'a wall of air', false);
+  shove(state, victim, caster.position, through, caster);
 }
 
 /**
@@ -256,20 +429,6 @@ function onCaster(state: Encounter, caster: Caster, verb: VerbRune, victim: Cast
   const physics = verbPhysics(verb, { kind: 'caster', caster: victim }, params.power, new Map());
   const through = hit(state, caster, victim, verb.onCaster, physics, `"${verb.word}"`);
   if (through > 0 && verb.costModel === 'kinetic') shove(state, victim, caster.position, through, caster);
-}
-
-/** Untargeted push: moves air at the aim. No ward stops air. */
-function airPush(state: Encounter, caster: Caster, verb: VerbRune, params: CastParams): void {
-  const victim = state.casters.find((c) => c.id === params.aimAt);
-  if (!victim) {
-    log(state, caster.id, `A gust of wind rushes toward ${params.aimAt}.`);
-    return;
-  }
-  const speed = powerValue(verb, params.power);
-  const airEnergy = 0.5 * TUNING.physics.airDensity * TUNING.physics.airPushVolume * speed * speed;
-  const delivered = airEnergy * TUNING.physics.airCoupling;
-  const through = hit(state, caster, victim, 'air', delivered, 'a wall of air', false);
-  shove(state, victim, caster.position, through, caster);
 }
 
 /** Resolve a hit against wards; damage that gets through drains energy (unless it is only a shove). */

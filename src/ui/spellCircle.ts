@@ -47,7 +47,7 @@ export class SpellCircle {
       const rune = registry.get(slot.id)!;
       const g = svg('g', { class: `rune ${TYPE_CLASS[rune.type]}`, transform: `translate(${slot.x} ${slot.y})`, tabindex: 0, role: 'button', 'aria-label': rune.word });
       g.append(
-        svg('circle', { r: 27, class: 'rune-disc' }),
+        svg('circle', { r: 24, class: 'rune-disc' }),
         svg('path', { d: rune.glyph, transform: 'translate(-12 -17)', class: 'rune-glyph' }),
         svg('text', { y: 19, class: 'rune-word', text: rune.word }),
       );

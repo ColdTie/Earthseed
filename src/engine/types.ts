@@ -130,6 +130,25 @@ export interface WorldObject {
   ignitedBy?: string;
   /** Protection runes carved into a warded item (the sword), paid by its wearer's gem. */
   wards?: Ward[];
+  /** A strip of the river: freezes into a crossing, lifts as a wall, never moves. */
+  river?: boolean;
+  /** Rounds left as a hot plate (heated stone nobody steps on). */
+  hotRounds?: number;
+}
+
+/** A bank of fog, a plume of steam or smoke. Blocks sight; drifts with the wind; thins out. */
+export interface Cloud {
+  id: string;
+  kind: 'fog' | 'steam' | 'smoke';
+  position: Vec2;
+  radius: number;
+  rounds: number;
+}
+
+/** The wind: set by pushing air, it carries clouds and leans fire spread for a few rounds. */
+export interface Wind {
+  dir: Vec2;
+  rounds: number;
 }
 
 /** Things that happened during one step, for previews, animation and floating numbers. */
@@ -140,7 +159,10 @@ export type CastEvent =
   | { type: 'hit'; id: string; energy: number; ward: number; broke: boolean }
   /** A ward rule met a hit (held) or had a hole the hit went through (passed). */
   | { type: 'ward'; id: string; wardType: WardType; rule: string; held: boolean }
-  | { type: 'drop'; id: string; onto: string | null };
+  | { type: 'drop'; id: string; onto: string | null }
+  | { type: 'cloud'; id: string; kind: Cloud['kind'] }
+  | { type: 'gust'; at: Vec2; dir: Vec2 }
+  | { type: 'douse'; id: string };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {
@@ -200,6 +222,9 @@ export interface Encounter {
   harm: Record<Side, number>;
   /** What happened during the last step (hits, plunges, topples). */
   events: CastEvent[];
+  /** Fog, steam and smoke in the air. */
+  clouds: Cloud[];
+  wind: Wind | null;
 }
 
 /** A rotated rectangle on the tile. */
@@ -218,6 +243,8 @@ export interface CastParams {
   targetIds?: string[];
   /** Caster or object the spell is aimed at (throw destination, air push target, where a lift carries its load). */
   aimAt?: string;
+  /** A point on the ground to aim at instead (where fog forms, a gust blows, a load hangs). */
+  aimPoint?: Vec2;
   /** Ward type for `block`. */
   wardType?: WardType;
 }

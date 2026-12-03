@@ -10,11 +10,13 @@ Keep this current with every commit so the next session can pick up cold.
 - Milestone 7a: energy rescaled to vael (player 80 vael, rock 0.3, river strip 25) and shown only in vael (`vael()` in `src/engine/log.ts`; `tests/engine/vael.test.ts` holds the anchors).
 - Milestone 7b: wards are rules. Hits carry tags (thrown, falling, dropped, strike, heat, cold, body, air; solid or liquid); each ward in `src/data/wards.ts` is a sentence with `stops` and `except`. Seven wards: thrown, solid, heat, cold, elemental, body, wind. Lifts can be aimed (the load hangs over the aim, carrying costs extra) and releasing or collapsing drops it as a `dropped` hit; dropped water drenches and douses. The log quotes the rule that held or the rule the hit got past; the timeline lists every mage's rules. `tests/engine/rules.test.ts` covers every hole.
 
+- Milestone 8a: the reacting world, engine side (`src/engine/world.ts`). New runes `grass`, `air`, `fire`, `wide`, `narrow`. Aim points (`params.aimPoint`). Wind, clouds (fog, steam, smoke) that drift, thin and block sight (nobody aims or scries through them; enemies can't target what they can't see). Fire spreads at the end of each round with hidden rolls, downwind, never across water or a water wall; houses and grass burn; fires smoke. River strips (`river-k`, bands across the river) freeze into crossings, thaw under whoever stands there, lift into water walls that stop thrown things and fire. Hot plates. "push fire" steers flames; "push water" douses; "heat water narrow" boils a kettle's worth into steam. Every spec 4.5 combination is a test in `tests/engine/reacting.test.ts`. The preview now lists `touches`, `ignites`, `douses`, `clouds` and `wind`.
+
 **Half done**
-- Nothing in flight.
+- Milestone 8: engine is done (8a); the render and UI (8b) are not. Grass, houses as objects, river strips, ice, water walls, clouds, hot plates and the wind vane are invisible in the scene; there is no ground click for aim points yet, and `needsAim` for air spells shows the old "click a mage to aim" hint.
 
 **Next**
-- Milestone 8: reacting world (air/fire/grass runes, wide/narrow, fire spread, clouds, river strips).
+- Milestone 8b: render grass patches, strips (ice, wall), clouds, hot plates, wind vane; ground-click aim points; the preview's touches/ignites in the hint.
 - Milestone 9: the burning village scenario (villagers, goals, AI that defends).
 
 **Known bugs**
@@ -31,6 +33,12 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **The log names the rule**: `"Nothing solid strikes me" holds (0.46 vael)` or `past "Nothing thrown touches me"`, and the engine records a `ward` event for each, so the preview can say what gets through which ward (wired into the hint in Milestone 10).
 - **Frozen river strips can be stood on; frozen puddles still cannot.** DIRECTION wants ice crossings; the spec's "can't stop on ice" stays for puddles, where it was a slide hazard.
 - **Vael scale numbers.** Max energy 5 MJ + 0.5 MJ per Stores (80 vael at Stores 6). `heatScale` 0.03 so a 90 kg skin of river freezes for about 25 vael and a 4 kg kettle of the barrel boils for about 10; the full-power small rock lands at 0.36 vael. Wards hold 1–30 vael, prefight pools 11 / 9 / 4.5 vael. Regen cut to 1% + 0.2% per Stores (about 1.8 vael a turn) so river (3 vael) and fire (2.5 vael a turn) outpace it. Hit factor 10 (a rock takes 1.2 vael, the boulder 32; at 30 the boulder one-shot through any ward). Quick Recovery triggers at 10% of max (about 8 vael). The pommel gem is now small (0.3 vael, runes 0.15 each) so a full-power heat spell still overpowers it; refilling it is a later feature.
+- **River strips are bands, not discs.** Each strip is an engine object every 2 m along the centre line; "on the strip" means within half a spacing along the river and inside the river's width, so a frozen strip spans bank to bank and a thaw only drops mages really standing on it. The disc radius (`riverStripRadius`) is only for lifted walls and picking.
+- **Clouds are circles with a kind, a radius and a life in rounds.** Sight is a straight line that misses every cloud. Each round they drift one `windDrift` downwind, lose `cloudThin` of radius, and expire. Fog from "cool air" needs a drop of at least `fogCoolDelta`; `slowly` adds rounds; `wide`/`narrow` scale the radius. Fires add a smoke cloud every round, so a burning village blinds both sides.
+- **Fire spread is a hidden roll per fire per neighbour** (`fireSpreadChance`, reach `fireSpreadReach`), scaled by 1 + `fireDownwind` × cos(angle to the wind). "push fire" is deterministic: it ignites the best thing that burns within `fireSteerReach` in the aimed direction. A thrown load of water or a dropped one douses; a soaked mage smothers a fire they stand in.
+- **"narrow" heats a part** (`narrowMass` kg, or the material's ignition mass): the part has its own fate (steam, a hot spot, a skin of ice) and the bulk keeps its temperature. Boiling a river strip makes steam and the river refills behind it.
+- **Fixed things can't be pushed, but the fire on them can** (`canAffect` lets a kinetic verb bind a burning fixed object so "push fire" works on a house).
+- **Hot plates:** stone heated past `hotPlateTemp` (80 °C) is impassable for `hotPlateRounds`; the heat log is written by the world, not the spell, so a passive cooling also announces itself.
 - **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.
 
 Ideas and loose ends kept out of the current milestone.

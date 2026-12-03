@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import type { CastEvent, Caster, Encounter, Side, Vec2, WorldObject } from './types';
-import { distanceToPolyline, inRect, type P2 } from './geometry';
+import { distanceToPolyline, distanceToSegment, inRect, unit, type P2 } from './geometry';
 import { spend } from './energy';
 import { next } from './rng';
 import { vael, log } from './log';
@@ -68,11 +68,41 @@ export function onBridge(state: Encounter, p: P2): boolean {
   return !!b && bridgeIntact(state) && inRect(p, b.center, b.halfLength, b.halfWidth);
 }
 
-/** In the water: inside the river and not held up by an intact bridge. */
+/** In the water: inside the river and not held up by an intact bridge or a frozen strip. */
 export function inRiver(state: Encounter, p: P2): boolean {
   const r = state.river;
   if (!r) return false;
-  return distanceToPolyline(p, r.points) <= r.halfWidth && !onBridge(state, p);
+  if (distanceToPolyline(p, r.points) > r.halfWidth || onBridge(state, p)) return false;
+  return !state.objects.some((o) => o.river && isFrozen(o) && o.height === 0 && onStrip(state, o, p));
+}
+
+/** The river's direction at the point of its centre line nearest `p`. */
+export function riverTangent(river: NonNullable<Encounter['river']>, p: P2): Vec2 {
+  let best = Infinity;
+  let dir: Vec2 = { x: 0, y: 1 };
+  for (let k = 0; k + 1 < river.points.length; k++) {
+    const a = river.points[k]!;
+    const b = river.points[k + 1]!;
+    const d = distanceToSegment(p, a, b);
+    if (d < best) {
+      best = d;
+      dir = unit(b.x - a.x, b.y - a.y);
+    }
+  }
+  return dir;
+}
+
+/**
+ * Whether `p` lies on this strip's band of river: within half a strip spacing of the
+ * strip's centre along the river, and within the river's width (the bridge is not river).
+ */
+export function onStrip(state: Encounter, o: WorldObject, p: P2): boolean {
+  const r = state.river;
+  if (!r || !o.river) return false;
+  if (distanceToPolyline(p, r.points) > r.halfWidth || onBridge(state, p)) return false;
+  const t = riverTangent(r, o.position);
+  const along = (p.x - o.position.x) * t.x + (p.y - o.position.y) * t.y;
+  return Math.abs(along) <= TUNING.world.riverStripSpacing / 2;
 }
 
 /** Keep worn items on their wearer. */
@@ -128,12 +158,19 @@ export function riverPlunge(state: Encounter, victim: Caster, dir: P2, by: Side 
 
 // ── Fire ──────────────────────────────────────────────────────────────────
 
-/** Start of a caster's turn: standing by a fire hurts, and wards don't help. */
+/** Start of a caster's turn: standing by a fire hurts, and wards don't help. A Soaked mage puts out a fire they stand in. */
 export function startOfTurnHazards(state: Encounter, c: Caster): void {
   for (const o of state.objects) {
     if (!o.burning || o.destroyed) continue;
-    const near = Math.hypot(o.position.x - c.position.x, o.position.y - c.position.y) <= (o.radius ?? 0.5) + W.fireReach;
-    const onTop = state.river?.bridge?.id === o.id && onBridge(state, c.position);
+    const d = Math.hypot(o.position.x - c.position.x, o.position.y - c.position.y);
+    const onTop = (state.river?.bridge?.id === o.id && onBridge(state, c.position)) || d <= (o.radius ?? 0.5);
+    if (onTop && c.soakedTurns > 0) {
+      o.burning = 0;
+      recordEvent(state, { type: 'douse', id: o.id });
+      log(state, c.id, `${c.name}, dripping wet, smothers the fire on the ${objectName(o)}.`);
+      continue;
+    }
+    const near = d <= (o.radius ?? 0.5) + W.fireReach;
     if (near || onTop) {
       const lost = Math.min(c.energy, W.fireDamage);
       spend(c, W.fireDamage);
@@ -145,7 +182,7 @@ export function startOfTurnHazards(state: Encounter, c: Caster): void {
   }
 }
 
-/** End of a round: fires burn down; burned-out things are gone. */
+/** End of a round: fires burn down; burned-out things are gone (ash). Burning houses leave their walls. */
 export function endOfRoundBurn(state: Encounter): void {
   for (const o of state.objects) {
     if (!o.burning || o.destroyed) continue;

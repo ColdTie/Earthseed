@@ -21,11 +21,20 @@ export interface PropDef {
 }
 
 export interface HouseDef {
+  /** Engine object id: houses can burn. */
+  id: string;
   position: Point;
   width: number; // along x before rotation
   depth: number; // along y before rotation
   height: number; // wall height
   rotation: number; // radians
+}
+
+/** A patch of dry grass: an engine object that catches fire and carries it. */
+export interface GrassDef {
+  id: string;
+  position: Point;
+  radius: number;
 }
 
 export interface TreeDef {
@@ -48,6 +57,7 @@ export interface ArenaDef {
   bridge: { center: Point; length: number; width: number; deckHeight: number };
   path: { points: Point[]; width: number };
   houses: HouseDef[];
+  grass: GrassDef[];
   trees: TreeDef[];
   props: PropDef[];
   /** Start points by caster id. */

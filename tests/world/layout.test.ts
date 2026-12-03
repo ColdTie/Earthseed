@@ -89,7 +89,7 @@ describe('terrain', () => {
     expect(t.rows * t.cell).toBeCloseTo(VILLAGE.tile.depth);
   });
   it('rotated house footprints are respected', () => {
-    const h = { position: { x: 0, y: 0 }, width: 4, depth: 1, height: 1, rotation: Math.PI / 2 };
+    const h = { id: 'h', position: { x: 0, y: 0 }, width: 4, depth: 1, height: 1, rotation: Math.PI / 2 };
     expect(isInHouse(h, { x: 0, y: 1.8 })).toBe(true);
     expect(isInHouse(h, { x: 1.8, y: 0 })).toBe(false);
   });
