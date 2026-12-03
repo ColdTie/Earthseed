@@ -15,9 +15,9 @@ import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recor
 import { distanceToSegment, unit } from './geometry';
 import { addCloud, extinguish, gustClouds, ignite, isWaterWall, setWind, standingOn, steamFrom, steerFire, surge, updateHotPlate, warmClouds } from './world';
 import { isOffTile } from './knockout';
-import { canSee } from './world';
+import { canSee, deadGroundProblem } from './world';
 import { drawLife, drawMind, drawProblem } from './life';
-import { knowsName } from './scry';
+import { knowsName, noteRules } from './scry';
 
 export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[] } | { ok: false; error: string };
 
@@ -41,6 +41,10 @@ export function castSpell(
 
   const checked = checkParams(state, caster, spell, params);
   if (checked) return { ok: false, error: checked };
+  const touched = bound.targets.map((t) => (t.kind === 'caster' ? t.caster.position : t.object.position));
+  const aim = params.aimPoint ?? (params.aimAt ? findPosition(state, params.aimAt) : null);
+  const dead = deadGroundProblem(state, caster.position, runes, aim ? [...touched, aim] : touched);
+  if (dead) return { ok: false, error: dead };
 
   const price = priceSpell(state, caster, spell, bound.targets, params);
   const label = spellLabel(spell);
@@ -479,6 +483,7 @@ function hit(state: Encounter, attacker: Caster | null, victim: Caster, tag: Hit
   // Name the rule that held, so the player learns the sentence they have to get around (spec 5).
   for (const t of out.held) recordEvent(state, { type: 'ward', id: victim.id, wardType: t, rule: wardRule(t), held: true });
   for (const t of out.passed) recordEvent(state, { type: 'ward', id: victim.id, wardType: t, rule: wardRule(t), held: false });
+  if (attacker) noteRules(state, attacker.id, victim.id, [...out.held, ...out.passed]);
   const quote = (t: WardType) => `"${wardRule(t).replace(/\.$/, '')}"`;
   if (out.absorbedByPool + out.paidBySource > 0) parts.push(`${out.held.map(quote).join(' and ')} holds (${vael(out.absorbedByPool + out.paidBySource)})`);
   if (out.broken.length > 0) parts.push(`${out.broken.length > 1 ? 'the wards break' : 'the ward breaks'}`);
@@ -569,10 +574,16 @@ function guardNear(state: Encounter, caster: Caster, targets: readonly Bound[], 
 const NAMED_TAGS: readonly HitTag[] = ['air', 'body', 'heat', 'cold'];
 
 /** Slide a caster directly away from `from` using `energy` joules. Ice slides farther; the river may take them. */
-function shove(state: Encounter, victim: Caster, from: Vec2, energy: number, by: Caster | null = null): void {
+export function shove(state: Encounter, victim: Caster, from: Vec2, energy: number, by: Caster | null = null): void {
   const icy = standingOnIce(state, victim.position);
-  const d = slideDistance(energy, TUNING.physics.casterMass, icy ? TUNING.world.iceFriction : TUNING.physics.groundFriction);
-  if (d <= 0) return;
+  // A mage on firm ground braces (gameplay pass): the first `footing` joules only rock them. Ice gives no footing.
+  const braced = icy ? 0 : TUNING.physics.footing;
+  const slide = slideDistance(energy - braced, TUNING.physics.casterMass, icy ? TUNING.world.iceFriction : TUNING.physics.groundFriction);
+  const d = icy ? slide : Math.min(slide, TUNING.physics.maxSlide);
+  if (d <= 0) {
+    log(state, victim.id, `${victim.name} braces and keeps their footing.`);
+    return;
+  }
   const dir = unit(victim.position.x - from.x, victim.position.y - from.y);
   victim.position = { x: victim.position.x + dir.x * d, y: victim.position.y + dir.y * d };
   log(state, victim.id, `${victim.name} slides ${d.toFixed(1)} m${icy ? ' across the ice' : ''}.`);

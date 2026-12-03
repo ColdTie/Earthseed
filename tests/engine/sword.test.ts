@@ -32,7 +32,9 @@ describe('the runed sword', () => {
     expect(s.log.some((l) => l.text.startsWith('The runes on the runed sword take the heat'))).toBe(true);
   });
   it('a full-power heat spell can overpower runes and gem together', () => {
-    const s0 = turnOf('wild');
+    const s0 = turnOf('wild', (x) => {
+      gem(x).energy = 1_000; // a gem nearly spent
+    });
     const s = ok(s0, heatSword(1));
     expect(gem(s).energy).toBe(0);
     expect(mage(s, 'player').energy).toBeLessThan(mage(s0, 'player').energy);

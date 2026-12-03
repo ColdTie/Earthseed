@@ -116,7 +116,7 @@ describe('the river', () => {
     obj(s, 'bridge').destroyed = true; // no bridge to land on
     mage(s, 'add').position = { x: 2.0, y: -3 };
     mage(s, 'player').position = { x: 5.5, y: -3 };
-    return cast(s, ['push'], { power: 0.45, aimAt: 'add' });
+    return cast(s, ['push'], { power: 1, aimAt: 'add' });
   }
   it('dunks a mage shoved into the water and leaves them Soaked', () => {
     let caught = 0;
@@ -145,7 +145,7 @@ describe('the river', () => {
     obj(s, 'bridge').destroyed = true;
     mage(s, 'add').position = { x: 2.0, y: -3 };
     mage(s, 'player').position = { x: 5.5, y: -3 };
-    const pv = previewCast(s, 'player', ['push'], { power: 0.45, aimAt: 'add' });
+    const pv = previewCast(s, 'player', ['push'], { power: 1, aimAt: 'add' });
     expect(pv.ok && pv.plunges).toEqual(['add']);
     expect(pv.ok && pv.knockouts).toEqual([]);
     const move = pv.ok ? pv.moves.find((m) => m.id === 'add') : null;

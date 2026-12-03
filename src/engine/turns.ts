@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
-import type { Action, Caster, Encounter, Gem, GoalDef, Obstacle, RiverInfo, Side, Stats, StepResult, Tile, Vec2, Villager, WardType, WorldObject } from './types';
+import type { Action, ArenaHazards, Caster, Encounter, Gem, GoalDef, Obstacle, RiverInfo, Side, Stats, StepResult, Tile, Vec2, Villager, WardType, WorldObject } from './types';
 import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
@@ -18,6 +18,7 @@ import { canWalk, moveReach, reachableSamples } from './movement';
 import { goalResult, stepVillagers } from './goals';
 import { distance } from './physics';
 import { intentStillValid, planMove, planPosition } from './ai';
+import { galeAtTurnStart, setUpArena } from './arena';
 
 /** Registry used for AI planning inside a step (set per step call). */
 const REGISTRY = new WeakMap<Encounter, RuneRegistry>();
@@ -88,6 +89,8 @@ export interface EncounterSetup {
   rounds?: number;
   /** Life debt carried in from earlier encounters (spec 6). */
   lifeDebt?: number;
+  /** Hazard arena conditions (spec 8.2): standing mist, a gale, dead ground. */
+  arena?: ArenaHazards;
 }
 
 export function createCaster(setup: CasterSetup): Caster {
@@ -146,6 +149,7 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     events: [],
     clouds: [],
     wind: null,
+    arena: setup.arena ? structuredClone(setup.arena) : null,
     villagers: (setup.villagers ?? []).map((v) => ({ ...v, position: { ...v.position }, state: 'waiting' as const })),
     goal: setup.goal ? structuredClone(setup.goal) : null,
     roundLimit: setup.rounds ?? TUNING.rounds.count,
@@ -158,6 +162,7 @@ export function createEncounter(setup: EncounterSetup): Encounter {
   };
   syncWorn(state);
   applyLifeDebt(state);
+  setUpArena(state);
   return state;
 }
 
@@ -436,6 +441,7 @@ function beginTurn(state: Encounter, c: Caster): void {
   }
   c.installments = c.installments.filter((p) => p.turnsLeft > 0);
   startOfTurnHazards(state, c);
+  galeAtTurnStart(state, c);
   settle(state);
 }
 

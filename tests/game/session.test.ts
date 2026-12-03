@@ -8,7 +8,7 @@ describe('GameSession', () => {
     expect(s.state.phase).toBe('combat');
     expect(s.isPlayersTurn).toBe(true);
     expect(s.state.casters.find((c) => c.id === 'wild')!.wards.map((w) => w.type)).toEqual(['solid', 'elemental']);
-    expect(s.player.wards).toHaveLength(1);
+    expect(s.player.wards.map((w) => w.type)).toEqual(['solid', 'wind']);
   });
   it('a cast hands the turn to the enemies; stepEnemy plays exactly one of them', () => {
     const s = new GameSession();

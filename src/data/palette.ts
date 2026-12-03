@@ -52,6 +52,8 @@ export const PALETTE = {
   dryGrass: '#c2b06a',
   dryGrassLight: '#d8c984',
   fog: '#eef0ea',
+  mist: '#e4ebe8',
+  deadGround: '#4a4640',
   steam: '#f7f4ee',
   smoke: '#6f6a66',
   silver: '#d9dde0',

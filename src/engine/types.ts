@@ -120,6 +120,8 @@ export interface Knowledge {
   trueIntentRound?: number;
   /** The true name is known (for the whole fight). */
   name?: boolean;
+  /** Ward rules read off the log after they answered a hit (spec 8.2: in mist, this is how rules are learned). */
+  rulesSeen?: WardType[];
 }
 
 export type Phase = 'solid' | 'liquid' | 'gas';
@@ -165,16 +167,31 @@ export interface WorldObject {
 /** A bank of fog, a plume of steam or smoke. Blocks sight; drifts with the wind; thins out. */
 export interface Cloud {
   id: string;
-  kind: 'fog' | 'steam' | 'smoke';
+  /** `mist` is an arena's standing mist (spec 8.2 hazard arenas): thin enough to see through, thick enough to hide ward rules. */
+  kind: 'fog' | 'steam' | 'smoke' | 'mist';
   position: Vec2;
   radius: number;
   rounds: number;
+  /** An arena's standing cloud: it neither drifts nor thins with the rounds (a gust still thins it). */
+  standing?: boolean;
 }
 
 /** The wind: set by pushing air, it carries clouds and leans fire spread for a few rounds. */
 export interface Wind {
   dir: Vec2;
   rounds: number;
+  /** An arena's gale: never drops, and shoves every mage at the start of its turn. */
+  steady?: boolean;
+}
+
+/** Hazard arenas (spec 8.2 item 8): conditions an encounter's ground and air impose. Data, set per scenario. */
+export interface ArenaHazards {
+  /** Standing mist: mages inside it can be seen, but their ward rules cannot be read until scried or answered. */
+  mist?: { position: Vec2; radius: number }[];
+  /** A steady gale: sets the wind for the whole fight and shoves every mage downwind at the start of its turn (an air hit). */
+  gale?: { dir: Vec2; energy: number };
+  /** Dead ground: these runes fail for a caster standing in it and on anything in it. `why` is said when they do. */
+  deadGround?: { id: string; position: Vec2; radius: number; runes: string[]; why: string }[];
 }
 
 /** Things that happened during one step, for previews, animation and floating numbers. */
@@ -285,6 +302,8 @@ export interface Encounter {
   /** Fog, steam and smoke in the air. */
   clouds: Cloud[];
   wind: Wind | null;
+  /** The arena's standing hazards, if any (spec 8.2). */
+  arena: ArenaHazards | null;
   villagers: Villager[];
   goal: GoalDef | null;
   /** The encounter ends after this many rounds (the goal failed, or harm decides).*/

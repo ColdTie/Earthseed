@@ -22,3 +22,4 @@ export * from './goals';
 export * from './life';
 export * from './duel';
 export { toVael, vael } from './log';
+export * from './arena';

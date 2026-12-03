@@ -171,13 +171,12 @@ export function scoreOptions(state: Encounter, casterId: string, registry: RuneR
     options.push({ action: { type: 'release', casterId, sustainedId: s.id }, score: s.upkeep * AI.releaseValue, protective: true });
   }
   // A counter caster may hold a counter instead (spec 8.2): worth more the more its foes can spend, and only if one can see it.
-  if (profile.templates.includes('counter') && !me.counter) {
+  if (profile.templates.includes('counter') && !me.counter && state.lastActions[casterId]?.type !== 'counter') {
     const watchers = state.casters.filter((c) => c.side !== me.side && !c.knockedOut && canSee(state, c, me));
     if (watchers.length > 0) {
       const threat = Math.max(...watchers.map((c) => c.energy / c.maxEnergy));
       const action: Action = { type: 'counter', casterId, pool: me.maxEnergy * TUNING.counter.poolShare };
-      const repeat = state.lastActions[casterId]?.type === 'counter' ? AI.repeatPenalty * 4 : 0;
-      options.push({ action, score: TUNING.counter.aiValue * threat - repeat, protective: true });
+      options.push({ action, score: TUNING.counter.aiValue * threat, protective: true });
     }
   }
   options.push({ action: { type: 'pass', casterId }, score: AI.waitValue, protective: true });

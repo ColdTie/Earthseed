@@ -11,6 +11,8 @@ export const TUNING = {
     airCoupling: 0.5, // share of moving air's energy that reaches a body
     groundFriction: 0.5, // sliding friction, turns a shove into a slide distance
     casterMass: 70, // kg
+    maxSlide: 2, // m: on firm ground a shove makes a mage stumble at most this far (ice has no limit)
+    footing: 600, // J a standing mage braces away from any shove (none on ice): a light gust rocks them, it does not slide them
     /**
      * Heat and cool pay this share of the real thermal energy. Real heat costs dwarf
      * motion costs (a bucket of water vs. a thrown rock), so heat gets its own dial.
@@ -97,7 +99,7 @@ export const TUNING = {
   },
 
   hits: {
-    energyFactor: 6, // energy lost per joule of hit that gets through (the body pays dearly to absorb a blow); a full-power boulder takes about 19 vael
+    energyFactor: 3, // energy lost per joule of hit that gets through; a full-power boulder takes about 9.5 vael, close to what throwing it costs (gameplay pass: 6 ended fights in 2 rounds)
   },
 
   /** 3D scene: camera, lights, terrain and decoration. */
@@ -309,6 +311,11 @@ export const TUNING = {
   counter: {
     poolShare: 0.12, // share of max energy an AI counter-caster is ready to spend on one counter
     aiValue: 1_400_000, // how much an AI counter-caster likes holding a counter instead of attacking
+  },
+
+  /** Hazard arenas (spec 8.2): standing mist lasts the whole fight. */
+  arena: {
+    standingRounds: 999,
   },
 
   /** Walking (fix pass). Free: distance per turn is the only limit. */

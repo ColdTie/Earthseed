@@ -133,17 +133,17 @@ describe('heat, cold, body and wind', () => {
   });
   it('the wind ward answers the air push; the body ward does not', () => {
     const start = mage(village(), 'wild').position;
-    const windy = cast(village(['wind']), ['push'], { power: 0.6, aimAt: 'wild' });
+    const windy = cast(village(['wind']), ['push'], { power: 1, aimAt: 'wild' });
     expect(mage(windy, 'wild').position).toEqual(start);
     expect(pool(windy, 'wild')).toBeLessThan(FULL);
     expect(windy.log.some((l) => l.text.includes('"No wind moves me" holds'))).toBe(true);
-    const body = cast(village(['body']), ['push'], { power: 0.6, aimAt: 'wild' });
+    const body = cast(village(['body']), ['push'], { power: 1, aimAt: 'wild' });
     expect(mage(body, 'wild').position).not.toEqual(start);
     expect(pool(body, 'wild')).toBe(FULL);
   });
   it('a solid ward does not slow the wind, and a rock still gets past a wind ward', () => {
     const start = mage(village(), 'wild').position;
-    const s = cast(village(['solid']), ['push'], { power: 0.6, aimAt: 'wild' });
+    const s = cast(village(['solid']), ['push'], { power: 1, aimAt: 'wild' });
     expect(mage(s, 'wild').position).not.toEqual(start);
     const r = cast(village(['wind']), ['push', 'stone'], { power: 1, targetIds: ['rock-1'], aimAt: 'wild' });
     expect(pool(r, 'wild')).toBe(FULL);

@@ -1,5 +1,5 @@
 import { TUNING } from '../data/tuning';
-import type { Action, Caster, Encounter, Knowledge } from './types';
+import type { Action, Caster, Encounter, Knowledge, WardType } from './types';
 import { guard } from './passives';
 import { spend } from './energy';
 import { next } from './rng';
@@ -110,3 +110,31 @@ export function forgetIntent(state: Encounter, targetId: string): void {
     }
   }
 }
+
+/** Remember ward rules that answered (or let through) an observer's hit: the log names them (spec 5). */
+export function noteRules(state: Encounter, observerId: string, targetId: string, types: readonly WardType[]): void {
+  if (types.length === 0 || observerId === targetId) return;
+  const k = ((state.knowledge[observerId] ??= {})[targetId] ??= {});
+  const seen = new Set(k.rulesSeen ?? []);
+  for (const t of types) seen.add(t);
+  k.rulesSeen = [...seen];
+}
+
+/** Whether a mage stands in mist (spec 8.2: mist hides ward rules, though not the mage). */
+export function inMist(state: Encounter, c: Caster): boolean {
+  return state.clouds.some((m) => m.kind === 'mist' && Math.hypot(m.position.x - c.position.x, m.position.y - c.position.y) < m.radius);
+}
+
+/**
+ * The ward rules of `targetId` that `observerId` can read. Rules are shells anyone can see, except
+ * on a mage in mist: then only rules the observer has scried (the wards layer) or seen answer a hit.
+ */
+export function readableWards(state: Encounter, observerId: string, targetId: string): { wards: Caster['wards']; hidden: number } {
+  const t = state.casters.find((c) => c.id === targetId);
+  if (!t) return { wards: [], hidden: 0 };
+  if (observerId === targetId || !inMist(state, t) || knownLayers(state, observerId, targetId).has('wards')) return { wards: t.wards, hidden: 0 };
+  const seen = new Set(state.knowledge[observerId]?.[targetId]?.rulesSeen ?? []);
+  const wards = t.wards.filter((w) => seen.has(w.type));
+  return { wards, hidden: t.wards.length - wards.length };
+}
+

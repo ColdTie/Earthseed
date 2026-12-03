@@ -33,6 +33,7 @@ export class WorldView {
     fog: new THREE.MeshStandardMaterial({ color: PALETTE.fog, flatShading: true, transparent: true, opacity: 0.5, roughness: 1, depthWrite: false }),
     steam: new THREE.MeshStandardMaterial({ color: PALETTE.steam, flatShading: true, transparent: true, opacity: 0.6, roughness: 1, depthWrite: false }),
     smoke: new THREE.MeshStandardMaterial({ color: PALETTE.smoke, flatShading: true, transparent: true, opacity: 0.55, roughness: 1, depthWrite: false }),
+    mist: new THREE.MeshStandardMaterial({ color: PALETTE.mist, flatShading: true, transparent: true, opacity: 0.22, roughness: 1, depthWrite: false }),
   };
 
   constructor(private readonly arena: ArenaDef, private readonly terrain: Terrain, private readonly view: ArenaView, state: Encounter) {
@@ -41,6 +42,7 @@ export class WorldView {
     this.buildStrips(state);
     this.buildPinePicks(state);
     this.buildVillagers(state);
+    this.buildDeadGround(state);
     this.vane = this.buildVane();
     this.group.add(this.vane);
     this.aim = new THREE.Mesh(
@@ -191,6 +193,33 @@ export class WorldView {
     });
   }
 
+  /** Dead ground (spec 8.2 hazard arenas): a dark, cracked ring of old iron where some runes fail. */
+  private buildDeadGround(state: Encounter): void {
+    const mat = new THREE.MeshBasicMaterial({ color: PALETTE.deadGround, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
+    const edge = new THREE.MeshBasicMaterial({ color: PALETTE.deadGround, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
+    for (const z of state.arena?.deadGround ?? []) {
+      const g = new THREE.Group();
+      g.name = `dead-${z.id}`;
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(z.radius, 40), mat);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(z.radius - 0.08, z.radius, 40), edge);
+      for (const m of [disc, ring]) {
+        m.rotation.x = -Math.PI / 2;
+        m.renderOrder = 2;
+        g.add(m);
+      }
+      // A few standing iron stakes around the rim.
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + hash(z.id, k, 1) * 0.4;
+        const stake = new THREE.Mesh(part(new THREE.CylinderGeometry(0.04, 0.06, 0.5, 5), PALETTE.deadGround, { position: [0, 0.25, 0] }), materials().flat);
+        stake.position.set(Math.cos(a) * z.radius, 0, Math.sin(a) * z.radius);
+        stake.rotation.z = (hash(z.id, k, 2) - 0.5) * 0.3;
+        g.add(stake);
+      }
+      g.position.set(z.position.x, this.ground(z.position) + 0.03, z.position.y);
+      this.group.add(g);
+    }
+  }
+
   private buildVane(): THREE.Group {
     const g = new THREE.Group();
     const post = new THREE.Mesh(part(new THREE.CylinderGeometry(0.04, 0.05, 1.6, 6), PALETTE.woodDark, { position: [0, 0.8, 0] }), materials().flat);
@@ -302,7 +331,7 @@ export class WorldView {
 
   private cloudHeight(c: Cloud): number {
     const base = this.ground(c.position);
-    return base + (c.kind === 'fog' ? 0.35 : c.kind === 'steam' ? 0.9 : 1.3);
+    return base + (c.kind === 'mist' ? 0.2 : c.kind === 'fog' ? 0.35 : c.kind === 'steam' ? 0.9 : 1.3);
   }
 
   private makeCloud(c: Cloud): THREE.Group {
@@ -315,7 +344,7 @@ export class WorldView {
       const m = new THREE.Mesh(this.puff, this.cloudMaterials[c.kind]);
       m.position.set(Math.cos(a) * r, (hash(c.id, k, 2) - 0.5) * 0.25 + (k === 0 ? 0.1 : 0), Math.sin(a) * r);
       const s = (k === 0 ? 0.7 : 0.45) + 0.2 * hash(c.id, k, 3);
-      m.scale.set(s, s * (c.kind === 'fog' ? 0.45 : 0.75), s);
+      m.scale.set(s, s * (c.kind === 'mist' ? 0.25 : c.kind === 'fog' ? 0.45 : 0.75), s);
       m.renderOrder = 5;
       g.add(m);
     }

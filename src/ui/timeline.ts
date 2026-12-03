@@ -2,7 +2,7 @@ import type { RuneRegistry } from '../data/runes';
 import { WARDS } from '../data/wards';
 import type { Encounter } from '../engine/types';
 import { currentActor } from '../engine/turns';
-import { knownLayers, LAYERS, shownIntent } from '../engine/scry';
+import { knownLayers, readableWards, LAYERS, shownIntent } from '../engine/scry';
 import { clear, el, svg } from './dom';
 import { formatPower } from './power';
 import type { VerbRune } from '../data/runes';
@@ -33,10 +33,12 @@ export class Timeline {
       });
       chip.append(el('div', { class: 'tl-name', text: c.name }));
       if (c.trueName && knownLayers(state, this.observerId, id).has('name')) chip.append(el('div', { class: 'tl-true-name', title: 'Their true name: spells at the body skip their wards.', text: c.trueName }));
-      // Every mage's ward rules are visible (the shell is the rule); strength needs scrying.
-      for (const w of c.wards) {
+      // Every mage's ward rules are visible (the shell is the rule); strength needs scrying. Mist hides them (spec 8.2).
+      const readable = readableWards(state, this.observerId, id);
+      for (const w of readable.wards) {
         chip.append(el('div', { class: `tl-rule${w.broken ? ' broken' : ''}`, title: w.broken ? `${WARDS[w.type].name}: broken` : `${WARDS[w.type].name}. The hole: ${WARDS[w.type].holes}.`, text: `“${WARDS[w.type].rule}”` }));
       }
+      if (readable.hidden > 0) chip.append(el('div', { class: 'tl-rule hidden', title: 'In the mist, ward rules cannot be read. Scry the wards layer, or hit them and read which rule answers.', text: readable.hidden > 1 ? `${readable.hidden} rules hidden in the mist` : 'a rule hidden in the mist' }));
       if (c.counter && !c.knockedOut) chip.append(el('div', { class: 'tl-counter', title: 'Holding a counter: the next spell aimed at this mage may unravel. Its strength needs scrying.', text: 'holding a counter' }));
       if (c.broken && !c.knockedOut) chip.append(el('div', { class: 'tl-broken', title: `Mind broken by a duel: ${c.broken.turnsLeft} turns left.`, text: `mind broken · ${c.broken.turnsLeft}` }));
       if (c.side !== 'player' && !c.knockedOut) {

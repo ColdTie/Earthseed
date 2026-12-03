@@ -17,7 +17,7 @@ const W = TUNING.world;
 
 /** Whether a straight line from `a` to `b` passes through no cloud. Nobody aims at what they cannot see. */
 export function clearLine(state: Encounter, a: P2, b: P2): boolean {
-  return !state.clouds.some((c) => distanceToSegment(c.position, a, b) < c.radius);
+  return !state.clouds.some((c) => c.kind !== 'mist' && distanceToSegment(c.position, a, b) < c.radius);
 }
 
 export function canSee(state: Encounter, observer: Caster, target: Caster): boolean {
@@ -27,6 +27,27 @@ export function canSee(state: Encounter, observer: Caster, target: Caster): bool
 /** The cloud (if any) hiding this point. */
 export function cloudAt(state: Encounter, p: P2): Cloud | null {
   return state.clouds.find((c) => distance(c.position, p) < c.radius) ?? null;
+}
+
+// ── Dead ground (spec 8.2 hazard arenas) ─────────────────────────────────
+
+/** The dead-ground zone at this point, if any. */
+export function deadGroundAt(state: Encounter, p: P2): NonNullable<NonNullable<Encounter['arena']>['deadGround']>[number] | null {
+  return state.arena?.deadGround?.find((z) => distance(z.position, p) <= z.radius) ?? null;
+}
+
+/**
+ * Why a spell with these runes fails here (null if it does not): a rune dead in a zone fails when the
+ * caster stands in that zone, or when anything the spell touches or aims at lies in it.
+ */
+export function deadGroundProblem(state: Encounter, casterAt: P2, runes: readonly string[], points: readonly P2[]): string | null {
+  for (const z of state.arena?.deadGround ?? []) {
+    const rune = runes.find((r) => z.runes.includes(r));
+    if (!rune) continue;
+    if (distance(z.position, casterAt) <= z.radius) return `"${rune}" will not take hold where you stand: ${z.why}`;
+    if (points.some((p) => distance(z.position, p) <= z.radius)) return `"${rune}" will not take hold there: ${z.why}`;
+  }
+  return null;
 }
 
 // ── Wind and clouds ───────────────────────────────────────────────────────
@@ -76,17 +97,23 @@ export function warmClouds(state: Encounter, at: Vec2, radius: number): string[]
 export function driftClouds(state: Encounter): void {
   const wind = state.wind;
   for (const c of state.clouds) {
+    if (c.standing) continue;
     if (wind) c.position = { x: c.position.x + wind.dir.x * W.windDrift, y: c.position.y + wind.dir.y * W.windDrift };
     c.rounds -= 1;
     c.radius -= W.cloudThin;
   }
   const half = { x: state.tile.width / 2, y: state.tile.depth / 2 };
   state.clouds = state.clouds.filter((c) => c.rounds > 0 && c.radius > 0.2 && Math.abs(c.position.x) < half.x + c.radius && Math.abs(c.position.y) < half.y + c.radius);
-  if (wind) {
+  if (wind && !wind.steady) {
     wind.rounds -= 1;
     if (wind.rounds <= 0) {
       state.wind = null;
-      log(state, null, 'The wind drops.');
+      const gale = state.arena?.gale;
+      if (gale) {
+        // A spell can only turn a gale for a while (spec 8.2): it comes back.
+        state.wind = { dir: unit(gale.dir.x, gale.dir.y), rounds: 1, steady: true };
+        log(state, null, 'The gale comes back.');
+      } else log(state, null, 'The wind drops.');
     }
   }
   for (const o of state.objects) {

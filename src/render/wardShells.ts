@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
 import { WARDS } from '../data/wards';
 import type { Encounter, WardType } from '../engine/types';
+import { readableWards } from '../engine/scry';
 import type { WorldChange } from '../world/changes';
 import type { ArenaView } from './scene';
 
@@ -26,7 +27,8 @@ export class WardShells {
   private readonly shells = new Map<string, Shell>();
   private readonly geometry = new THREE.IcosahedronGeometry(1, 1);
 
-  constructor(private readonly view: ArenaView) {}
+  /** Rules the observer cannot read (a mage in mist, spec 8.2) show as a pale, colourless shell. */
+  constructor(private readonly view: ArenaView, private readonly observerId: string = 'player') {}
 
   trigger(changes: WorldChange[]): void {
     for (const c of changes) {
@@ -41,6 +43,7 @@ export class WardShells {
     for (const c of state.casters) {
       const mage = this.view.mages.get(c.id);
       if (!mage) continue;
+      const readable = new Set(readableWards(state, this.observerId, c.id).wards.map((w) => w.id));
       c.wards.forEach((w, k) => {
         live.add(w.id);
         let s = this.shells.get(w.id);
@@ -60,6 +63,7 @@ export class WardShells {
         if (w.broken || c.knockedOut) s.fade = Math.max(0, s.fade - dt / 0.6);
         s.flash = Math.max(0, s.flash - dt / 0.45);
         const mat = s.mesh.material as THREE.MeshBasicMaterial;
+        mat.color.set(readable.has(w.id) ? shellColor(w.type) : PALETTE.mist);
         mat.opacity = (BASE_OPACITY + s.flash * 0.45) * s.fade;
         s.mesh.visible = s.fade > 0;
       });

@@ -44,7 +44,7 @@ describe('targetCandidates', () => {
 describe('previewCast: what the ghost shows', () => {
   it('an air push reports the slide, and a knockout when it crosses the edge', () => {
     const s = turnOf(duel(), 'p');
-    const near = previewCast(s, 'p', ['push'], { power: 0.3, aimAt: 'e' });
+    const near = previewCast(s, 'p', ['push'], { power: 0.75, aimAt: 'e' });
     expect(near.ok && near.moves.map((m) => m.id)).toEqual(['e']);
     expect(near.ok && near.moves[0]!.to.x).toBeGreaterThan(near.ok ? near.moves[0]!.from.x : 0);
     expect(near.ok && near.knockouts).toEqual([]);
