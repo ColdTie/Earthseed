@@ -17,4 +17,4 @@ export * from './geometry';
 export * from './ai';
 export * from './scry';
 export * from './movement';
-export { kj } from './log';
+export { toVael, vael } from './log';

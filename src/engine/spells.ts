@@ -9,7 +9,7 @@ import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
 import { kineticCost, phaseAt, slideDistance, thermalCost } from './physics';
 import { resolveHit, resolveWards } from './wards';
-import { article, kj, log, newId } from './log';
+import { article, vael, log, newId } from './log';
 import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
 
@@ -53,13 +53,13 @@ export function castSpell(
   } else {
     spend(caster, price.total);
   }
-  log(state, caster.id, `${caster.name} casts "${label}" for ${kj(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
+  log(state, caster.id, `${caster.name} casts "${label}" for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
 
   // Quick Recovery looks at the full cost at cast time.
   let refund = 0;
   if (caster.energy > 0) {
     refund = gain(caster, quickRecoveryRefund(caster, price.total));
-    if (refund > 0) log(state, caster.id, `Quick Recovery returns ${kj(refund)}.`);
+    if (refund > 0) log(state, caster.id, `Quick Recovery returns ${vael(refund)}.`);
   }
 
   const own = !hasEvents(state);
@@ -98,7 +98,7 @@ function applyEffects(
       if (verb.noTarget === 'ward' && params.wardType) {
         const pool = powerValue(verb, params.power);
         caster.wards.push({ id: newId(state, 'ward'), type: params.wardType, pool, source: { kind: 'caster' }, broken: false });
-        log(state, caster.id, `${caster.name} raises ${article(params.wardType)} ${params.wardType} ward (${kj(pool)}).`);
+        log(state, caster.id, `${caster.name} raises ${article(params.wardType)} ${params.wardType} ward (${vael(pool)}).`);
       } else if (verb.noTarget === 'air' && params.aimAt) {
         airPush(state, caster, verb, params);
       }
@@ -198,7 +198,7 @@ function runeShield(state: Encounter, caster: Caster, o: Encounter['objects'][nu
     addHarm(state, caster.side, wearer, out.absorbedByPool + out.paidBySource);
     recordEvent(state, { type: 'hit', id: wearer.id, energy: 0, ward: held, broke: out.broken.length > 0 });
     const gem = wearer.gems.find((g) => o.wards!.some((w) => w.source.kind === 'gem' && w.source.gemId === g.id));
-    log(state, caster.id, `The runes on the ${objectName(o)} take the heat${out.paidBySource > 0 ? ` (the pommel gem pays ${kj(out.paidBySource)}${gem ? `, ${kj(gem.energy)} left` : ''})` : ''}${out.broken.length ? ' and a rune breaks' : ''}.`);
+    log(state, caster.id, `The runes on the ${objectName(o)} take the heat${out.paidBySource > 0 ? ` (the pommel gem pays ${vael(out.paidBySource)}${gem ? `, ${vael(gem.energy)} left` : ''})` : ''}${out.broken.length ? ' and a rune breaks' : ''}.`);
   }
   return out.through / incoming;
 }
@@ -278,11 +278,11 @@ function hit(state: Encounter, attacker: Caster | null, victim: Caster, threat: 
   const before = victim.energy;
   const out = resolveHit(victim, threat, incoming);
   const parts: string[] = [];
-  if (out.absorbedByPool + out.paidBySource > 0) parts.push(`wards absorb ${kj(out.absorbedByPool + out.paidBySource)}`);
+  if (out.absorbedByPool + out.paidBySource > 0) parts.push(`wards absorb ${vael(out.absorbedByPool + out.paidBySource)}`);
   if (out.broken.length > 0) parts.push(`${out.broken.length} ward${out.broken.length > 1 ? 's' : ''} break`);
   if (out.through > 0 && harms) {
     spend(victim, out.through);
-    parts.push(`${victim.name} loses ${kj(out.through)}`);
+    parts.push(`${victim.name} loses ${vael(out.through)}`);
   }
   const energyLost = before - victim.energy; // what its source paid plus what got through
   addHarm(state, attacker?.side, victim, out.absorbedByPool + energyLost);

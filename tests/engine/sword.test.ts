@@ -74,11 +74,11 @@ describe('sword strike', () => {
   it('an object ward stops the blade first', () => {
     const s0 = turnOf('player', (x) => {
       mage(x, 'wild').position = { x: -5, y: 0.5 };
-      mage(x, 'wild').wards = [{ id: 'w', type: 'object', pool: 50_000, source: { kind: 'caster' }, broken: false }];
+      mage(x, 'wild').wards = [{ id: 'w', type: 'object', pool: 1_000_000, source: { kind: 'caster' }, broken: false }];
     });
     const s = ok(s0, { type: 'strike', casterId: 'player', targetId: 'wild' });
     expect(mage(s, 'wild').energy).toBe(mage(s0, 'wild').energy);
-    expect(mage(s, 'wild').wards[0]!.pool).toBeLessThan(50_000);
+    expect(mage(s, 'wild').wards[0]!.pool).toBeLessThan(1_000_000);
   });
   it('only a mage with a sword can strike', () => {
     const s = turnOf('wild', (x) => { mage(x, 'player').position = { x: 6.5, y: 1 }; });

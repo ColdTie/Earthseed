@@ -81,7 +81,7 @@ describe('rounds and results', () => {
   it('after the last round, the side that dealt clearly more harm wins', () => {
     let s = ok(duel(), { type: 'beginCombat' });
     s = structuredClone(s);
-    s.harm = { player: 30_000, enemy: 4_000 };
+    s.harm = { player: 3_000_000, enemy: 400_000 };
     for (let r = 0; r < TUNING.rounds.count; r++) s = passRound(s);
     expect(s.phase).toBe('over');
     expect(s.result).toEqual({ winner: 'player', reason: 'harmLead' });
@@ -90,7 +90,7 @@ describe('rounds and results', () => {
     let s = ok(duel(), { type: 'beginCombat' });
     s = structuredClone(s);
     find(s, 'p').energy = find(s, 'p').maxEnergy * 0.3;
-    s.harm = { player: 20_000, enemy: 0 };
+    s.harm = { player: 2_000_000, enemy: 0 };
     for (let r = 0; r < TUNING.rounds.count; r++) s = passRound(s);
     expect(s.result?.winner).toBe('player');
   });

@@ -64,7 +64,7 @@ export const RUNES: RuneDef[] = [
   },
   {
     id: 'block', type: 'verb', word: 'block', flavor: 'Altu', glyph: 'M12 3l8 4v7l-8 7-8-7V7z M12 7v10',
-    costModel: 'ward', power: { min: 1_000, max: 40_000, unit: 'J' }, onCaster: 'body', targets: 'none', noTarget: 'ward',
+    costModel: 'ward', power: { min: 100_000, max: 3_000_000, unit: 'J' }, onCaster: 'body', targets: 'none', noTarget: 'ward',
   },
   { id: 'stone', type: 'target', word: 'stone', flavor: 'Calcus', glyph: 'M12 3l7 9-7 9-7-9z M8 12h8', matches: ['stone'] },
   { id: 'water', type: 'target', word: 'water', flavor: 'Laqwa', glyph: 'M3 9l4.5-3 4.5 3 4.5-3 4.5 3 M3 16l4.5-3 4.5 3 4.5-3 4.5 3', matches: ['water'] },

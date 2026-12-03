@@ -24,6 +24,17 @@ export function duel(overrides: Partial<EncounterSetup> = {}): Encounter {
   });
 }
 
+/** The duel with a 60 kg water trough: freezing it is a big spell (Quick Recovery territory). */
+export function troughDuel(): Encounter {
+  return duel({
+    objects: [
+      { id: 'rock', kind: 'stone', material: 'stone', mass: 10, temperature: 10, position: { x: -3, y: 0 } },
+      { id: 'boulder', kind: 'stone', material: 'stone', mass: 500, temperature: 10, position: { x: -4, y: 2 } },
+      { id: 'trough', kind: 'water', material: 'water', mass: 60, temperature: 5, position: { x: -4, y: -1 } },
+    ],
+  });
+}
+
 import { currentActor, step, type Action } from '../../src/engine';
 
 export function ok(state: Encounter, action: Action, registry?: Parameters<typeof step>[2]): Encounter {

@@ -1,7 +1,17 @@
+import { TUNING } from '../data/tuning';
 import type { Encounter } from './types';
 
-export function kj(joules: number): string {
-  return `${(joules / 1000).toFixed(1)} kJ`;
+/** Joules → vael for display (1 vael = 100 kJ). Never show joules to the player. */
+export function vael(joules: number): string {
+  const v = joules / TUNING.energy.joulesPerVael;
+  const a = Math.abs(v);
+  const text = a >= 10 ? v.toFixed(0) : a >= 1 ? v.toFixed(1) : v.toFixed(2);
+  return `${text} vael`;
+}
+
+/** Joules → vael as a number, for layouts and tests. */
+export function toVael(joules: number): number {
+  return joules / TUNING.energy.joulesPerVael;
 }
 
 export function log(state: Encounter, actor: string | null, text: string): void {

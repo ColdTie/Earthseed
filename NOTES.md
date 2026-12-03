@@ -7,12 +7,13 @@ Keep this current with every commit so the next session can pick up cold.
 **Done**
 - Milestones 1–6 and the fix pass (damage duel, ~300 tests).
 - CLAUDE.md rewritten to match DIRECTION.md; milestones re-planned (7–13 are the new direction).
+- Milestone 7a: energy rescaled to vael (player 80 vael, rock 0.3, river strip 25) and shown only in vael (`vael()` in `src/engine/log.ts`; `tests/engine/vael.test.ts` holds the anchors).
 
 **Half done**
-- Nothing in flight.
+- Milestone 7: the vael scale is in; rule wards (tags, holes, thrown/heat/cold/wind, falling and dropped hits, lift over an aim) are next.
 
 **Next**
-- Milestone 7: vael scale and rule wards.
+- Milestone 7b: rule wards.
 - Milestone 8: reacting world (air/fire/grass runes, wide/narrow, fire spread, clouds, river strips).
 - Milestone 9: the burning village scenario (villagers, goals, AI that defends).
 
@@ -26,6 +27,8 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **Spec rewrite keeps the old milestones 1–6 as "done" and numbers the new direction 7–13**, so old notes and commits still make sense.
 - **Ward rules are tag lists in data** (`stops` plus `except`), so a loophole is literally a line in `src/data/wards.ts`. The old `object`, `elemental` and `body` ids stay (object now means "nothing solid strikes me", with liquids as its hole), and `thrown`, `heat`, `cold` and `wind` are added. Reason: least churn, and every DIRECTION example maps onto a rule.
 - **Frozen river strips can be stood on; frozen puddles still cannot.** DIRECTION wants ice crossings; the spec's "can't stop on ice" stays for puddles, where it was a slide hazard.
+- **Vael scale numbers.** Max energy 5 MJ + 0.5 MJ per Stores (80 vael at Stores 6). `heatScale` 0.03 so a 90 kg skin of river freezes for about 25 vael and a 4 kg kettle of the barrel boils for about 10; the full-power small rock lands at 0.36 vael. Wards hold 1–30 vael, prefight pools 11 / 9 / 4.5 vael. Regen cut to 1% + 0.2% per Stores (about 1.8 vael a turn) so river (3 vael) and fire (2.5 vael a turn) outpace it. Hit factor 10 (a rock takes 1.2 vael, the boulder 32; at 30 the boulder one-shot through any ward). Quick Recovery triggers at 10% of max (about 8 vael). The pommel gem is now small (0.3 vael, runes 0.15 each) so a full-power heat spell still overpowers it; refilling it is a later feature.
+- **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.
 
 Ideas and loose ends kept out of the current milestone.
 

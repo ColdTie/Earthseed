@@ -3,7 +3,7 @@ import type { CastEvent, Caster, Encounter, Side, Vec2, WorldObject } from './ty
 import { distanceToPolyline, inRect, type P2 } from './geometry';
 import { spend } from './energy';
 import { next } from './rng';
-import { kj, log } from './log';
+import { vael, log } from './log';
 
 const W = TUNING.world;
 
@@ -112,7 +112,7 @@ export function riverPlunge(state: Encounter, victim: Caster, dir: P2, by: Side 
     addHarm(state, by, victim, lost);
     recordEvent(state, { type: 'hit', id: victim.id, energy: lost, ward: 0, broke: false });
     victim.position = { x: ahead.x + dir.x * W.riverCarryMargin, y: ahead.y + dir.y * W.riverCarryMargin };
-    log(state, victim.id, `The current catches ${victim.name}: ${kj(W.riverDamage)} lost, dragged to the far bank.`);
+    log(state, victim.id, `The current catches ${victim.name}: ${vael(W.riverDamage)} lost, dragged to the far bank.`);
   } else {
     const back = { x: -dir.x, y: -dir.y };
     const behind = exitAlong(state, victim.position, back);
@@ -140,7 +140,7 @@ export function startOfTurnHazards(state: Encounter, c: Caster): void {
       const igniter = state.casters.find((x) => x.id === o.ignitedBy);
       addHarm(state, igniter?.side, c, lost);
       recordEvent(state, { type: 'hit', id: c.id, energy: lost, ward: 0, broke: false });
-      log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${kj(W.fireDamage)}).`);
+      log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${vael(W.fireDamage)}).`);
     }
   }
 }

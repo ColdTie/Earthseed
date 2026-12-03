@@ -4,7 +4,7 @@ import { SAMPLE_ENCOUNTER } from '../../src/data/casters';
 import { TUNING } from '../../src/data/tuning';
 import {
   createEncounter, currentActor, inRiver, previewCast, standingOnIce, step, targetCandidates,
-  thermalCost, toppleCost, wasteMultiplier, type Action, type Encounter,
+  thermalCost, toppleCost, toVael, wasteMultiplier, type Action, type Encounter,
 } from '../../src/engine';
 
 const W = TUNING.world;
@@ -189,11 +189,9 @@ describe('ice', () => {
     const d = (s: Encounter) => Math.hypot(mage(s, 'wild').position.x - start.x, mage(s, 'wild').position.y - start.y);
     expect(d(iced)).toBeGreaterThan(d(grass) * 3);
   });
-  it('freezing a thin puddle is a big but possible spell', () => {
+  it('freezing a puddle is cheap at vael scale', () => {
     const pv = previewCast(village(), 'player', ['cool', 'water'], { power: 0.2, targetIds: ['puddle-2'] });
-    const max = mage(village(), 'player').maxEnergy;
-    expect(pv.ok && pv.price.total).toBeGreaterThan(max * 0.25);
-    expect(pv.ok && pv.price.total).toBeLessThan(max);
+    expect(pv.ok && toVael(pv.price.total)).toBeLessThan(1);
   });
 });
 
@@ -203,14 +201,15 @@ describe('worn metal', () => {
     const pv = previewCast(s0, 'player', ['heat', 'metal'], { power: 1, targetIds: ['wild-necklace'] });
     expect(pv.ok && pv.price.total).toBeLessThan(mage(s0, 'player').maxEnergy * 0.15);
     const s = cast(s0, ['heat', 'metal'], { power: 1, targetIds: ['wild-necklace'] });
-    expect(mage(s, 'wild').energy).toBeLessThan(mage(s0, 'wild').energy);
+    expect(s.harm.player).toBeGreaterThan(0); // a nuisance: regen can cover it by the Wildcaster's next turn
+    expect(s.log.some((l) => l.text.startsWith('The searing iron torc hits Wildcaster'))).toBe(true);
   });
   it('the elemental ward takes it first', () => {
     let s = structuredClone(village());
-    mage(s, 'wild').wards = [{ id: 'w', type: 'elemental', pool: 50_000, source: { kind: 'caster' }, broken: false }];
+    mage(s, 'wild').wards = [{ id: 'w', type: 'elemental', pool: 1_000_000, source: { kind: 'caster' }, broken: false }];
     const before = mage(s, 'wild').energy;
     s = cast(s, ['heat', 'metal'], { power: 1, targetIds: ['wild-necklace'] });
-    expect(mage(s, 'wild').wards[0]!.pool).toBeLessThan(50_000);
+    expect(mage(s, 'wild').wards[0]!.pool).toBeLessThan(1_000_000);
     expect(mage(s, 'wild').energy).toBe(before);
   });
   it('your own jewelry is never a target, and worn items cannot be thrown', () => {

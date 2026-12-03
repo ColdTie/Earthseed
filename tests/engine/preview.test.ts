@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RUNE_REGISTRY } from '../../src/data/runes';
 import { TUNING } from '../../src/data/tuning';
 import { lowLine, nextAllowed, parseSpell, passiveStatus, previewCast } from '../../src/engine';
-import { caster, duel, find, ok, turnOf } from './helpers';
+import { caster, duel, find, ok, troughDuel, turnOf } from './helpers';
 
 const next = (ids: string[]) => nextAllowed(ids, RUNE_REGISTRY).sort();
 const VERBS = ['block', 'cool', 'heat', 'lift', 'push', 'stop'];
@@ -53,9 +53,9 @@ describe('previewCast', () => {
     expect(JSON.stringify(s)).toBe(before);
   });
   it('matches a real cast exactly', () => {
-    const s = turnOf(duel(), 'p');
-    const pv = previewCast(s, 'p', ['lift', 'stone'], { power: 1, targetIds: ['boulder'] });
-    const after = ok(s, { type: 'cast', casterId: 'p', runes: ['lift', 'stone'], params: { power: 1, targetIds: ['boulder'] } });
+    const s = turnOf(troughDuel(), 'p');
+    const pv = previewCast(s, 'p', ['cool', 'water'], { power: 1, targetIds: ['trough'] });
+    const after = ok(s, { type: 'cast', casterId: 'p', runes: ['cool', 'water'], params: { power: 1, targetIds: ['trough'] } });
     expect(pv.ok).toBe(true);
     if (!pv.ok) return;
     expect(pv.energyAfter).toBeCloseTo(find(after, 'p').energy);

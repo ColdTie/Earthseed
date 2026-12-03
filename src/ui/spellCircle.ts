@@ -1,6 +1,6 @@
 import type { RuneDef, RuneRegistry } from '../data/runes';
 import type { WardType } from '../engine/types';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { clear, svg } from './dom';
 import { layoutRing, RING_SIZE, sigilPath, sigilPoints, type RuneSlot } from './ringLayout';
@@ -111,10 +111,10 @@ export class SpellCircle {
     const y = builder.needsWardType ? c + 34 : c + 2;
     if (preview?.ok) {
       const flicker = 0.65 + 0.35 * Math.sin(time * Math.PI * 6);
-      this.center.append(svg('text', { x: c, y, class: 'center-cost', 'fill-opacity': flicker.toFixed(2), text: `−${kj(preview.payNow)}` }));
+      this.center.append(svg('text', { x: c, y, class: 'center-cost', 'fill-opacity': flicker.toFixed(2), text: `−${vael(preview.payNow)}` }));
       const sub = preview.price.spread
-        ? `then ${kj(preview.price.spread.perTurn)} × ${preview.price.spread.turns - 1} turns`
-        : preview.refund > 0 ? `+${kj(preview.refund)} back` : '';
+        ? `then ${vael(preview.price.spread.perTurn)} × ${preview.price.spread.turns - 1} turns`
+        : preview.refund > 0 ? `+${vael(preview.refund)} back` : '';
       if (sub) this.center.append(svg('text', { x: c, y: y + 20, class: 'center-sub refund', text: sub }));
     } else if (preview && !preview.ok && !hint) {
       this.center.append(svg('text', { x: c, y, class: 'center-sub warn', text: shortError(preview.error) }));

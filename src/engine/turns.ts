@@ -7,7 +7,7 @@ import { roll, seedRng } from './rng';
 import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, encounterResult, energyShare } from './knockout';
-import { article, kj, log, newId } from './log';
+import { article, vael, log, newId } from './log';
 import { beginEvents, endOfRoundBurn, startOfTurnHazards, syncWorn, takeEvents } from './hazards';
 import { canScry, forgetIntent, scry } from './scry';
 import { canWalk } from './movement';
@@ -230,7 +230,7 @@ function setWard(state: Encounter, caster: Caster, type: WardType, pool: number,
     source: gemId ? { kind: 'gem', gemId } : { kind: 'caster' },
     broken: false,
   });
-  log(state, caster.id, `${caster.name} sets ${article(type)} ${type} ward (${kj(pool)}).`);
+  log(state, caster.id, `${caster.name} sets ${article(type)} ${type} ward (${vael(pool)}).`);
   return null;
 }
 
@@ -310,7 +310,7 @@ function beginTurn(state: Encounter, c: Caster): void {
   applyRegen(c);
   for (const s of c.sustained) {
     spend(c, s.upkeep);
-    log(state, c.id, `${c.name} holds "${s.label}" (${kj(s.upkeep)}).`);
+    log(state, c.id, `${c.name} holds "${s.label}" (${vael(s.upkeep)}).`);
   }
   for (const p of c.installments) {
     spend(c, p.perTurn);
@@ -334,7 +334,7 @@ function endRound(state: Encounter): void {
   const e = state.harm.enemy;
   const margin = Math.max(TUNING.rounds.harmMarginMin, TUNING.rounds.harmMarginShare * Math.max(p, e));
   if (Math.abs(p - e) >= margin) {
-    log(state, null, `Harm dealt: you ${kj(p)}, them ${kj(e)}.`);
+    log(state, null, `Harm dealt: you ${vael(p)}, them ${vael(e)}.`);
     finish(state, { winner: p > e ? 'player' : 'enemy', reason: 'harmLead' });
   } else {
     state.suddenDeath = true;

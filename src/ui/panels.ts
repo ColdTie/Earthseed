@@ -1,5 +1,5 @@
 import type { Caster } from '../engine/types';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { passiveStatus } from '../engine/passives';
 import { guardWeight, regenFor, regenWeight } from '../engine/energy';
@@ -40,11 +40,11 @@ export class EnergyBar {
     this.low.style.left = pct(s.lowLine);
     this.rec.style.left = pct(s.recoveryLine);
     this.root.classList.toggle('drained', c.energy < c.maxEnergy * s.lowLine);
-    this.readout.textContent = `${kj(c.energy)} / ${kj(c.maxEnergy)}`;
+    this.readout.textContent = `${vael(c.energy)} / ${vael(c.maxEnergy)}`;
     const rw = regenWeight(c);
     const gw = guardWeight(c);
     const weights = [rw > 0.005 ? `regen −${Math.round(rw * 100)}%` : '', gw > 0.005 ? `Guard −${Math.round(gw * 100)}%` : ''].filter(Boolean);
-    this.regen.textContent = `+${kj(regenFor(c))} each turn${weights.length ? ` · ward weight: ${weights.join(', ')}` : ''}`;
+    this.regen.textContent = `+${vael(regenFor(c))} each turn${weights.length ? ` · ward weight: ${weights.join(', ')}` : ''}`;
     this.note.textContent = !p ? '' : p.collapses ? 'you would collapse' : p.drains ? (c.energy < c.maxEnergy * s.lowLine ? 'you stay Drained' : 'you would be Drained') : p.rebounds ? 'Rebound would trigger' : '';
     this.note.className = `energy-note${p?.collapses ? ' warn' : ''}`;
   }
@@ -80,7 +80,7 @@ export class PassiveIcons {
     const s = passiveStatus(c, previewCost);
     const q = this.items.quick;
     q.box.dataset.state = s.quickRecovery.qualifies ? 'on' : 'idle';
-    q.label.textContent = s.quickRecovery.qualifies ? `${Math.round(s.quickRecovery.share * 100)}% back` : `≥ ${kj(s.quickRecovery.threshold)}`;
+    q.label.textContent = s.quickRecovery.qualifies ? `${Math.round(s.quickRecovery.share * 100)}% back` : `≥ ${vael(s.quickRecovery.threshold)}`;
     const r = this.items.rebound;
     r.box.dataset.state = s.rebound.phase === 'active' ? 'on' : s.rebound.phase === 'primed' ? 'primed' : s.rebound.phase === 'cooldown' ? 'cool' : 'idle';
     r.label.textContent =

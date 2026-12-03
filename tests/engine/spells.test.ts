@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeRegistry, RUNES } from '../../src/data/runes';
 import { TUNING } from '../../src/data/tuning';
-import { kj, lowLine, quickRecoveryRefund, step } from '../../src/engine';
-import { duel, find, ok, turnOf } from './helpers';
+import { vael, lowLine, quickRecoveryRefund, step } from '../../src/engine';
+import { duel, find, ok, troughDuel, turnOf } from './helpers';
 
 const WITH_FOE = makeRegistry([...RUNES, { id: 'foe', type: 'target', word: 'foe', glyph: 'M12 4v16 M6 9h12', matches: ['caster'] }]);
 
@@ -37,7 +37,7 @@ describe('casting', () => {
     s = ok(s, { type: 'cast', casterId: 'p', runes: ['push', 'stone'], params: { power: 0.5, targetIds: ['rock'], aimAt: 'e' } });
     const v = 2 + (40 - 2) * 0.5;
     const loss = 0.5 * 10 * v * v * TUNING.hits.energyFactor;
-    expect(s.log.some((l) => l.text.includes(`E loses ${kj(loss)}`))).toBe(true);
+    expect(s.log.some((l) => l.text.includes(`E loses ${vael(loss)}`))).toBe(true);
   });
   it('air gets past an object ward and shoves the target', () => {
     let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'object', pool: 20_000 });
@@ -78,17 +78,17 @@ describe('casting', () => {
 
 describe('Quick Recovery in play', () => {
   it('refunds part of a big spell', () => {
-    let s = turnOf(duel(), 'p');
+    let s = turnOf(troughDuel(), 'p');
     const p0 = find(s, 'p');
-    const r = step(s, { type: 'cast', casterId: 'p', runes: ['lift', 'stone'], params: { power: 1, targetIds: ['boulder'] } });
+    const r = step(s, { type: 'cast', casterId: 'p', runes: ['cool', 'water'], params: { power: 1, targetIds: ['trough'] } });
     if (!r.ok) throw new Error(r.error);
     s = r.state;
     expect(s.log.some((l) => l.text.startsWith('Quick Recovery'))).toBe(true);
     expect(quickRecoveryRefund(p0, p0.maxEnergy)).toBeGreaterThan(0);
   });
   it('slowly still earns the refund, based on the full cost', () => {
-    let s = turnOf(duel(), 'p');
-    s = ok(s, { type: 'cast', casterId: 'p', runes: ['lift', 'stone', 'slowly'], params: { power: 1, targetIds: ['boulder'] } });
+    let s = turnOf(troughDuel(), 'p');
+    s = ok(s, { type: 'cast', casterId: 'p', runes: ['cool', 'water', 'slowly'], params: { power: 1, targetIds: ['trough'] } });
     expect(s.log.some((l) => l.text.startsWith('Quick Recovery'))).toBe(true);
   });
 });

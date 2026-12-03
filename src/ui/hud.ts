@@ -1,7 +1,7 @@
 import { TUNING } from '../data/tuning';
 import type { RuneRegistry } from '../data/runes';
 import type { CastParams, Encounter, WardType } from '../engine/types';
-import { kj } from '../engine/log';
+import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { targetCandidates, type Candidates } from '../engine/targeting';
 import type { VerbRune } from '../data/runes';
@@ -356,8 +356,8 @@ export class Hud {
       return;
     }
     const gem = me.gems[0];
-    const runes = sword.wards!.map((w) => (w.broken ? `${w.type === 'elemental' ? 'heat' : 'bind'} rune broken` : `${w.type === 'elemental' ? 'heat' : 'bind'} rune ${kj(w.pool)}`));
-    this.swordInfo.textContent = `Runed sword · pommel gem ${gem ? kj(gem.energy) : 'empty'} · ${runes.join(' · ')}`;
+    const runes = sword.wards!.map((w) => (w.broken ? `${w.type === 'elemental' ? 'heat' : 'bind'} rune broken` : `${w.type === 'elemental' ? 'heat' : 'bind'} rune ${vael(w.pool)}`));
+    this.swordInfo.textContent = `Runed sword · pommel gem ${gem ? vael(gem.energy) : 'empty'} · ${runes.join(' · ')}`;
     this.swordInfo.title = "Protection runes stop enemies from heating or moving your sword. The pommel gem pays for them, not you.";
   }
 
@@ -367,7 +367,7 @@ export class Hud {
       this.held.append(el('div', { class: 'soaked-chip', title: 'Dunked in the river: spells waste more this turn', text: 'Soaked · spells waste more this turn' }));
     }
     for (const s of sustained) {
-      const btn = el('button', { class: 'held-chip', type: 'button', title: 'Release this spell' }, `holding "${s.label}" · −${kj(s.upkeep)}/turn · release`);
+      const btn = el('button', { class: 'held-chip', type: 'button', title: 'Release this spell' }, `holding "${s.label}" · −${vael(s.upkeep)}/turn · release`);
       btn.addEventListener('click', () => this.session.release(s.id));
       this.held.append(btn);
     }
@@ -394,7 +394,7 @@ export class Hud {
     if (!over) return;
     clear(this.result);
     const won = state.result!.winner === this.session.player.side;
-    const how = state.result!.reason === 'knockout' ? 'by knockout' : state.result!.reason === 'harmLead' ? `on harm dealt after the last round (you ${kj(state.harm.player)}, them ${kj(state.harm.enemy)})` : 'on energy after the last round';
+    const how = state.result!.reason === 'knockout' ? 'by knockout' : state.result!.reason === 'harmLead' ? `on harm dealt after the last round (you ${vael(state.harm.player)}, them ${vael(state.harm.enemy)})` : 'on energy after the last round';
     const again = el('button', { class: 'chip-btn', type: 'button', text: 'play again · R' });
     again.addEventListener('click', () => {
       this.session.restart();

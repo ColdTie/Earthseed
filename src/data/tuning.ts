@@ -16,14 +16,20 @@ export const TUNING = {
      * motion costs (a bucket of water vs. a thrown rock), so heat gets its own dial.
      * 1 = real physics.
      */
-    heatScale: 0.1,
+    heatScale: 0.03,
   },
 
+  /**
+   * Energy is in joules; the screen shows vael (1 vael = 100 kJ). The anchors from
+   * DIRECTION.md are tests: the player holds about 80 vael, a thrown rock costs about
+   * 0.3 vael, freezing a strip of river about 25 vael.
+   */
   energy: {
-    maxBase: 60_000,
-    maxPerStores: 8_000,
-    regenShareBase: 0.03, // share of max energy regained at the start of each own turn
-    regenSharePerStores: 0.005,
+    joulesPerVael: 100_000,
+    maxBase: 5_000_000,
+    maxPerStores: 500_000, // stores 6 → 8 MJ = 80 vael
+    regenShareBase: 0.01, // share of max energy regained at the start of each own turn
+    regenSharePerStores: 0.002, // stores 6 → 2.2% ≈ 1.8 vael a turn
     lowLine: 0.25, // below this share of max: Drained
     recoveryLine: 0.5, // climbing back above this after being Drained can trigger Rebound
     turnBudgetShare: null as number | null, // reserved: per-turn spend cap (off; one action per turn)
@@ -42,7 +48,7 @@ export const TUNING = {
 
   passives: {
     quickRecovery: {
-      thresholdShare: 0.2, // spell must cost at least this share of max energy
+      thresholdShare: 0.1, // spell must cost at least this share of max energy (about 8 vael)
       refundBase: 0.1, // share of the spell cost refunded
       refundPerStores: 0.02,
     },
@@ -65,7 +71,7 @@ export const TUNING = {
     sustainUpkeepShare: 0.25, // a held spell costs this share of its cast cost each turn
     slowlyTurns: 3,
     slowlySurcharge: 1.1,
-    stopMinimum: 500, // J, cost floor for stop
+    stopMinimum: 20_000, // J, cost floor for stop
   },
 
   wards: {
@@ -84,12 +90,12 @@ export const TUNING = {
   /** The sword: a physical strike, not magic (fix pass). */
   sword: {
     reach: 1.8, // m: you must stand this close to strike
-    cost: 1_500, // J of body energy for a committed swing
-    damage: 5_000, // J a cut takes from the body (× the hit factor, like a rock; object wards stop it)
+    cost: 5_000, // J of body energy for a committed swing
+    damage: 30_000, // J a cut takes from the body (× the hit factor, like a rock; solid wards stop it)
   },
 
   hits: {
-    energyFactor: 3.0, // energy lost per joule of hit that gets through (the body pays to absorb the blow)
+    energyFactor: 10, // energy lost per joule of hit that gets through (the body pays dearly to absorb a blow)
   },
 
   /** 3D scene: camera, lights, terrain and decoration. */
@@ -156,13 +162,13 @@ export const TUNING = {
   world: {
     iceFriction: 0.06, // sliding friction on a frozen puddle
     fireRounds: 3, // rounds a wood object burns before it is gone
-    fireDamage: 4_000, // J lost at the start of a turn next to a fire (wards don't help)
+    fireDamage: 250_000, // J lost at the start of a turn next to a fire (wards don't help)
     fireReach: 1.0, // m beyond the burning object's footprint
     toppleHitRadius: 0.7, // m either side of a falling tree's line
-    wornHeatShare: 0.25, // share of a worn item's real heat (vs body temperature) that reaches the wearer
+    wornHeatShare: 1.0, // share of a worn item's real heat (vs body temperature) that reaches the wearer
     bodyTemperature: 37,
     riverCurrentChance: 0.5, // hidden roll: the current catches a dunked mage
-    riverDamage: 6_000, // J lost when the current catches you
+    riverDamage: 300_000, // J lost when the current catches you
     riverCarryMargin: 1.2, // m past the far bank where the current drops you
     riverScrambleMargin: 0.4, // m past the near bank when you scramble out
     soakedTurns: 1,
@@ -174,33 +180,34 @@ export const TUNING = {
     powers: [0.35, 0.65, 1] as readonly number[], // slider settings the AI tries
     damageWeight: 1, // per joule of energy a foe loses
     wardWeight: 0.6, // per joule of ward strength a foe loses (wearing wards down)
-    knockoutBonus: 200_000,
-    edgeBonus: 30_000, // value of shoving a foe from the middle right to the edge
+    knockoutBonus: 15_000_000,
+    edgeBonus: 2_250_000, // value of shoving a foe from the middle right to the edge
     edgeScale: 2.5, // m: how quickly edge danger rises
     riverScale: 1.0, // m: how quickly river danger rises near the bank
-    riverBonus: 8_000, // shoving a foe into the river
-    blockValue: 12_000, // re-raising a missing ward
+    riverBonus: 600_000, // shoving a foe into the river
+    blockValue: 900_000, // re-raising a missing ward
     blockPower: 0.15,
     releaseValue: 1.5, // × the upkeep a release saves
-    waitValue: 500,
+    waitValue: 40_000,
     safetyMargin: 0.08, // share of max energy kept above the low line
     cheapShare: 0.08, // when low, only spells below this share of max
     pickBand: 0.1, // choose randomly among options within 10% of the best
     stepPauseMs: 900, // pause between enemy actions on screen
-    safetyWeight: 25_000, // how much an AI mage dislikes standing near the edge or the river
-    keepIntentBonus: 3_000, // preference for spots where its committed move still works
-    rangeWeight: 1_500, // per metre outside its preferred distance from foes
+    safetyWeight: 1_900_000, // how much an AI mage dislikes standing near the edge or the river
+    keepIntentBonus: 225_000, // preference for spots where its committed move still works
+    rangeWeight: 110_000, // per metre outside its preferred distance from foes
     nearRange: 6, // m: 'near' mages like to be at most this far from a foe
     farRange: 9, // m: 'far' mages like to be at least this far
-    moveMinGain: 1_000, // only walk if the new spot is clearly better
+    moveMinGain: 75_000, // only walk if the new spot is clearly better
   },
 
   /** Scrying and mind defense (spec 7). */
   scry: {
-    joulesPerGuard: 250, // one reveal step costs Guard × this
+    joulesPerGuard: 18_000, // one reveal step costs Guard × this
     rollSpread: 0.15, // hidden roll: effective spend ±15%
     layers: 4, // wards, energy, intent, stats
-    defaultSpend: 15_000,
+    defaultSpend: 900_000,
+    spendStep: 50_000, // slider step in the scry panel
     glowGuardFree: 30, // Guard up to this does not dim the glow
     glowGuardSpan: 40, // Guard above that dims the glow over this range
     glowMaxDim: 0.75,
@@ -219,7 +226,7 @@ export const TUNING = {
   rounds: {
     count: 3,
     winMargin: 0.15, // (unused since harm decides) energy-share lead
-    harmMarginMin: 5_000, // J: after the last round, the side that dealt more harm wins by at least this…
+    harmMarginMin: 375_000, // J: after the last round, the side that dealt more harm wins by at least this…
     harmMarginShare: 0.15, // …and by at least this share of the larger total; otherwise sudden death
     initiativeDie: 20,
   },
