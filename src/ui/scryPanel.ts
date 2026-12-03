@@ -1,4 +1,5 @@
 import { TUNING } from '../data/tuning';
+import { WARDS } from '../data/wards';
 import type { Encounter } from '../engine/types';
 import { vael } from '../engine/log';
 import { baseGuard, composureKeepShare, guard, quickRecoveryShare, reboundWasteCut } from '../engine/passives';
@@ -99,8 +100,8 @@ export class ScryPanel {
     const line = (label: string, value: Node | string) => card.append(el('div', { class: 'scry-line' }, el('span', { class: 'scry-k', text: label }), typeof value === 'string' ? el('span', { text: value }) : value));
     const unknown = '?';
     line('wards', known.has('wards')
-      ? t.wards.map((w) => `${w.type} ${w.broken ? 'broken' : vael(w.pool)}`).join(' · ') || 'none'
-      : t.wards.length ? `${t.wards.map((w) => w.type).join(' · ')} (strength ${unknown})` : 'none');
+      ? t.wards.map((w) => `${WARDS[w.type].name.toLowerCase()} ${w.broken ? 'broken' : vael(w.pool)}`).join(' · ') || 'none'
+      : t.wards.length ? `${t.wards.map((w) => WARDS[w.type].name.toLowerCase()).join(' · ')} (strength ${unknown})` : 'none');
     if (known.has('energy')) {
       const bar = el('div', { class: 'scry-bar' }, el('div', { class: 'scry-bar-fill' }));
       (bar.firstChild as HTMLElement).style.width = `${(100 * t.energy) / t.maxEnergy}%`;

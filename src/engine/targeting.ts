@@ -15,7 +15,7 @@ export interface TargetCandidate {
 export interface Candidates {
   /** Things the spell can act on (glow teal). */
   targets: TargetCandidate[];
-  /** Mages a throw or an air push can be aimed at (glow amber). */
+  /** Mages a throw, a lift or an air push can be aimed at (glow amber). */
   aims: string[];
   /** An untargeted air push must be aimed before it can be cast. */
   needsAim: boolean;
@@ -61,7 +61,7 @@ export function targetCandidates(
   }
 
   const airPush = !chosen && verbs.some((v) => v.noTarget === 'air');
-  const throws = verbs.some((v) => v.costModel === 'kinetic');
+  const throws = verbs.some((v) => v.costModel === 'kinetic' || v.costModel === 'lift');
   const aims = throws || airPush
     ? state.casters.filter((c) => c.side !== caster.side && c.knockedOut === null).map((c) => c.id)
     : [];

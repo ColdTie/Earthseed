@@ -91,10 +91,10 @@ describe('falling trees', () => {
     const away = (t.position.x - before.x) * (before.x - p.x) + (t.position.y - before.y) * (before.y - p.y);
     expect(away).toBeGreaterThan(0);
   });
-  it('hits a mage in the fall line; the object ward takes it', () => {
+  it('hits a mage in the fall line; the solid ward takes it', () => {
     let s = structuredClone(village());
     const add = mage(s, 'add');
-    add.wards = [{ id: 'w', type: 'object', pool: 50_000, source: { kind: 'caster' }, broken: false }];
+    add.wards = [{ id: 'w', type: 'solid', pool: 50_000, source: { kind: 'caster' }, broken: false }];
     // Stand the add just past tree-2, in line with the aim.
     obj(s, 'tree-2').position = { x: add.position.x - 1.5, y: add.position.y };
     s = cast(s, ['push', 'wood'], { power: 0.2, targetIds: ['tree-2'], aimAt: 'add' });

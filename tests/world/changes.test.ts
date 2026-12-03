@@ -62,7 +62,7 @@ describe('diffWorld', () => {
   });
   it('ward hits and breaks', () => {
     const a = base();
-    a.casters[0]!.wards.push({ id: 'w1', type: 'object', pool: 1000, source: { kind: 'caster' }, broken: false });
+    a.casters[0]!.wards.push({ id: 'w1', type: 'solid', pool: 1000, source: { kind: 'caster' }, broken: false });
     const b = structuredClone(a);
     b.casters[0]!.wards[0]!.pool = 400;
     expect(diffWorld(a, b)).toEqual([{ type: 'wardHit', casterId: 'player', wardId: 'w1' }]);

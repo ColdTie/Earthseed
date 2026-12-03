@@ -1,4 +1,5 @@
 import type { RuneRegistry } from '../data/runes';
+import { WARDS } from '../data/wards';
 import type { Encounter } from '../engine/types';
 import { currentActor } from '../engine/turns';
 import { knownLayers, LAYERS } from '../engine/scry';
@@ -31,6 +32,10 @@ export class Timeline {
         title: c.side !== 'player' ? `Scry ${c.name}` : c.name,
       });
       chip.append(el('div', { class: 'tl-name', text: c.name }));
+      // Every mage's ward rules are visible (the shell is the rule); strength needs scrying.
+      for (const w of c.wards) {
+        chip.append(el('div', { class: `tl-rule${w.broken ? ' broken' : ''}`, title: w.broken ? `${WARDS[w.type].name}: broken` : `${WARDS[w.type].name}. The hole: ${WARDS[w.type].holes}.`, text: `“${WARDS[w.type].rule}”` }));
+      }
       if (c.side !== 'player' && !c.knockedOut) {
         const known = knownLayers(state, this.observerId, id);
         chip.append(this.intentRow(state, id, known.has('intent')));

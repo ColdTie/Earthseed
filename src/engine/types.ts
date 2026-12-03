@@ -1,7 +1,7 @@
 import type { RuneDef, VerbRune, TargetRune, ModifierRune } from '../data/runes';
-import type { WardType, Threat } from '../data/wards';
+import type { WardType, HitTag } from '../data/wards';
 
-export type { RuneDef, VerbRune, TargetRune, ModifierRune, WardType, Threat };
+export type { RuneDef, VerbRune, TargetRune, ModifierRune, WardType, HitTag };
 
 export interface Vec2 {
   x: number;
@@ -137,7 +137,10 @@ export type CastEvent =
   | { type: 'plunge'; id: string; entry: Vec2 }
   | { type: 'topple'; id: string; base: Vec2; direction: Vec2 }
   | { type: 'ignite'; id: string }
-  | { type: 'hit'; id: string; energy: number; ward: number; broke: boolean };
+  | { type: 'hit'; id: string; energy: number; ward: number; broke: boolean }
+  /** A ward rule met a hit (held) or had a hole the hit went through (passed). */
+  | { type: 'ward'; id: string; wardType: WardType; rule: string; held: boolean }
+  | { type: 'drop'; id: string; onto: string | null };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {
@@ -213,7 +216,7 @@ export interface CastParams {
   power: number;
   /** Explicit targets. Omit for the broadest reading (every match in range). */
   targetIds?: string[];
-  /** Caster or object the spell is aimed at (throw destination, air push target). */
+  /** Caster or object the spell is aimed at (throw destination, air push target, where a lift carries its load). */
   aimAt?: string;
   /** Ward type for `block`. */
   wardType?: WardType;

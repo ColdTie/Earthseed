@@ -92,7 +92,7 @@ describe('cost', () => {
   });
   it('ward cost uses the ward setup waste, not the caster waste', () => {
     const s = duel();
-    const price = priceSpell(s, s.casters[0]!, spell(['block']), [], { power: 0, wardType: 'object' });
+    const price = priceSpell(s, s.casters[0]!, spell(['block']), [], { power: 0, wardType: 'solid' });
     const block = RUNE_REGISTRY.get('block')!;
     expect(block.type === 'verb' && price.total).toBeCloseTo(block.type === 'verb' ? block.power.min * TUNING.wards.setupWaste : 0);
   });

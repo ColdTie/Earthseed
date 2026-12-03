@@ -24,7 +24,7 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
     templates: ['throwStone', 'airPush', 'heatMetal', 'toppleTree', 'burnWood', 'block', 'release', 'wait'],
     range: 'near',
     wards: [
-      { type: 'object', share: 0.6 },
+      { type: 'solid', share: 0.6 },
       { type: 'elemental', share: 0.35 },
     ],
   },
@@ -34,6 +34,6 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
     safety: 0.1,
     templates: ['throwStone', 'airPush', 'heatMetal', 'block', 'release', 'wait'],
     range: 'far',
-    wards: [{ type: 'object', share: 0.9 }],
+    wards: [{ type: 'thrown', share: 0.9 }], // one plain rule with a findable hole
   },
 };

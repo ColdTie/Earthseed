@@ -18,10 +18,10 @@ describe('ward weight', () => {
   });
   it('physical wards slow regen in proportion to their strength', () => {
     const bare = caster();
-    const c = warded(['object', bare.maxEnergy * 0.1]);
+    const c = warded(['solid', bare.maxEnergy * 0.1]);
     expect(regenWeight(c)).toBeCloseTo(0.1 * W.regenCutPerShare);
     expect(regenFor(c)).toBeCloseTo(regenFor(bare) * (1 - 0.1 * W.regenCutPerShare));
-    const heavier = warded(['object', bare.maxEnergy * 0.1], ['body', bare.maxEnergy * 0.1]);
+    const heavier = warded(['solid', bare.maxEnergy * 0.1], ['body', bare.maxEnergy * 0.1]);
     expect(regenFor(heavier)).toBeLessThan(regenFor(c));
   });
   it('elemental wards lower Guard, not regen', () => {
@@ -31,7 +31,7 @@ describe('ward weight', () => {
     expect(guard(c)).toBeCloseTo(baseGuard(c) * (1 - 0.1 * W.guardCutPerShare));
   });
   it('the weight drops as wards are worn down, and broken wards weigh nothing', () => {
-    const c = warded(['object', 20_000]);
+    const c = warded(['solid', 20_000]);
     const full = regenWeight(c);
     c.wards[0]!.pool = 5_000;
     expect(regenWeight(c)).toBeLessThan(full);
@@ -39,7 +39,7 @@ describe('ward weight', () => {
     expect(regenWeight(c)).toBe(0);
   });
   it('never cuts more than the caps', () => {
-    const c = warded(['object', 1e9], ['elemental', 1e9]);
+    const c = warded(['solid', 1e9], ['elemental', 1e9]);
     expect(regenWeight(c)).toBe(W.regenCutMax);
     expect(guardWeight(c)).toBe(W.guardCutMax);
   });

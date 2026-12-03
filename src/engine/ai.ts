@@ -6,7 +6,7 @@
 import { TUNING } from '../data/tuning';
 import { ENEMY_PROFILES, type EnemyProfile, type TemplateId } from '../data/enemies';
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
-import type { Action, CastParams, Caster, Encounter, RngState, Vec2, VerbRune, WardType } from './types';
+import type { Action, CastParams, Caster, Encounter, RngState, Vec2, VerbRune } from './types';
 import { previewCast } from './preview';
 import { canAffect } from './binding';
 import { distance } from './physics';
@@ -91,10 +91,8 @@ export function listOptions(state: Encounter, me: Caster, profile: EnemyProfile)
   }
   if (has('block')) {
     const covered = new Set(me.wards.filter((w) => !w.broken).map((w) => w.type));
-    for (const t of ['object', 'elemental'] as WardType[]) {
-      if (!covered.has(t) && profile.wards.some((w) => w.type === t)) {
-        out.push({ runes: ['block'], params: { power: AI.blockPower, wardType: t }, tag: 'block' });
-      }
+    for (const t of profile.wards.map((w) => w.type)) {
+      if (!covered.has(t)) out.push({ runes: ['block'], params: { power: AI.blockPower, wardType: t }, tag: 'block' });
     }
   }
   return out;

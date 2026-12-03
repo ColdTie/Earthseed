@@ -21,9 +21,9 @@ describe('targetCandidates', () => {
     expect(c.aims).toEqual(['e']);
     expect(c.needsAim).toBe(false);
   });
-  it('after lift stone: no aims', () => {
+  it('after lift stone: foes can be aimed at (the load hangs over them), but no aim is needed', () => {
     const c = targetCandidates(s, 'p', ['lift', 'stone']);
-    expect(c.aims).toEqual([]);
+    expect(c.aims).toEqual(['e']);
     expect(c.needsAim).toBe(false);
   });
   it('after block, or nothing: no candidates', () => {

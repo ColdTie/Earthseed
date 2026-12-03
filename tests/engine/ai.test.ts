@@ -55,7 +55,7 @@ describe('enemy AI', () => {
     const s = atWild((x) => {
       for (const w of mage(x, 'wild').wards) w.broken = true;
       mage(x, 'player').wards = [
-        { id: 'pw1', type: 'object', pool: 60_000, source: { kind: 'caster' }, broken: false },
+        { id: 'pw1', type: 'solid', pool: 60_000, source: { kind: 'caster' }, broken: false },
         { id: 'pw2', type: 'elemental', pool: 60_000, source: { kind: 'caster' }, broken: false },
       ];
     });
@@ -89,7 +89,7 @@ describe('enemy AI', () => {
       const cost = acts.reduce((sum, a) => sum + (a.type === 'setWard' ? a.pool * TUNING.wards.setupWaste : 0), 0);
       expect(cost).toBeLessThanOrEqual(wardBudget(mage(s, id)));
     }
-    expect(prefightWards(s, 'wild').map((a) => a.type === 'setWard' && a.wardType)).toEqual(['object', 'elemental']);
+    expect(prefightWards(s, 'wild').map((a) => a.type === 'setWard' && a.wardType)).toEqual(['solid', 'elemental']);
     expect(prefightWards(s, 'player')).toEqual([]);
   });
 });

@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
+import { WARDS } from '../data/wards';
 import type { Encounter, WardType } from '../engine/types';
 import type { WorldChange } from '../world/changes';
 import type { ArenaView } from './scene';
 
-const COLORS: Record<WardType, string> = {
-  object: PALETTE.wardObject,
-  elemental: PALETTE.wardElemental,
-  body: PALETTE.wardBody,
-};
+/** Shell colour by what the rule is about: solid things, heat and cold, or the body and the air. */
+function shellColor(type: WardType): string {
+  if (type === 'body' || type === 'wind') return PALETTE.wardBody;
+  return WARDS[type].weight === 'elemental' ? PALETTE.wardElemental : PALETTE.wardObject;
+}
 const BASE_OPACITY = 0.13;
 
 interface Shell {
@@ -46,7 +47,7 @@ export class WardShells {
         if (!s) {
           const mesh = new THREE.Mesh(
             this.geometry,
-            new THREE.MeshBasicMaterial({ color: COLORS[w.type], transparent: true, opacity: BASE_OPACITY, depthWrite: false, side: THREE.DoubleSide }),
+            new THREE.MeshBasicMaterial({ color: shellColor(w.type), transparent: true, opacity: BASE_OPACITY, depthWrite: false, side: THREE.DoubleSide }),
           );
           const r = 0.62 + k * 0.09;
           mesh.scale.set(r, r * 1.35, r);

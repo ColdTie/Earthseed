@@ -48,7 +48,7 @@ describe('the runed sword', () => {
   });
   it('the runes are not wards on the wearer: no ward weight', () => {
     const s = turnOf('player');
-    expect(mage(s, 'player').wards.every((w) => w.type === 'object' || w.type === 'body' || w.type === 'elemental')).toBe(true);
+    expect(mage(s, 'player').wards.every((w) => w.type === 'solid' || w.type === 'body' || w.type === 'elemental')).toBe(true);
     expect(mage(s, 'player').wards.length).toBe(0);
   });
   it('the sword cannot be thrown or lifted by anyone', () => {
@@ -71,10 +71,10 @@ describe('sword strike', () => {
     expect(currentActor(s)!.id).not.toBe('player');
     expect(s.harm.player).toBeGreaterThan(0);
   });
-  it('an object ward stops the blade first', () => {
+  it('a solid ward stops the blade first', () => {
     const s0 = turnOf('player', (x) => {
       mage(x, 'wild').position = { x: -5, y: 0.5 };
-      mage(x, 'wild').wards = [{ id: 'w', type: 'object', pool: 1_000_000, source: { kind: 'caster' }, broken: false }];
+      mage(x, 'wild').wards = [{ id: 'w', type: 'solid', pool: 1_000_000, source: { kind: 'caster' }, broken: false }];
     });
     const s = ok(s0, { type: 'strike', casterId: 'player', targetId: 'wild' });
     expect(mage(s, 'wild').energy).toBe(mage(s0, 'wild').energy);

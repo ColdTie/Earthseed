@@ -2,14 +2,14 @@ import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { SAMPLE_ENCOUNTER, SAMPLE_SCRIPT } from '../data/casters';
 import {
   aiAction, canWalk, createEncounter, strikeProblem, currentActor, prefightWards, previewCast, step,
-  type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup,
+  type Action, type CastParams, type CastPreview, type Encounter, type EncounterSetup, type WardType,
 } from '../engine';
 
 export type Listener = (state: Encounter) => void;
 
 export interface SessionOptions {
   setup?: EncounterSetup;
-  prefight?: readonly { casterId: string; wardType: 'object' | 'elemental' | 'body'; pool: number }[];
+  prefight?: readonly { casterId: string; wardType: WardType; pool: number }[];
   playerId?: string;
   registry?: RuneRegistry;
 }

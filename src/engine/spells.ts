@@ -1,14 +1,14 @@
 import { TUNING } from '../data/tuning';
 import { RUNE_REGISTRY, type RuneRegistry } from '../data/runes';
 import { MATERIALS } from '../data/materials';
-import type { Caster, CastParams, Encounter, Threat, Vec2, VerbRune } from './types';
+import type { Caster, CastParams, Encounter, HitTag, Vec2, VerbRune, WardType, WorldObject } from './types';
 import { parseSpell, spellLabel, type ParsedSpell } from './parser';
 import { bindTargets, boundId, type Bound } from './binding';
 import { findPosition, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
 import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
-import { kineticCost, phaseAt, slideDistance, thermalCost } from './physics';
-import { resolveHit, resolveWards } from './wards';
+import { distance, kineticCost, liftCost, phaseAt, slideDistance, thermalCost } from './physics';
+import { resolveHit, resolveWards, wardRule } from './wards';
 import { article, vael, log, newId } from './log';
 import { addHarm, beginEvents, hasEvents, inRiver, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
@@ -124,11 +124,17 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
   const name = objectName(o);
   const value = powerValue(verb, params.power);
   switch (verb.costModel) {
-    case 'lift':
+    case 'lift': {
       o.height = value;
       o.heldBy = caster.id;
-      log(state, caster.id, `The ${name} rises ${value.toFixed(1)} m.`);
+      const over = params.aimAt && params.aimAt !== o.id ? findPosition(state, params.aimAt) : null;
+      if (over) {
+        o.position = { ...over };
+        const who = state.casters.find((c) => c.id === params.aimAt);
+        log(state, caster.id, `The ${name} rises ${value.toFixed(1)} m and hangs over ${who ? who.name : `the ${objectName(state.objects.find((x) => x.id === params.aimAt)!)}`}.`);
+      } else log(state, caster.id, `The ${name} rises ${value.toFixed(1)} m.`);
       break;
+    }
     case 'kinetic': {
       if (o.fallLength) {
         topple(state, caster, o, params);
@@ -140,7 +146,7 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
       const victim = params.aimAt ? state.casters.find((c) => c.id === params.aimAt) : undefined;
       if (victim) {
         o.position = { ...victim.position };
-        hit(state, caster, victim, 'object', kineticCost(o.mass, value), `The ${name}`);
+        hit(state, caster, victim, ['thrown', matterOf(o)], kineticCost(o.mass, value), `The ${name}`);
       } else {
         o.speed = value;
         log(state, caster.id, `The ${name} is flung at ${value.toFixed(0)} m/s.`);
@@ -192,7 +198,7 @@ function runeShield(state: Encounter, caster: Caster, o: Encounter['objects'][nu
   if (!wearer || !o.wards) return 1;
   const incoming = thermalCost(material, o.mass, o.temperature, o.temperature + delta) * TUNING.physics.heatScale * TUNING.hits.energyFactor;
   if (incoming <= 0) return 1;
-  const out = resolveWards(o.wards, wearer, 'elemental', incoming);
+  const out = resolveWards(o.wards, wearer, delta > 0 ? 'heat' : 'cold', incoming);
   const held = out.absorbedByPool + out.paidBySource;
   if (held > 0) {
     addHarm(state, caster.side, wearer, out.absorbedByPool + out.paidBySource);
@@ -203,11 +209,11 @@ function runeShield(state: Encounter, caster: Caster, o: Encounter['objects'][nu
   return out.through / incoming;
 }
 
-/** A sword strike: physical, close range; object wards stop it like a thrown rock. */
+/** A sword strike: physical, close range. A solid ward stops it; a thrown ward does not (a blade is not thrown). */
 export function strike(state: Encounter, attacker: Caster, target: Caster): void {
   spend(attacker, TUNING.sword.cost);
   log(state, attacker.id, `${attacker.name} strikes ${target.name} with the sword.`);
-  hit(state, attacker, target, 'object', TUNING.sword.damage, 'The blade');
+  hit(state, attacker, target, ['strike', 'solid'], TUNING.sword.damage, 'The blade');
 }
 
 /** A heated or chilled worn item: one elemental hit on its wearer (spec 4.4). */
@@ -218,7 +224,7 @@ function wornHeat(state: Encounter, heater: Caster, o: Encounter['objects'][numb
   const body = TUNING.world.bodyTemperature;
   if (Math.abs(o.temperature - body) <= Math.abs(before - body)) return; // no worse than it was
   const energy = thermalCost(material, o.mass, body, o.temperature) * TUNING.world.wornHeatShare;
-  hit(state, heater, wearer, 'elemental', energy, `The ${o.temperature > body ? 'searing' : 'freezing'} ${objectName(o)}`);
+  hit(state, heater, wearer, o.temperature > body ? 'heat' : 'cold', energy, `The ${o.temperature > body ? 'searing' : 'freezing'} ${objectName(o)}`);
   // The wearer tears it away from the skin and it settles back to body heat: one hit per spell, never a build-up.
   o.temperature = body;
 }
@@ -236,7 +242,7 @@ function topple(state: Encounter, caster: Caster, o: Encounter['objects'][number
   for (const c of state.casters) {
     if (c.knockedOut || c.id === caster.id) continue;
     if (distanceToSegment(c.position, base, tip) <= TUNING.world.toppleHitRadius) {
-      hit(state, caster, c, 'object', toppleCost(o.mass, length), `The falling ${objectName(o)}`);
+      hit(state, caster, c, ['falling', 'solid'], toppleCost(o.mass, length), `The falling ${objectName(o)}`);
     }
   }
   o.kind = 'log';
@@ -272,14 +278,20 @@ function airPush(state: Encounter, caster: Caster, verb: VerbRune, params: CastP
  * suffer *before* the wards see it, so a ward wears down exactly as fast as its
  * wearer would. Shoves (body spells, air) stay in physical joules: they move, not hurt.
  */
-function hit(state: Encounter, attacker: Caster | null, victim: Caster, threat: Threat, energy: number, what: string, drains = true): number {
-  const harms = drains && threat !== 'body' && threat !== 'air';
+function hit(state: Encounter, attacker: Caster | null, victim: Caster, tag: HitTag | readonly HitTag[], energy: number, what: string, drains = true): number {
+  const tags: readonly HitTag[] = typeof tag === 'string' ? [tag] : tag;
+  const harms = drains && !tags.includes('body') && !tags.includes('air');
   const incoming = harms ? energy * TUNING.hits.energyFactor : energy;
   const before = victim.energy;
-  const out = resolveHit(victim, threat, incoming);
+  const out = resolveHit(victim, tags, incoming);
   const parts: string[] = [];
-  if (out.absorbedByPool + out.paidBySource > 0) parts.push(`wards absorb ${vael(out.absorbedByPool + out.paidBySource)}`);
-  if (out.broken.length > 0) parts.push(`${out.broken.length} ward${out.broken.length > 1 ? 's' : ''} break`);
+  // Name the rule that held, so the player learns the sentence they have to get around (spec 5).
+  for (const t of out.held) recordEvent(state, { type: 'ward', id: victim.id, wardType: t, rule: wardRule(t), held: true });
+  for (const t of out.passed) recordEvent(state, { type: 'ward', id: victim.id, wardType: t, rule: wardRule(t), held: false });
+  const quote = (t: WardType) => `"${wardRule(t).replace(/\.$/, '')}"`;
+  if (out.absorbedByPool + out.paidBySource > 0) parts.push(`${out.held.map(quote).join(' and ')} holds (${vael(out.absorbedByPool + out.paidBySource)})`);
+  if (out.broken.length > 0) parts.push(`${out.broken.length > 1 ? 'the wards break' : 'the ward breaks'}`);
+  if (out.held.length === 0 && out.passed.length > 0) parts.push(`past ${out.passed.map(quote).join(' and ')}`);
   if (out.through > 0 && harms) {
     spend(victim, out.through);
     parts.push(`${victim.name} loses ${vael(out.through)}`);
@@ -315,18 +327,59 @@ function releaseHold(state: Encounter, objectId: string): void {
   }
 }
 
-/** Let go of a held spell: objects drop, upkeep stops. */
+/** Let go of a held spell: objects drop (on whoever stands beneath), upkeep stops. */
 export function releaseSustained(state: Encounter, caster: Caster, sustainedId: string): boolean {
   const s = caster.sustained.find((x) => x.id === sustainedId);
   if (!s) return false;
-  for (const id of s.targetIds) {
-    const o = state.objects.find((x) => x.id === id);
-    if (o && o.heldBy === caster.id) {
-      o.height = 0;
-      o.heldBy = null;
-    }
-  }
   caster.sustained = caster.sustained.filter((x) => x.id !== sustainedId);
   log(state, caster.id, `${caster.name} releases "${s.label}".`);
+  for (const id of s.targetIds) {
+    const o = state.objects.find((x) => x.id === id);
+    if (o && o.heldBy === caster.id) dropObject(state, o, caster);
+  }
   return true;
+}
+
+/** Solid or liquid, for the tags a hit carries. */
+function matterOf(o: WorldObject): HitTag {
+  return o.kind === 'water' && o.temperature >= 0 ? 'liquid' : 'solid';
+}
+
+/**
+ * A held object falls. Whoever stands beneath takes it as a `dropped` hit: a solid lands
+ * like a rock, water soaks them (and is not solid, so a thrown or solid ward lets it through).
+ */
+export function dropObject(state: Encounter, o: WorldObject, by: Caster | null): void {
+  const height = o.height;
+  o.height = 0;
+  o.heldBy = null;
+  if (height <= 0) return;
+  const matter = matterOf(o);
+  const beneath = state.casters.filter((c) => !c.knockedOut && distance(c.position, o.position) <= TUNING.world.dropHitRadius);
+  recordEvent(state, { type: 'drop', id: o.id, onto: beneath[0]?.id ?? null });
+  if (beneath.length === 0) {
+    log(state, by?.id ?? null, `The ${objectName(o)} drops to the ground.`);
+    return;
+  }
+  for (const c of beneath) {
+    if (matter === 'liquid') {
+      hit(state, by, c, ['dropped', 'liquid'], liftCost(o.mass, height), `The falling ${objectName(o)}`, false);
+      c.soakedTurns = TUNING.world.soakedTurns;
+      log(state, c.id, `${c.name} is drenched.`);
+    } else {
+      hit(state, by, c, ['dropped', 'solid'], liftCost(o.mass, height), `The falling ${objectName(o)}`);
+    }
+  }
+  if (matter === 'liquid') douseAround(state, o.position);
+}
+
+/** Water landing on a fire puts it out. */
+function douseAround(state: Encounter, p: Vec2): void {
+  for (const f of state.objects) {
+    if (!f.burning || f.destroyed) continue;
+    if (distance(f.position, p) <= (f.radius ?? 0.5) + TUNING.world.dropHitRadius) {
+      f.burning = 0;
+      log(state, null, `The water puts out the fire on the ${objectName(f)}.`);
+    }
+  }
 }

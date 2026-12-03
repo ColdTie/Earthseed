@@ -1,4 +1,4 @@
-import type { Threat } from './wards';
+import type { HitTag } from './wards';
 
 export type CostModel = 'lift' | 'kinetic' | 'thermal' | 'stop' | 'ward';
 
@@ -18,8 +18,8 @@ export interface VerbRune extends RuneBase {
   power: { min: number; max: number; unit: 'm' | 'm/s' | '°C' | 'J' | 'none' };
   /** +1 adds heat, -1 removes it (thermal only). */
   heatSign?: 1 | -1;
-  /** Threat kind when this verb is cast directly on a caster. */
-  onCaster: Threat;
+  /** The tag a hit carries when this verb is cast directly on a caster. */
+  onCaster: HitTag;
   /** Lift-style spells keep draining while held. */
   sustained?: boolean;
   /** Whether the verb needs a target rune: required, optional, or never takes one. */
@@ -52,11 +52,11 @@ export const RUNES: RuneDef[] = [
   },
   {
     id: 'heat', type: 'verb', word: 'heat', flavor: 'Vecta', glyph: 'M12 3l6 9-6 9-6-9z M12 9v7 M9 13l3 3 3-3',
-    costModel: 'thermal', power: { min: 1, max: 300, unit: '°C' }, heatSign: 1, onCaster: 'elemental', targets: 'required',
+    costModel: 'thermal', power: { min: 1, max: 300, unit: '°C' }, heatSign: 1, onCaster: 'heat', targets: 'required',
   },
   {
     id: 'cool', type: 'verb', word: 'cool', flavor: 'Apso', glyph: 'M12 3v18 M4.5 7.5l15 9 M19.5 7.5l-15 9 M9 4l3 2 3-2',
-    costModel: 'thermal', power: { min: 1, max: 60, unit: '°C' }, heatSign: -1, onCaster: 'elemental', targets: 'required',
+    costModel: 'thermal', power: { min: 1, max: 60, unit: '°C' }, heatSign: -1, onCaster: 'cold', targets: 'required',
   },
   {
     id: 'stop', type: 'verb', word: 'stop', flavor: 'Hya', glyph: 'M4 12h16 M8 5v14 M16 5v14',

@@ -35,8 +35,8 @@ export const SAMPLE_ENCOUNTER: EncounterSetup = {
 /** Scripted actions for the sample duel; actors without a scripted move pass. */
 export const SAMPLE_SCRIPT = {
   prefight: [
-    { casterId: 'player', wardType: 'object', pool: 1_100_000 },
-    { casterId: 'wild', wardType: 'object', pool: 900_000 },
-    { casterId: 'add', wardType: 'object', pool: 450_000 },
+    { casterId: 'player', wardType: 'solid', pool: 1_100_000 },
+    { casterId: 'wild', wardType: 'solid', pool: 900_000 },
+    { casterId: 'add', wardType: 'thrown', pool: 450_000 },
   ],
 } as const;

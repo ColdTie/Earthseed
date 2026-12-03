@@ -1,4 +1,5 @@
 import type { RuneDef, RuneRegistry } from '../data/runes';
+import { WARD_TYPES, WARDS } from '../data/wards';
 import type { WardType } from '../engine/types';
 import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
@@ -15,11 +16,8 @@ export interface CircleHandlers {
 }
 
 const TYPE_CLASS: Record<RuneDef['type'], string> = { verb: 'verb', target: 'target', modifier: 'modifier' };
-const WARD_TYPES: { type: WardType; label: string }[] = [
-  { type: 'object', label: 'object' },
-  { type: 'elemental', label: 'element' },
-  { type: 'body', label: 'body' },
-];
+/** Ward chips: two rows of short names; the title carries the rule. */
+const WARD_CHIPS: { type: WardType; label: string }[] = WARD_TYPES.map((t) => ({ type: t, label: t === 'elemental' ? 'element' : t }));
 
 /** The spell circle: runes on a ring, the sigil drawn through the chosen runes, the cost in the middle. */
 export class SpellCircle {
@@ -99,16 +97,20 @@ export class SpellCircle {
     this.center.append(svg('text', { x: c, y: c - 40, class: 'center-label', text: builder.label }));
 
     if (builder.needsWardType) {
-      WARD_TYPES.forEach((w, k) => {
-        const x = c - 66 + k * 66;
-        const chip = svg('g', { class: `ward-chip${wardType === w.type ? ' on' : ''}`, transform: `translate(${x} ${c - 4})`, role: 'button' });
-        chip.append(svg('rect', { x: -30, y: -13, width: 60, height: 26, rx: 13 }), svg('text', { y: 5, text: w.label }));
+      const perRow = 4;
+      WARD_CHIPS.forEach((w, k) => {
+        const row = Math.floor(k / perRow);
+        const inRow = row === 0 ? perRow : WARD_CHIPS.length - perRow;
+        const x = c + (k % perRow - (inRow - 1) / 2) * 52;
+        const chip = svg('g', { class: `ward-chip${wardType === w.type ? ' on' : ''}`, transform: `translate(${x} ${c - 28 + row * 24})`, role: 'button' });
+        chip.append(svg('title', { text: WARDS[w.type].rule }), svg('rect', { x: -24, y: -11, width: 48, height: 22, rx: 11 }), svg('text', { y: 4, text: w.label }));
         chip.addEventListener('click', () => this.handlers.onWardType(w.type));
         this.center.append(chip);
       });
+      if (wardType) this.center.append(svg('text', { x: c, y: c + 14, class: 'center-sub rule', text: `“${WARDS[wardType].rule}”` }));
     }
 
-    const y = builder.needsWardType ? c + 34 : c + 2;
+    const y = builder.needsWardType ? c + 42 : c + 2;
     if (preview?.ok) {
       const flicker = 0.65 + 0.35 * Math.sin(time * Math.PI * 6);
       this.center.append(svg('text', { x: c, y, class: 'center-cost', 'fill-opacity': flicker.toFixed(2), text: `−${vael(preview.payNow)}` }));

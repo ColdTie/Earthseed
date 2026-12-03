@@ -1,4 +1,5 @@
 import { TUNING } from '../data/tuning';
+import { WARDS } from '../data/wards';
 import type { Caster, Stats } from './types';
 
 const E = TUNING.energy;
@@ -7,22 +8,22 @@ export function maxEnergyFor(stats: Stats): number {
   return E.maxBase + E.maxPerStores * stats.stores;
 }
 
-/** Strength still standing in a caster's own unbroken wards of these types, as a share of max energy. */
-function wardShare(caster: Caster, types: readonly string[]): number {
-  const pool = caster.wards.filter((w) => !w.broken && types.includes(w.type)).reduce((s, w) => s + w.pool, 0);
+/** Strength still standing in a caster's own unbroken wards of this weight, as a share of max energy. */
+function wardShare(caster: Caster, weight: 'physical' | 'elemental'): number {
+  const pool = caster.wards.filter((w) => !w.broken && WARDS[w.type].weight === weight).reduce((s, w) => s + w.pool, 0);
   return pool / Math.max(1, caster.maxEnergy);
 }
 
-/** Share of regen lost to the weight of physical wards (object, body). Heavier warding, slower recovery. */
+/** Share of regen lost to the weight of physical wards (thrown, solid, body, wind). Heavier warding, slower recovery. */
 export function regenWeight(caster: Caster): number {
   const W = TUNING.wardWeight;
-  return Math.min(W.regenCutMax, wardShare(caster, ['object', 'body']) * W.regenCutPerShare);
+  return Math.min(W.regenCutMax, wardShare(caster, 'physical') * W.regenCutPerShare);
 }
 
 /** Share of Guard lost to the weight of elemental wards: holding off heat spreads the mind thin. */
 export function guardWeight(caster: Caster): number {
   const W = TUNING.wardWeight;
-  return Math.min(W.guardCutMax, wardShare(caster, ['elemental']) * W.guardCutPerShare);
+  return Math.min(W.guardCutMax, wardShare(caster, 'elemental') * W.guardCutPerShare);
 }
 
 /** Energy regained at the start of each own turn: Stores sets it, physical wards weigh it down. */

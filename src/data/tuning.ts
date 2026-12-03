@@ -17,6 +17,8 @@ export const TUNING = {
      * 1 = real physics.
      */
     heatScale: 0.03,
+    /** Carrying a lifted load sideways over an aim costs mass × g × distance × this. */
+    carryFactor: 0.1,
   },
 
   /**
@@ -165,6 +167,7 @@ export const TUNING = {
     fireDamage: 250_000, // J lost at the start of a turn next to a fire (wards don't help)
     fireReach: 1.0, // m beyond the burning object's footprint
     toppleHitRadius: 0.7, // m either side of a falling tree's line
+    dropHitRadius: 0.8, // m: a dropped load lands on anyone this close to it
     wornHeatShare: 1.0, // share of a worn item's real heat (vs body temperature) that reaches the wearer
     bodyTemperature: 37,
     riverCurrentChance: 0.5, // hidden roll: the current catches a dunked mage

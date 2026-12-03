@@ -45,6 +45,11 @@ function materialOf(b: Bound) {
   return m;
 }
 
+/** Work to carry a lifted load sideways: m·g·d × a carry factor. */
+export function carryCost(mass: number, d: number): number {
+  return mass * TUNING.physics.gravity * Math.max(0, d) * TUNING.physics.carryFactor;
+}
+
 /** Work to tip a standing object over: raise its centre of mass, m·g·h/2. */
 export function toppleCost(mass: number, height: number): number {
   return (mass * TUNING.physics.gravity * height) / 2;
@@ -110,8 +115,11 @@ export function priceSpell(
       }
       continue;
     }
+    const over = verb.costModel === 'lift' && params.aimAt ? findPosition(state, params.aimAt) : null;
     for (const target of targets) {
-      const physics = verbPhysics(verb, target, params.power, temps);
+      let physics = verbPhysics(verb, target, params.power, temps);
+      // Lifting over an aim adds the work of carrying the load there (spec 3.4).
+      if (over && boundId(target) !== params.aimAt) physics += carryCost(massOf(target), distance(boundPosition(target), over));
       const mult = distanceMultiplier(distance(caster.position, boundPosition(target)));
       lines.push({ verb: verb.id, targetId: boundId(target), physics, distanceMult: mult, waste, total: physics * mult * waste });
     }

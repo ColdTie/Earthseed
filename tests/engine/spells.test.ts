@@ -25,8 +25,8 @@ describe('casting', () => {
     const r = step(s, { type: 'cast', casterId: 'p', runes: ['stone', 'lift'], params: { power: 1 } });
     expect(r.ok).toBe(false);
   });
-  it('a thrown rock meets the object ward', () => {
-    let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'object', pool: 20_000 });
+  it('a thrown rock meets the solid ward', () => {
+    let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'solid', pool: 20_000 });
     s = turnOf(s, 'p');
     s = ok(s, { type: 'cast', casterId: 'p', runes: ['push', 'stone'], params: { power: 0.5, targetIds: ['rock'], aimAt: 'e' } });
     const e = find(s, 'e');
@@ -39,8 +39,8 @@ describe('casting', () => {
     const loss = 0.5 * 10 * v * v * TUNING.hits.energyFactor;
     expect(s.log.some((l) => l.text.includes(`E loses ${vael(loss)}`))).toBe(true);
   });
-  it('air gets past an object ward and shoves the target', () => {
-    let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'object', pool: 20_000 });
+  it('air gets past a solid ward and shoves the target', () => {
+    let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'solid', pool: 20_000 });
     s = turnOf(s, 'p');
     const x0 = find(s, 'e').position.x;
     s = ok(s, { type: 'cast', casterId: 'p', runes: ['push'], params: { power: 1, aimAt: 'e' } });
@@ -65,8 +65,8 @@ describe('casting', () => {
     expect(find(s, 'e').position.x).toBe(x0);
     expect(find(s, 'e').wards[0]!.pool).toBeLessThan(20_000);
   });
-  it('an elemental ward takes heat aimed at the body; an object ward does not', () => {
-    let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'object', pool: 5_000 }, WITH_FOE);
+  it('an elemental ward takes heat aimed at the body; a solid ward does not', () => {
+    let s = ok(duel(), { type: 'setWard', casterId: 'e', wardType: 'solid', pool: 5_000 }, WITH_FOE);
     s = ok(s, { type: 'setWard', casterId: 'e', wardType: 'elemental', pool: 10_000 }, WITH_FOE);
     s = turnOf(s, 'p');
     s = ok(s, { type: 'cast', casterId: 'p', runes: ['heat', 'foe'], params: { power: 0, targetIds: ['e'] } }, WITH_FOE);

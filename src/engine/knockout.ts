@@ -1,5 +1,6 @@
 import type { Caster, Encounter, EncounterResult, KnockoutReason, Side, Tile } from './types';
 import { log } from './log';
+import { dropObject } from './spells';
 
 export function isOffTile(tile: Tile, p: { x: number; y: number }): boolean {
   return Math.abs(p.x) > tile.width / 2 || Math.abs(p.y) > tile.depth / 2;
@@ -11,19 +12,17 @@ export function knockoutReason(state: Encounter, caster: Caster): KnockoutReason
   return null;
 }
 
-/** Drop held spells when a caster goes down. */
+/** Drop held spells when a caster goes down: whatever they held falls on whoever is beneath. */
 function dropEverything(state: Encounter, caster: Caster): void {
-  for (const s of caster.sustained) {
-    for (const id of s.targetIds) {
-      const o = state.objects.find((x) => x.id === id);
-      if (o && o.heldBy === caster.id) {
-        o.height = 0;
-        o.heldBy = null;
-      }
-    }
-  }
+  const held = caster.sustained;
   caster.sustained = [];
   caster.installments = [];
+  for (const s of held) {
+    for (const id of s.targetIds) {
+      const o = state.objects.find((x) => x.id === id);
+      if (o && o.heldBy === caster.id) dropObject(state, o, null);
+    }
+  }
 }
 
 /** Mark newly knocked-out casters. Returns their ids. */

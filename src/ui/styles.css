@@ -103,7 +103,8 @@
 .center-sub.refund { fill: var(--good); }
 .center-sub.warn { fill: var(--warn); }
 .ward-chip rect { fill: #fffaf0; stroke: var(--panel-line); }
-.ward-chip text { font-size: 12px; text-anchor: middle; fill: var(--ink); }
+.ward-chip text { font-size: 11px; text-anchor: middle; fill: var(--ink); }
+.center-sub.rule { font-style: italic; font-size: 11.5px; }
 .ward-chip { cursor: pointer; }
 .ward-chip.on rect { fill: rgba(217, 154, 43, 0.22); stroke: var(--verb); }
 .cast-btn { cursor: pointer; }
@@ -198,6 +199,8 @@
 .tl-chip.picked { background: rgba(47, 154, 148, 0.12); border-color: var(--target); }
 .tl-chip.down { opacity: 0.45; text-decoration: line-through; }
 .tl-name { font-size: 12.5px; font-weight: 600; }
+.tl-rule { font-size: 10.5px; font-style: italic; color: var(--muted); line-height: 1.25; max-width: 150px; white-space: normal; }
+.tl-rule.broken { text-decoration: line-through; opacity: 0.55; }
 .tl-intent { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); min-height: 18px; }
 .tl-intent.blurred { filter: blur(3.2px); opacity: 0.75; user-select: none; }
 .tl-glyphs { display: flex; gap: 2px; }
