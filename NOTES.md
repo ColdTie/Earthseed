@@ -1,5 +1,32 @@
 # Notes for later
 
+## Progress log
+
+Keep this current with every commit so the next session can pick up cold.
+
+**Done**
+- Milestones 1–6 and the fix pass (damage duel, ~300 tests).
+- CLAUDE.md rewritten to match DIRECTION.md; milestones re-planned (7–13 are the new direction).
+
+**Half done**
+- Nothing in flight.
+
+**Next**
+- Milestone 7: vael scale and rule wards.
+- Milestone 8: reacting world (air/fire/grass runes, wide/narrow, fire spread, clouds, river strips).
+- Milestone 9: the burning village scenario (villagers, goals, AI that defends).
+
+**Known bugs**
+- None recorded.
+
+## Autonomous decisions
+
+Design calls made without asking, with the reason. Each follows DIRECTION.md and its examples.
+
+- **Spec rewrite keeps the old milestones 1–6 as "done" and numbers the new direction 7–13**, so old notes and commits still make sense.
+- **Ward rules are tag lists in data** (`stops` plus `except`), so a loophole is literally a line in `src/data/wards.ts`. The old `object`, `elemental` and `body` ids stay (object now means "nothing solid strikes me", with liquids as its hole), and `thrown`, `heat`, `cold` and `wind` are added. Reason: least churn, and every DIRECTION example maps onto a rule.
+- **Frozen river strips can be stood on; frozen puddles still cannot.** DIRECTION wants ice crossings; the spec's "can't stop on ice" stays for puddles, where it was a slide hazard.
+
 Ideas and loose ends kept out of the current milestone.
 
 ## From Milestone 1
