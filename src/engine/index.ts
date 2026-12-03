@@ -19,4 +19,5 @@ export * from './scry';
 export * from './movement';
 export * from './world';
 export * from './goals';
+export * from './life';
 export { toVael, vael } from './log';

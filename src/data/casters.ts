@@ -8,7 +8,7 @@ export const SAMPLE_ENCOUNTER: EncounterSetup = {
   lethal: false,
   tile: { width: VILLAGE.tile.width, depth: VILLAGE.tile.depth },
   casters: [
-    { id: 'player', name: 'Wren', side: 'player', stats: { stores: 6, fitness: 5, mind: 6 }, position: VILLAGE.starts.player!, sword: true, gems: [{ id: 'pommel-gem', energy: 18_000 }] },
+    { id: 'player', name: 'Wren', side: 'player', stats: { stores: 6, fitness: 5, mind: 6 }, position: VILLAGE.starts.player!, sword: true, canDraw: true, gems: [{ id: 'pommel-gem', energy: 18_000 }] },
     { id: 'wild', name: 'Wildcaster', side: 'enemy', stats: { stores: 5, fitness: 4, mind: 3 }, position: VILLAGE.starts.wild!, profile: 'wildcaster' },
     { id: 'add', name: 'Hedge mage', side: 'enemy', stats: { stores: 3, fitness: 3, mind: 2 }, position: VILLAGE.starts.add!, profile: 'hedgeMage' },
   ],

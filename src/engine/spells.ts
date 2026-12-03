@@ -15,6 +15,7 @@ import { distanceToSegment, unit } from './geometry';
 import { addCloud, extinguish, gustClouds, ignite, isWaterWall, setWind, standingOn, steamFrom, steerFire, surge, updateHotPlate, warmClouds } from './world';
 import { isOffTile } from './knockout';
 import { canSee } from './world';
+import { drawLife, drawProblem } from './life';
 
 export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[] } | { ok: false; error: string };
 
@@ -41,35 +42,40 @@ export function castSpell(
 
   const price = priceSpell(state, caster, spell, bound.targets, params);
   const label = spellLabel(spell);
-
-  // Pay: in full, or the first instalment for `slowly`.
-  if (price.spread) {
-    spend(caster, price.spread.perTurn);
-    if (price.spread.turns > 1) {
-      caster.installments.push({
-        id: newId(state, 'pay'),
-        label,
-        perTurn: price.spread.perTurn,
-        turnsLeft: price.spread.turns - 1,
-      });
-    }
-  } else {
-    spend(caster, price.total);
-  }
-  const named = params.name?.trim();
-  const called = named && named !== label ? `"${named}" (${label})` : `"${label}"`;
-  log(state, caster.id, `${caster.name} casts ${called} for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
-
-  // Quick Recovery looks at the full cost at cast time.
-  let refund = 0;
-  if (caster.energy > 0) {
-    refund = gain(caster, quickRecoveryRefund(caster, price.total));
-    if (refund > 0) log(state, caster.id, `Quick Recovery returns ${vael(refund)}.`);
+  const source = params.drawFrom ? state.objects.find((o) => o.id === params.drawFrom) : undefined;
+  if (params.drawFrom) {
+    const problem = drawProblem(state, caster, params.drawFrom);
+    if (problem) return { ok: false, error: problem };
   }
 
   const own = !hasEvents(state);
   if (own) beginEvents(state);
   const mark = peekEvents(state).length;
+
+  // Pay: in full, or the first instalment for `slowly`. A life source pays first (spec 6), the body the rest.
+  const due = price.spread ? price.spread.perTurn : price.total;
+  const named = params.name?.trim();
+  const called = named && named !== label ? `"${named}" (${label})` : `"${label}"`;
+  log(state, caster.id, `${caster.name} casts ${called} for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
+  let drawn = 0;
+  if (source) drawn = drawLife(state, caster, source, due).drawn;
+  spend(caster, due - drawn);
+  if (price.spread && price.spread.turns > 1) {
+    caster.installments.push({
+      id: newId(state, 'pay'),
+      label,
+      perTurn: price.spread.perTurn,
+      turnsLeft: price.spread.turns - 1,
+    });
+  }
+
+  // Quick Recovery looks at what the body paid at cast time.
+  let refund = 0;
+  if (caster.energy > 0) {
+    refund = gain(caster, quickRecoveryRefund(caster, price.total - drawn));
+    if (refund > 0) log(state, caster.id, `Quick Recovery returns ${vael(refund)}.`);
+  }
+
   applyEffects(state, caster, spell, bound.targets, params, price, label);
   syncWorn(state);
   const events = peekEvents(state).slice(mark);

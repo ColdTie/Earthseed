@@ -156,7 +156,7 @@ type ObjectSetup = Omit<WorldObject, 'height' | 'speed' | 'heldBy'>;
  * and the river in strips. Decoration (live pines, the path) is left out.
  */
 export function arenaObjects(arena: ArenaDef): ObjectSetup[] {
-  return [...propObjects(arena), ...houseObjects(arena), ...grassObjects(arena), ...riverStrips(arena)];
+  return [...propObjects(arena), ...houseObjects(arena), ...grassObjects(arena), ...treeObjects(arena), ...riverStrips(arena)];
 }
 
 export function propObjects(arena: ArenaDef): ObjectSetup[] {
@@ -189,7 +189,7 @@ export function houseObjects(arena: ArenaDef): ObjectSetup[] {
   }));
 }
 
-/** Dry grass patches: light, fixed, and the first thing a fire walks along. */
+/** Dry grass patches: light, fixed, the first thing a fire walks along, and a little life to draw. */
 export function grassObjects(arena: ArenaDef): ObjectSetup[] {
   return arena.grass.map((g) => ({
     id: g.id,
@@ -201,7 +201,27 @@ export function grassObjects(arena: ArenaDef): ObjectSetup[] {
     position: { ...g.position },
     radius: g.radius,
     fixed: true,
+    life: { energy: TUNING.life.grassLife, max: TUNING.life.grassLife },
   }));
+}
+
+/** Living pines: fixed, never burn, block walking, and are full of life (spec 6). No rune targets them. */
+export function treeObjects(arena: ArenaDef): ObjectSetup[] {
+  return arena.trees.map((t, k) => {
+    const life = Math.round(t.height * TUNING.life.pineLifePerMetre);
+    return {
+      id: `pine-${k + 1}`,
+      name: 'pine',
+      kind: 'tree',
+      material: 'greenwood',
+      mass: Math.round(t.height * 120),
+      temperature: 12,
+      position: { ...t.position },
+      radius: 0.45,
+      fixed: true,
+      life: { energy: life, max: life },
+    };
+  });
 }
 
 /** The river as strips along its centre line: each is the skin of water a spell can freeze, lift or hold. */

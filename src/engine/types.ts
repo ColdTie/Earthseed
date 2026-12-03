@@ -80,6 +80,8 @@ export interface Caster {
   profile?: string;
   /** Carries a sword (can strike at close range). */
   sword?: boolean;
+  /** Knows the secret: can pay for spells with the life of living things (spec 6). */
+  canDraw?: boolean;
 }
 
 /** What an AI mage has committed to do on its turn this round. */
@@ -134,6 +136,10 @@ export interface WorldObject {
   river?: boolean;
   /** Rounds left as a hot plate (heated stone nobody steps on). */
   hotRounds?: number;
+  /** A living thing: energy that can be drawn (spec 6). */
+  life?: { energy: number; max: number };
+  /** Its life was drawn to death. */
+  withered?: boolean;
 }
 
 /** A bank of fog, a plume of steam or smoke. Blocks sight; drifts with the wind; thins out. */
@@ -166,7 +172,10 @@ export type CastEvent =
   /** A strip of river held still (spec 3.4). */
   | { type: 'hold'; id: string }
   /** A held river let go: the surge runs over these strips. */
-  | { type: 'surge'; ids: string[] };
+  | { type: 'surge'; ids: string[] }
+  /** Life drawn from a living thing, and a source drawn to death. */
+  | { type: 'draw'; id: string; amount: number; by: string }
+  | { type: 'wither'; id: string };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {
@@ -250,6 +259,11 @@ export interface Encounter {
   roundLimit: number;
   /** Each mage's last action, so enemies vary their moves. */
   lastActions: Record<string, Action>;
+  /** Hidden life debt: everything drawn this encounter plus what was carried in, and lives taken. */
+  lifeDebt: number;
+  livesTaken: number;
+  /** How many draws each enemy has witnessed (their confusion grows). */
+  drawsSeen: Record<string, number>;
 }
 
 /** A rotated rectangle on the tile. */
@@ -274,6 +288,8 @@ export interface CastParams {
   wardType?: WardType;
   /** The caster's own name for this spell (a signature spell, spec 4.8): shown in the log beside its words. */
   name?: string;
+  /** Pay from the life of this living thing instead of the body (spec 6). The source may die. */
+  drawFrom?: string;
 }
 
 export type Action =

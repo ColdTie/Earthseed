@@ -6,6 +6,7 @@ import { castSpell } from './spells';
 import { isDrained } from './energy';
 import { updateRebound } from './passives';
 import { knockoutReason } from './knockout';
+import { deathChance } from './life';
 
 export type CastPreview =
   | {
@@ -43,6 +44,8 @@ export type CastPreview =
       /** Clouds the cast raises (steam, fog), and whether it sets the wind. */
       clouds: { id: string; kind: Cloud['kind'] }[];
       wind: boolean;
+      /** Life drawn to pay (spec 6): the source, how much, and the chance it dies (the roll itself stays hidden). */
+      draw: { id: string; amount: number; deathChance: number } | null;
     }
   | { ok: false; error: string };
 
@@ -108,6 +111,9 @@ export function previewCast(
   const ignites = res.events.filter((e) => e.type === 'ignite').map((e) => e.id);
   const douses = res.events.filter((e) => e.type === 'douse').map((e) => e.id);
   const holds = res.events.filter((e) => e.type === 'hold').map((e) => e.id);
+  const drawEvent = res.events.find((e) => e.type === 'draw');
+  const drawSource = drawEvent && state.objects.find((o) => o.id === drawEvent.id);
+  const draw = drawEvent && drawSource ? { id: drawEvent.id, amount: drawEvent.amount, deathChance: deathChance(drawSource, drawEvent.amount) } : null;
   const clouds = res.events.flatMap((e) => (e.type === 'cloud' ? [{ id: e.id, kind: e.kind }] : []));
   const wind = res.events.some((e) => e.type === 'gust');
   return {
@@ -116,6 +122,7 @@ export function previewCast(
     ignites,
     douses,
     holds,
+    draw,
     clouds,
     wind,
     energies,

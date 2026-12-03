@@ -59,6 +59,7 @@ export interface CasterSetup {
   gems?: Gem[];
   profile?: string;
   sword?: boolean;
+  canDraw?: boolean;
 }
 
 export interface EncounterSetup {
@@ -73,6 +74,8 @@ export interface EncounterSetup {
   goal?: GoalDef;
   /** Rounds before the goal fails (or harm decides, without a goal). */
   rounds?: number;
+  /** Life debt carried in from earlier encounters (spec 6). */
+  lifeDebt?: number;
 }
 
 export function createCaster(setup: CasterSetup): Caster {
@@ -95,6 +98,7 @@ export function createCaster(setup: CasterSetup): Caster {
     soakedTurns: 0,
     ...(setup.profile ? { profile: setup.profile } : {}),
     ...(setup.sword ? { sword: true } : {}),
+    ...(setup.canDraw ? { canDraw: true } : {}),
   };
 }
 
@@ -130,6 +134,9 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     goal: setup.goal ? structuredClone(setup.goal) : null,
     roundLimit: setup.rounds ?? TUNING.rounds.count,
     lastActions: {},
+    lifeDebt: setup.lifeDebt ?? 0,
+    livesTaken: 0,
+    drawsSeen: {},
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
   };
   syncWorn(state);

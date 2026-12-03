@@ -256,6 +256,16 @@ export const TUNING = {
   },
 
   /** Villagers and goals (spec 8.1). */
+  /** Drawing life (spec 6): only the player can; each draw rolls for the source's death. */
+  life: {
+    drawRange: 2.5, // m: the source must be beside the caster
+    pineLifePerMetre: 1_000_000, // J of life per metre of pine (a 3 m pine holds about 30 vael)
+    grassLife: 300_000, // J in a patch of grass (3 vael)
+    deathBase: 0.04, // chance a source dies from any draw at all
+    deathScale: 0.9, // added chance at a full draw, scaled by (share drawn)^deathPower
+    deathPower: 2,
+    debtPerDeath: 2_000_000, // J of life debt a death adds on top of what was drawn
+  },
   villagers: {
     speed: 3, // m walked at the end of each round when the way is clear
     fear: 3, // m: an enemy mage this close (and able to see them) stops them

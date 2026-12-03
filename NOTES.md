@@ -22,11 +22,13 @@ Keep this current with every commit so the next session can pick up cold.
 
 - Milestone 10b: inventing spells. Saving a spell asks for a name (blank keeps its words); the first spell the player names becomes their signature (starred, first in the bar, number key 1), and the log says `casts "Fling" (push stone)`. Recent casts sit under the saved sigils for reuse or naming (`SigilStore.noteCast/recent`). The ring grows: it widens to `ringMaxRadius` as runes unlock, then the discs shrink (`RuneSlot.scale`). A vague spell shows a line above the circle naming everything it touches ("touches the puddle, the rain barrel and 7 river strips", `src/ui/describe.ts`).
 
+- Milestone 11a: drawing life, engine side (`src/engine/life.ts`). Live pines are engine objects (`pine-k`, kind `tree`, green wood that never burns, block walking) and grass patches carry a little life. `CastParams.drawFrom` pays a spell from a living thing within `life.drawRange` (the body pays any rest); a hidden roll kills the source with chance `deathBase + deathScale × share²`, and a dead source withers. `lifeDebt` and `livesTaken` on the encounter (carried in through `EncounterSetup.lifeDebt`). Enemies who can see a draw say their profile's confusion lines in turn. Quick Recovery counts only what the body paid. `tests/engine/life.test.ts`.
+
 **Half done**
-- Nothing in flight.
+- Milestone 11: the visible half is next (pay-from chips, withered pines and grass, the first-draw dimming, the life ledger in storage, the mentor's lesson adventure).
 
 **Next**
-- Milestone 11: drawing life (drain trees, plants and animals with hidden death rolls; life debt; enemy confusion; the mentor scene).
+- Milestone 11b: the visible half of drawing life; then Milestone 12 (campaign layer).
 - Playtest balance: passing twice gets Wren knocked out by two boulders (hit factor now 6). The player must act from turn one.
 
 **Known bugs**
@@ -60,6 +62,7 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **A signature spell is the first spell you name.** Spec 4.8 says a combination you discover and name becomes your signature; naming is the act, so the first named save is starred and sits first, and the star can be moved. The name is only a label (`CastParams.name`): the engine still parses the words and logs both, so a signature spell is never mechanically special (that is for true names, spec 6.3).
 - **Recent spells are a short list, not a history.** Four, newest first, no repeats, hidden once saved: enough to re-cast or name what just worked without a scrolling log.
 - **The vague-spell list lives above the circle, not in it.** The ring centre holds one short line; naming eleven things needs a sentence, so it is a pill over the power slider that only appears for a valid untargeted spell with more than one target.
+- **Drawing life is how a spell is paid, not a separate action.** Spec 2 allows one action a turn and spec 6.2 pays spells "with the broken enemy's energy", so a draw is a payment choice on a cast: pick a living thing beside you and it pays first, the body pays the rest. That makes the temptation exactly the spec's: the big spell you cannot afford, paid by the pine. "Larger spells raise the death chance" falls out of the share drawn (`deathBase` 4% + 90% × share²); a death adds `debtPerDeath` on top of the energy taken. Living pines are `tree` objects that no rune targets and no fire takes; a 3 m pine holds about 30 vael, a grass patch 3.
 - **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.
 
 Ideas and loose ends kept out of the current milestone.

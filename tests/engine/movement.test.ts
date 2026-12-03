@@ -93,13 +93,13 @@ describe('the move action', () => {
 
 describe('AI movement', () => {
   it('steps back from the edge when standing on it', () => {
-    const s = turnOf('wild', (x) => at(x, 'wild', 11.2, 1));
+    const s = turnOf('wild', (x) => at(x, 'wild', 11.2, -1));
     const spot = planPosition(s, 'wild');
     expect(spot).not.toBeNull();
     expect(Math.abs(spot!.x)).toBeLessThan(11.2);
   });
   it('never picks a blocked spot, and then carries out its intent', () => {
-    let s = turnOf('wild', (x) => at(x, 'wild', 11.2, 1));
+    let s = turnOf('wild', (x) => at(x, 'wild', 11.2, -1));
     const a = aiAction(s)!;
     expect(a.type).toBe('move');
     s = ok(s, a);

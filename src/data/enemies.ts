@@ -16,6 +16,8 @@ export interface EnemyProfile {
   wards: { type: WardType; share: number }[];
   /** Runs for the edge when nearly spent (spec 8.1: making an enemy flee is a goal). */
   flees: boolean;
+  /** What it says when it sees the player draw life, the first time, the second, and after (spec 6). */
+  confusion: readonly string[];
 }
 
 export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
@@ -30,6 +32,11 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
       { type: 'elemental', share: 0.35 },
     ],
     flees: true,
+    confusion: [
+      'stares at the withering green: "What did you just do?"',
+      'backs a step away: "That is not any magic I know."',
+      'mutters a warding word and will not meet your eye.',
+    ],
   },
   hedgeMage: {
     id: 'hedgeMage',
@@ -39,5 +46,10 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
     range: 'far',
     wards: [{ type: 'thrown', share: 0.9 }], // one plain rule with a findable hole
     flees: true,
+    confusion: [
+      'gapes: "The grass... it went grey."',
+      'whispers: "Lifesworn. You are one of them."',
+      'keeps as far from the trees as the tile allows.',
+    ],
   },
 };

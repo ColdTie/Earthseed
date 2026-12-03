@@ -41,6 +41,15 @@ export const MATERIALS: Record<string, Material> = {
     ignitionPoint: 260,
     ignitionMass: 0.2,
   },
+  /** Living wood: sap-wet, it will not catch; its life can be drawn (spec 6). */
+  greenwood: {
+    id: 'greenwood',
+    specificHeat: { solid: 2400, liquid: 2400, gas: 2400 },
+    meltPoint: 10_000,
+    boilPoint: 20_000,
+    latentFusion: 0,
+    latentVaporization: 0,
+  },
   iron: {
     id: 'iron',
     specificHeat: { solid: 450, liquid: 820, gas: 820 },
