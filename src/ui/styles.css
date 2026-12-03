@@ -314,6 +314,7 @@
 .pay-chip.life.on { background: rgba(124, 194, 106, 0.22); border-color: #5f9f4f; }
 .pay-chip.mind { border-color: rgba(126, 87, 194, 0.6); }
 .pay-chip.mind.on { background: rgba(126, 87, 194, 0.18); border-color: var(--modifier); }
+.tl-counter { font-size: 10.5px; color: var(--warn); font-style: italic; }
 .tl-broken { font-size: 10.5px; color: var(--modifier); font-style: italic; }
 .scry-card.duel .scry-card-title { color: var(--modifier); }
 .duel-input { accent-color: var(--modifier); }

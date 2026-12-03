@@ -44,6 +44,12 @@ export const CAMPAIGN: readonly ChapterDef[] = [
     blurb: 'A Binder comes down from the hills, with wards that guard the ground and everything near him.',
     adventures: [{ id: 'binder', runes: [] }],
   },
+  {
+    id: 'ch5',
+    title: 'Chapter 5 · The Hollowed',
+    blurb: 'The Binder’s spirit wears him now. It waits for your spells and takes them apart.',
+    adventures: [{ id: 'hollowed', runes: [] }],
+  },
 ];
 
 /** Every adventure in campaign order. */

@@ -1,6 +1,6 @@
 import type { WardType } from '../engine/types';
 
-export type TemplateId = 'throwStone' | 'airPush' | 'heatMetal' | 'toppleTree' | 'burnWood' | 'douseFire' | 'coolFire' | 'block' | 'release' | 'wait';
+export type TemplateId = 'throwStone' | 'airPush' | 'heatMetal' | 'toppleTree' | 'burnWood' | 'douseFire' | 'coolFire' | 'block' | 'release' | 'wait' | 'counter';
 
 export interface EnemyProfile {
   id: string;
@@ -73,6 +73,25 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
       'narrows his eyes: "So the old woman taught someone after all."',
       'says, very quietly: "The Order will want to know your name."',
       'begins a binding under his breath and does not finish it.',
+    ],
+  },
+  /** A counter caster (spec 8.2): a Binder taken by a spirit, which waits for your spell and unpicks it. */
+  hollowed: {
+    id: 'hollowed',
+    costWeight: 0.6,
+    safety: 0.05,
+    templates: ['throwStone', 'airPush', 'heatMetal', 'toppleTree', 'block', 'release', 'wait', 'counter'],
+    range: 'near',
+    wards: [
+      { type: 'solid', share: 0.5 },
+      { type: 'wind', share: 0.4 },
+    ],
+    flees: false,
+    duelShare: 0.3,
+    confusion: [
+      'tilts its head the wrong way: "That is ours. That is how we eat."',
+      'laughs in two voices.',
+      'leans toward the trees, hungry.',
     ],
   },
 };

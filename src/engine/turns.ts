@@ -222,6 +222,19 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
       settle(state);
       return { ok: true, state };
     }
+    case 'counter': {
+      if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
+      const actor = currentActor(state);
+      if (!actor || actor.id !== action.casterId) return { ok: false, error: `It is not ${action.casterId}'s turn.` };
+      if (!(action.pool > 0)) return { ok: false, error: 'A counter needs something to spend.' };
+      actor.counter = { pool: action.pool };
+      log(state, actor.id, `${actor.name} waits, hands open, holding a counter.`);
+      state.lastActions[actor.id] = action;
+      forgetIntent(state, actor.id);
+      settle(state);
+      if (state.phase === 'combat') advance(state);
+      return { ok: true, state };
+    }
     case 'duel': {
       if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
       const actor = currentActor(state);
@@ -408,6 +421,10 @@ function beginTurn(state: Encounter, c: Caster): void {
   state.turnStart = { casterId: c.id, position: { ...c.position } };
   tickRebound(c);
   tickBreaks(state, c.id);
+  if (c.counter) {
+    delete c.counter;
+    log(state, c.id, `${c.name} lets the counter go.`);
+  }
   applyRegen(c);
   for (const s of c.sustained) {
     spend(c, s.upkeep);

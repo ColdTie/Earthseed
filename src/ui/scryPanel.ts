@@ -112,6 +112,7 @@ export class ScryPanel {
       const gems = t.gems.reduce((sum, g) => sum + g.energy, 0);
       line('energy', el('span', { class: 'scry-energy' }, bar, el('span', { text: ` ${vael(t.energy)} / ${vael(t.maxEnergy)}${gems > 0 ? ` · gem ${vael(gems)}` : ''}` })));
     } else line('energy', unknown);
+    if (t.counter) line('counter', known.has('wards') ? `holding ${vael(t.counter.pool)}` : `held (strength ${unknown})`);
     line('intent', known.has('intent') ? 'see the timeline' : unknown);
     line('stats', known.has('stats')
       ? `stores ${t.stats.stores} · fitness ${t.stats.fitness} · mind ${t.stats.mind} · regen +${vael(regenFor(t))}${regenWeight(t) > 0.005 ? ` (wards −${Math.round(regenWeight(t) * 100)}%)` : ''} · refund ${Math.round(quickRecoveryShare(t) * 100)}% · rebound −${Math.round(reboundWasteCut(t) * 100)}% waste · keeps ${Math.round(composureKeepShare(t) * 100)}% Guard`

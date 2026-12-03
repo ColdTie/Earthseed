@@ -80,6 +80,12 @@ export function castSpell(
     if (refund > 0) log(state, caster.id, `Quick Recovery returns ${vael(refund)}.`);
   }
 
+  if (counterSpell(state, caster, bound.targets, params, price, label)) {
+    syncWorn(state);
+    const events = peekEvents(state).slice(mark);
+    if (own) takeEvents(state);
+    return { ok: true, price, refund, events };
+  }
   applyEffects(state, caster, spell, guardNear(state, caster, bound.targets, price), params, price, label);
   syncWorn(state);
   const events = peekEvents(state).slice(mark);
@@ -489,6 +495,36 @@ function hit(state: Encounter, attacker: Caster | null, victim: Caster, tag: Hit
   }
   log(state, victim.id, `${what} hits ${victim.name}${parts.length ? `: ${parts.join(', ')}` : ''}.`);
   return out.through;
+}
+
+/** The opposing mage holding a counter that this spell is aimed at (spec 8.2), if any. */
+export function counterFor(state: Encounter, caster: Caster, targets: readonly Bound[], params: CastParams): Caster | null {
+  for (const c of state.casters) {
+    if (!c.counter || c.side === caster.side || c.knockedOut) continue;
+    const aimed = params.aimAt === c.id || targets.some((t) => (t.kind === 'caster' ? t.caster.id === c.id : t.object.wornBy === c.id));
+    if (aimed && canSee(state, c, caster)) return c;
+  }
+  return null;
+}
+
+/**
+ * Counter casters (spec 8.2): a held counter meets the first spell aimed at its holder. If its pool
+ * covers the spell's physics, the holder pays that and the spell unravels mid-flight (the caster has
+ * already paid); if not, the counter breaks for its whole pool and the spell goes on. Returns true
+ * when the spell unravelled.
+ */
+function counterSpell(state: Encounter, caster: Caster, targets: readonly Bound[], params: CastParams, price: SpellPrice, label: string): boolean {
+  const holder = counterFor(state, caster, targets, params);
+  if (!holder?.counter) return false;
+  const physics = price.lines.reduce((sum, l) => sum + l.physics * l.distanceMult, 0);
+  const pool = holder.counter.pool;
+  delete holder.counter;
+  const cancelled = pool >= physics;
+  const paid = spend(holder, cancelled ? physics : pool);
+  recordEvent(state, { type: 'counter', by: holder.id, caster: caster.id, cancelled, spent: paid });
+  if (cancelled) log(state, holder.id, `${holder.name} counters "${label}": it unravels mid-flight (${vael(paid)}).`);
+  else log(state, holder.id, `${holder.name} tries to counter "${label}", but it is too strong: the counter breaks (${vael(paid)}).`);
+  return cancelled;
 }
 
 /**

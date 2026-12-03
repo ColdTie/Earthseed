@@ -37,6 +37,7 @@ export class Timeline {
       for (const w of c.wards) {
         chip.append(el('div', { class: `tl-rule${w.broken ? ' broken' : ''}`, title: w.broken ? `${WARDS[w.type].name}: broken` : `${WARDS[w.type].name}. The hole: ${WARDS[w.type].holes}.`, text: `“${WARDS[w.type].rule}”` }));
       }
+      if (c.counter && !c.knockedOut) chip.append(el('div', { class: 'tl-counter', title: 'Holding a counter: the next spell aimed at this mage may unravel. Its strength needs scrying.', text: 'holding a counter' }));
       if (c.broken && !c.knockedOut) chip.append(el('div', { class: 'tl-broken', title: `Mind broken by a duel: ${c.broken.turnsLeft} turns left.`, text: `mind broken · ${c.broken.turnsLeft}` }));
       if (c.side !== 'player' && !c.knockedOut) {
         const known = knownLayers(state, this.observerId, id);
@@ -77,7 +78,8 @@ export class Timeline {
         row.append(el('span', { class: 'tl-detail', text: [a.runes.join(' '), who && `→ ${who}`, power].filter(Boolean).join(' ') }));
       }
     } else {
-      row.append(el('span', { class: 'tl-detail', text: a.type === 'release' ? 'release' : a.type === 'flee' ? 'flee' : 'wait' }));
+      const word: Record<string, string> = { release: 'release', flee: 'flee', counter: 'hold a counter', duel: 'mind duel', strike: 'strike' };
+      row.append(el('span', { class: 'tl-detail', text: word[a.type] ?? 'wait' }));
     }
     return row;
   }

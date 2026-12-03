@@ -305,6 +305,12 @@ export const TUNING = {
     nameMargin: 40,
   },
 
+  /** Counter casters (spec 8.2): a held reaction that unravels the next spell aimed at its holder. */
+  counter: {
+    poolShare: 0.12, // share of max energy an AI counter-caster is ready to spend on one counter
+    aiValue: 1_400_000, // how much an AI counter-caster likes holding a counter instead of attacking
+  },
+
   /** Walking (fix pass). Free: distance per turn is the only limit. */
   movement: {
     reach: 3, // m from where the turn began

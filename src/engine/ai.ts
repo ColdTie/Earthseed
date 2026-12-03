@@ -170,6 +170,16 @@ export function scoreOptions(state: Encounter, casterId: string, registry: RuneR
   for (const s of me.sustained) {
     options.push({ action: { type: 'release', casterId, sustainedId: s.id }, score: s.upkeep * AI.releaseValue, protective: true });
   }
+  // A counter caster may hold a counter instead (spec 8.2): worth more the more its foes can spend, and only if one can see it.
+  if (profile.templates.includes('counter') && !me.counter) {
+    const watchers = state.casters.filter((c) => c.side !== me.side && !c.knockedOut && canSee(state, c, me));
+    if (watchers.length > 0) {
+      const threat = Math.max(...watchers.map((c) => c.energy / c.maxEnergy));
+      const action: Action = { type: 'counter', casterId, pool: me.maxEnergy * TUNING.counter.poolShare };
+      const repeat = state.lastActions[casterId]?.type === 'counter' ? AI.repeatPenalty * 4 : 0;
+      options.push({ action, score: TUNING.counter.aiValue * threat - repeat, protective: true });
+    }
+  }
   options.push({ action: { type: 'pass', casterId }, score: AI.waitValue, protective: true });
   return options;
 }
@@ -200,7 +210,7 @@ export function planMove(state: Encounter, casterId: string, registry: RuneRegis
 
 /** Whether a committed intent can still be carried out as planned. */
 export function intentStillValid(state: Encounter, action: Action, registry: RuneRegistry = RUNE_REGISTRY): boolean {
-  if (action.type === 'pass' || action.type === 'flee') return true;
+  if (action.type === 'pass' || action.type === 'flee' || action.type === 'counter') return true;
   if (action.type === 'duel') return duelProblem(state, state.casters.find((c) => c.id === action.casterId)!, action.targetId) === null;
   if (action.type !== 'cast' && action.type !== 'release') return false;
   const me = state.casters.find((c) => c.id === action.casterId);

@@ -50,6 +50,8 @@ export type CastPreview =
       named: string[];
       /** Objects a ward specialist's rule kept from the spell (spec 8.2). */
       kept: string[];
+      /** A held counter this spell would meet (spec 8.2): who, and whether it unravels the spell. */
+      counter: { id: string; cancelled: boolean } | null;
     }
   | { ok: false; error: string };
 
@@ -134,6 +136,7 @@ export function previewCast(
     draw,
     named: [...new Set(res.events.flatMap((e) => (e.type === 'named' ? [e.id] : [])))],
     kept: res.events.flatMap((e) => (e.type === 'kept' ? [e.id] : [])),
+    counter: res.events.flatMap((e) => (e.type === 'counter' ? [{ id: e.by, cancelled: e.cancelled }] : []))[0] ?? null,
     clouds,
     wind,
     energies,

@@ -94,6 +94,8 @@ export interface Caster {
   feints?: boolean;
   /** The true name (spec 6.3): learned by deep scrying or a crushing duel; spoken, some spells skip the wards. */
   trueName?: string;
+  /** A held counter (spec 8.2 counter casters): unravels the next spell aimed at this mage, up to `pool` joules of it. */
+  counter?: { pool: number };
 }
 
 /** What an AI mage has committed to do on its turn this round. */
@@ -187,6 +189,8 @@ export type CastEvent =
   | { type: 'named'; id: string }
   /** A spell on this object was stopped by a ward specialist's rule (`by` holds the ward). */
   | { type: 'kept'; id: string; by: string }
+  /** A held counter met a spell: it unravelled (`cancelled`), or broke under it. */
+  | { type: 'counter'; by: string; caster: string; cancelled: boolean; spent: number }
   | { type: 'drop'; id: string; onto: string | null }
   | { type: 'cloud'; id: string; kind: Cloud['kind'] }
   | { type: 'gust'; at: Vec2; dir: Vec2 }
@@ -330,6 +334,8 @@ export type Action =
   | { type: 'pass'; casterId: string }
   | { type: 'strike'; casterId: string; targetId: string }
   | { type: 'scry'; casterId: string; targetId: string; spend: number }
+  /** Hold a counter until this mage's next turn (spec 8.2): the next spell aimed at it unravels if `pool` covers it. The turn's action. */
+  | { type: 'counter'; casterId: string; pool: number }
   /** Meet another mind at close range, staking `commit` joules (spec 7.4). The turn's action. */
   | { type: 'duel'; casterId: string; targetId: string; commit: number }
   | { type: 'move'; casterId: string; to: Vec2 }

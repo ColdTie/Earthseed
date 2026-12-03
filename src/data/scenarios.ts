@@ -32,6 +32,7 @@ const CROSSING: GoalDef = { kind: 'villagersCross', count: 3, safe: { x: -7.5, y
 const ROUT: GoalDef = { kind: 'flee', casterId: 'wild', text: 'Make the Wildcaster flee' };
 const DUEL: GoalDef = { kind: 'knockout', text: 'Knock out both enemy mages' };
 const BINDING: GoalDef = { kind: 'knockout', text: 'Put down the Binder and his hedge mage' };
+const HOLLOWING: GoalDef = { kind: 'knockout', text: 'Put down the Hollowed and the hedge mage' };
 
 /** The first prototype: three villagers trapped on the far bank, a Wildcaster and a hedge mage in the way. */
 export const BURNING_VILLAGE: ScenarioDef = {
@@ -154,7 +155,31 @@ export const THE_BINDER: ScenarioDef = {
   ],
 };
 
-export const SCENARIOS: readonly ScenarioDef[] = [THE_LESSON, BURNING_VILLAGE, DRIVE_OFF, THE_DUEL, THE_BINDER];
+/** Chapter 5 (spec 8.2 counter casters): a Binder taken by a spirit, which holds counters and unpicks your spells. */
+export const THE_HOLLOWED: ScenarioDef = {
+  id: 'hollowed',
+  title: 'The Hollowed',
+  summary: 'The Binder’s spirit has taken its master. It waits for your spells, and unpicks them.',
+  brief: 'The Hollowed holds counters: when the timeline says it is holding one, the next spell you aim at it may unravel mid-flight. A counter has a strength you cannot see without scrying. Bait it with something cheap, or overpower it.',
+  goal: HOLLOWING,
+  rounds: 14,
+  setup: {
+    ...SAMPLE_ENCOUNTER,
+    goal: HOLLOWING,
+    rounds: 14,
+    casters: SAMPLE_ENCOUNTER.casters.map((c) => (c.id === 'wild'
+      ? { id: 'hollowed', name: 'Hollowed', side: 'enemy' as const, stats: { stores: 6, fitness: 4, mind: 4 }, position: c.position, profile: 'hollowed', trueName: 'Ismer Vale' }
+      : c)),
+    objects: SAMPLE_ENCOUNTER.objects.map((o) => (o.wornBy === 'wild' ? { ...o, id: 'hollowed-chain', name: 'broken chain', wornBy: 'hollowed' } : o)),
+  },
+  prefight: SAMPLE_SCRIPT.prefight.filter((w) => w.casterId !== 'wild'),
+  story: [
+    'The Binder comes back a week later. He walks wrong, as if someone else were learning his legs, and the chain on his wrist hangs broken.\n\nHesper does not go still this time. She goes pale. "That is not Ismer any more. The spirit he bound has turned the binding round."',
+    '"It does not cast first. It waits, and when you cast it takes the spell apart in the air. But unpicking costs it, Wren, and it can only hold one. Spend a small spell to spring it, then the real one."',
+  ],
+};
+
+export const SCENARIOS: readonly ScenarioDef[] = [THE_LESSON, BURNING_VILLAGE, DRIVE_OFF, THE_DUEL, THE_BINDER, THE_HOLLOWED];
 
 /** The adventure with this id, or null. */
 export function scenarioById(id: string | null | undefined): ScenarioDef | null {

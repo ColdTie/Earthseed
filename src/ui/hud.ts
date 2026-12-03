@@ -6,6 +6,7 @@ import type { CastPreview } from '../engine/preview';
 import { targetCandidates, type Candidates } from '../engine/targeting';
 import { lifeSources } from '../engine/life';
 import { brokenMinds } from '../engine/duel';
+import { knownLayers } from '../engine/scry';
 import { LifeVeil } from './lifeVeil';
 import { StoryScene } from './storyScene';
 import { campaignOrder } from '../data/campaign';
@@ -475,6 +476,11 @@ export class Hud {
           return c >= 0.5 ? `${who}'s mind pays · they will likely collapse!` : c >= 0.15 ? `${who}'s mind pays · they may collapse` : `${who}'s mind pays · they should stand`;
         }
         return c >= 0.5 ? `the ${who} pays · it will likely wither!` : c >= 0.15 ? `the ${who} pays · it may wither` : `the ${who} pays · it should live`;
+      }
+      if (p.counter) {
+        const known = knownLayers(this.session.state, this.session.playerId, p.counter.id).has('wards');
+        const who = name(p.counter.id);
+        return !known ? `${who} holds a counter · it may unravel this` : p.counter.cancelled ? `${who}'s counter will unravel this!` : `strong enough to break ${who}'s counter`;
       }
       if (p.named.length > 0) return `spoken by name · ${name(p.named[0]!)}'s wards do not answer`;
       if (p.kept.length > 0) return `the ${name(p.kept[0]!)} is kept: it will not answer`;
