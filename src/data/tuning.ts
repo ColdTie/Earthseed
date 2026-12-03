@@ -97,7 +97,7 @@ export const TUNING = {
   },
 
   hits: {
-    energyFactor: 10, // energy lost per joule of hit that gets through (the body pays dearly to absorb a blow)
+    energyFactor: 6, // energy lost per joule of hit that gets through (the body pays dearly to absorb a blow); a full-power boulder takes about 19 vael
   },
 
   /** 3D scene: camera, lights, terrain and decoration. */

@@ -14,11 +14,14 @@ Keep this current with every commit so the next session can pick up cold.
 
 - Milestone 8b: the reacting world, drawn (`src/render/worldView.ts`): dry grass patches, houses as pickable targets, river strips (a faint ring to pick, an ice slab when frozen, a translucent wall when lifted), clouds as puff clusters that ease toward the engine's position, hot plates glowing, a wind vane at the north-west corner. Ground clicks set an aim point (amber ring) while an aimable spell is built; the hint names what the spell will set alight, douse or cloud.
 
+- Milestone 9: the burning village. `src/data/scenarios.ts` holds the scenario (goal, round limit, villagers, brief); `src/engine/goals.ts` moves villagers at the end of each round along the bridge (or a frozen strip when the bridge is gone), stops them at fires, hot plates and any enemy mage within `villagers.fear` who can see them, hurts them on a burning bridge, and reads the goal. The fight ends when the goal is met or failed or the clock runs out; no sudden death (a goalless fight after the last round is harm lead or a draw). Enemies score putting out fires on their own bank above any attack short of a knockout, never set fire to their own bank, stand in the villagers' way, pay a repeat penalty so they vary, and flee the field (the `flee` action) when nearly spent. Goal panel top right (hover for the brief); villagers drawn as small figures. `tests/engine/goals.test.ts`.
+
 **Half done**
 - Nothing in flight.
 
 **Next**
-- Milestone 9: the burning village scenario (villagers, goals, round limit, AI that defends its village, flees; goal panel).
+- Milestone 10: inventing spells (named signature spells, recent spells up front, a growing ring, "stop water" holding the river and the surge, the preview naming everything a vague spell touches).
+- Playtest balance: passing twice gets Wren knocked out by two boulders (hit factor now 6). The player must act from turn one.
 
 **Known bugs**
 - None recorded.
@@ -40,6 +43,10 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **"narrow" heats a part** (`narrowMass` kg, or the material's ignition mass): the part has its own fate (steam, a hot spot, a skin of ice) and the bulk keeps its temperature. Boiling a river strip makes steam and the river refills behind it.
 - **Fixed things can't be pushed, but the fire on them can** (`canAffect` lets a kinetic verb bind a burning fixed object so "push fire" works on a house).
 - **Hot plates:** stone heated past `hotPlateTemp` (80 °C) is impassable for `hotPlateRounds`; the heat log is written by the world, not the spell, so a passive cooling also announces itself.
+- **Villagers are not casters.** They have a position and a state (waiting, crossing, safe, hurt) and move only at the end of the round, 3 m along a route the engine recomputes each time: bridge end, far end, safe point; or the nearest frozen strip when the bridge is gone. Fear is "an enemy mage within 3 m who can see me", so fog, steam and smoke really do let them slip past, and shoving an enemy off the bridge really does open the way. Spells never target villagers in chapter 1.
+- **The enemy's goal comes first in its scoring** (spec 7.3): `saveValue` (30 vael) for a fire put out on its own bank beats every attack short of a knockout; setting fire to its own bank costs the same, so it never torches its village to get at you. Standing in the villagers' way is a positional term (`guardWeight`), so both enemies drift to the bridge and the player must move them: shove, fog, or a fire by their houses that pulls them back.
+- **Fleeing is an action**, planned like any other: an enemy under `fleeShare` (12%) of max runs for the nearest edge each turn and leaves when it reaches it (`knockedOut: 'fled'`). A side whose last mage fled loses "as the other side flees"; scenario goals of kind `flee` read the same flag.
+- **Hit factor lowered to 6** (boulder 19 vael, rock 0.7) and the pommel gem to 0.18 vael so a full-power heat spell still overpowers sword runes and gem. The sword starts at body heat like the other worn metal.
 - **Aim points are a ground click while building an aimable spell** (throws, lifts, gusts, anything on the air). Clicking a mage or a burning thing aims there instead; Escape or right-click clears. The river surface counts as ground for aiming (fog over the water, a splash into the river), but not for walking.
 - **HUD panels can cover targets** near the bottom of the tile (the power slider sits over the south-east bank at 1400×900). Rotate or zoom for now; a later polish pass should fade panels while targeting.
 - **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.

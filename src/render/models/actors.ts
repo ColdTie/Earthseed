@@ -118,6 +118,19 @@ export function mageGeometry(caster: Pick<Caster, 'side' | 'id'>, isAdd = false)
   return g;
 }
 
+/** A villager: a short figure in a plain tunic, no hat, no staff. */
+export function villagerGeometry(k: number): THREE.BufferGeometry {
+  const tunics = [PALETTE.villagerA, PALETTE.villagerB, PALETTE.villagerC] as const;
+  const tunic = tunics[k % tunics.length]!;
+  const g = merge([
+    part(new THREE.ConeGeometry(0.26, 0.8, 7), tunic, { position: [0, 0.4, 0] }),
+    part(new THREE.IcosahedronGeometry(0.14, 0), PALETTE.skin, { position: [0, 0.95, 0] }),
+    part(new THREE.SphereGeometry(0.15, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), PALETTE.hair, { position: [0, 0.98, 0] }),
+  ]);
+  g.scale(0.85, 0.85, 0.85);
+  return g;
+}
+
 export { prep };
 
 /** A small worn metal item placed on a mage by its id (bracelet, necklace or torc, buckle). */

@@ -5,6 +5,7 @@ import type { ArenaDef } from '../data/arenas/types';
 import type { Cloud, Encounter, Vec2, WorldObject } from '../engine/types';
 import { heightAt, isOnTile, surfaceHeight, type Terrain } from '../world/layout';
 import { merge, part } from './geometry';
+import { villagerGeometry } from './models/actors';
 import { materials } from './materials';
 import type { ArenaView } from './scene';
 
@@ -23,6 +24,7 @@ export class WorldView {
   private readonly hotMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, emissive: PALETTE.flame, emissiveIntensity: 1.2 });
   private readonly vane: THREE.Group;
   private readonly aim: THREE.Mesh;
+  private readonly villagers = new Map<string, THREE.Mesh>();
   private readonly puff = new THREE.IcosahedronGeometry(1, 1);
   private readonly cloudMaterials: Record<Cloud['kind'], THREE.MeshStandardMaterial> = {
     fog: new THREE.MeshStandardMaterial({ color: PALETTE.fog, flatShading: true, transparent: true, opacity: 0.5, roughness: 1, depthWrite: false }),
@@ -34,6 +36,7 @@ export class WorldView {
     this.buildGrass();
     this.buildHousePicks();
     this.buildStrips(state);
+    this.buildVillagers(state);
     this.vane = this.buildVane();
     this.group.add(this.vane);
     this.aim = new THREE.Mesh(
@@ -124,6 +127,18 @@ export class WorldView {
     }
   }
 
+  /** Villagers: small, unarmed figures that walk at the end of each round. */
+  private buildVillagers(state: Encounter): void {
+    state.villagers.forEach((v, k) => {
+      const mesh = new THREE.Mesh(villagerGeometry(k), materials().flat);
+      mesh.name = v.id;
+      mesh.castShadow = true;
+      mesh.position.set(v.position.x, this.ground(v.position), v.position.y);
+      this.group.add(mesh);
+      this.villagers.set(v.id, mesh);
+    });
+  }
+
   private buildVane(): THREE.Group {
     const g = new THREE.Group();
     const post = new THREE.Mesh(part(new THREE.CylinderGeometry(0.04, 0.05, 1.6, 6), PALETTE.woodDark, { position: [0, 0.8, 0] }), materials().flat);
@@ -207,6 +222,19 @@ export class WorldView {
         this.group.remove(g);
         this.clouds.delete(id);
       }
+    }
+
+    // Villagers ease toward where the engine has them; hurt ones sit down.
+    for (const v of state.villagers) {
+      const m = this.villagers.get(v.id);
+      if (!m) continue;
+      const target = new THREE.Vector3(v.position.x, this.ground(v.position), v.position.y);
+      const before = m.position.clone();
+      m.position.lerp(target, Math.min(1, dt * 2.2));
+      const moving = before.distanceTo(m.position) > 0.002;
+      if (moving) m.rotation.y = Math.atan2(target.x - before.x, target.z - before.z);
+      m.position.y += moving ? Math.abs(Math.sin(time * 9)) * 0.05 : 0;
+      m.scale.y = v.state === 'hurt' ? 0.55 : 1;
     }
 
     // The wind vane.

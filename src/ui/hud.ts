@@ -17,7 +17,9 @@ import { clickCandidate, clickGround, NO_TARGETING, syncTargeting, toParams, typ
 import { stepPower } from './power';
 import { Timeline } from './timeline';
 import { ScryPanel } from './scryPanel';
+import { GoalPanel } from './goalPanel';
 import { currentActor } from '../engine/turns';
+import { goalStatus } from '../engine/goals';
 
 export type EnergyDisplay = 'both' | 'bar' | 'glow';
 const DISPLAYS: EnergyDisplay[] = ['both', 'bar', 'glow'];
@@ -44,6 +46,7 @@ export class Hud {
   readonly overlap = new OverlapList();
   readonly scryPanel: ScryPanel;
   private readonly timeline: Timeline;
+  private readonly goalPanel: GoalPanel;
   private readonly scryBtn = el('button', { class: 'chip-btn', type: 'button', text: 'scry · S' });
   private readonly swordBtn = el('button', { class: 'chip-btn sword-btn', type: 'button', text: 'sword · F' });
   private readonly swordInfo = el('div', { class: 'sword-info' });
@@ -89,7 +92,8 @@ export class Hud {
     this.timeline = new Timeline(registry, session.playerId, (id) => this.scryPanel.pick(id));
     this.scryPanel = new ScryPanel(session, () => this.refresh());
     const top = el('div', { class: 'top-bar' }, this.turn, this.timeline.root, this.feed);
-    const tools = el('div', { class: 'tools' }, this.swordBtn, this.scryBtn, this.waitBtn, this.displayBtn);
+    this.goalPanel = new GoalPanel(session.scenario);
+    const tools = el('div', { class: 'tools' }, this.goalPanel.root, el('div', { class: 'tool-row' }, this.swordBtn, this.scryBtn, this.waitBtn, this.displayBtn));
     this.swordBtn.addEventListener('click', () => this.strike());
     this.scryBtn.addEventListener('click', () => this.scryPanel.toggle());
     const bottom = el('div', { class: 'bottom' },
@@ -320,6 +324,7 @@ export class Hud {
     this.renderHeld(player.sustained);
     this.renderTurn(state);
     this.timeline.update(state, this.scryPanel.selected);
+    this.goalPanel.update(state);
     this.scryPanel.update(state);
     this.renderFeed(state);
     this.renderResult(state);
@@ -393,7 +398,7 @@ export class Hud {
   }
 
   private renderTurn(state: Encounter): void {
-    const round = state.suddenDeath ? `Round ${state.round} · sudden death` : `Round ${state.round} of ${TUNING.rounds.count}`;
+    const round = `Round ${state.round} of ${state.roundLimit}`;
     const actor = currentActor(state);
     const who = state.phase === 'over' ? 'the fight is over' : this.session.isPlayersTurn ? 'your turn' : `${actor?.name ?? 'enemy'}'s turn`;
     this.turn.textContent = `${round} · ${who}`;
@@ -413,15 +418,23 @@ export class Hud {
     if (!over) return;
     clear(this.result);
     const won = state.result!.winner === this.session.player.side;
-    const how = state.result!.reason === 'knockout' ? 'by knockout' : state.result!.reason === 'harmLead' ? `on harm dealt after the last round (you ${vael(state.harm.player)}, them ${vael(state.harm.enemy)})` : 'on energy after the last round';
+    const reason = state.result!.reason;
+    const goal = this.session.scenario?.goal.text.toLowerCase();
+    const how = reason === 'knockout' ? 'Decided by knockout.'
+      : reason === 'fled' ? (won ? 'The enemy has fled the field.' : 'You fled the field.')
+      : reason === 'goal' ? `${goal ? `${goal}: ` : ''}done.`
+      : reason === 'goalFailed' ? (state.round >= state.roundLimit && !goalStatus(state)?.failed ? `The rounds ran out before you could ${goal ?? 'reach the goal'}.` : `You can no longer ${goal ?? 'reach the goal'}.`)
+      : reason === 'harmLead' ? `Decided on harm dealt after the last round (you ${vael(state.harm.player)}, them ${vael(state.harm.enemy)}).`
+      : reason === 'draw' ? 'The rounds ran out with nothing decided.'
+      : 'Decided on energy after the last round.';
     const again = el('button', { class: 'chip-btn', type: 'button', text: 'play again · R' });
     again.addEventListener('click', () => {
       this.session.restart();
       this.setBuilder(this.builder.clear());
     });
     this.result.append(
-      el('div', { class: 'result-title', text: won ? 'Victory' : state.result!.winner ? 'Defeat' : 'Nobody stands' }),
-      el('div', { class: 'result-sub', text: `Decided ${how}.` }),
+      el('div', { class: 'result-title', text: won ? 'Victory' : state.result!.winner ? 'Defeat' : reason === 'draw' ? 'Stalemate' : 'Nobody stands' }),
+      el('div', { class: 'result-sub', text: how }),
       again,
     );
   }

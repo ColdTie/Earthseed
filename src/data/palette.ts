@@ -39,6 +39,10 @@ export const PALETTE = {
   robeEnemy: '#8a4b3c',
   robeAdd: '#9a7b4f',
   hat: '#3e3a35',
+  hair: '#4a3626',
+  villagerA: '#a9875a',
+  villagerB: '#7f8f7a',
+  villagerC: '#b27a6a',
 
   glow: '#ffc96b',
   danger: '#d2452c',

@@ -3,6 +3,7 @@ import { VILLAGE } from './data/arenas/village';
 import { TUNING } from './data/tuning';
 import { RUNE_REGISTRY } from './data/runes';
 import { GameSession } from './game/session';
+import { BURNING_VILLAGE } from './data/scenarios';
 import { Hud } from './ui/hud';
 import { SigilStore, type KeyValueStore } from './ui/sigilStore';
 import { GlowLayer } from './render/glow';
@@ -50,7 +51,7 @@ async function start(): Promise<void> {
   if (!container) return;
   await RAPIER.init();
 
-  const session = new GameSession();
+  const session = new GameSession({ scenario: BURNING_VILLAGE });
   const terrain = buildTerrain(VILLAGE);
   const physics = createPhysics(RAPIER, VILLAGE, terrain);
   const view = buildScene(VILLAGE, terrain, session.state);
