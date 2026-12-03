@@ -86,27 +86,6 @@ Movement notes:
 - Trades measured at the start of the fight: a full-power small rock at the Wildcaster costs 19.9 kJ and takes 24 kJ of energy plus his 12 kJ ward. Heating his torc costs 7.9 kJ for 8 kJ plus 7 kJ of ward.
 - Watch for: two enemies focusing the player now hit hard (two rocks in round 1 took about 58 kJ off the player's ward and energy). Ward sources pay down to the low line fast. Moving out of range and raising wards are the counters.
 
-## New direction (agreed, not yet in the spec)
+## New direction
 
-Playtest verdict: heating metal and throwing rocks is boring. The game should reward creativity and problem solving. The next step is to rewrite CLAUDE.md around this, re-plan the milestones, then plan a prototype.
-
-**Steve's answers:**
-- **Best moments:** a clever combo, inventing a spell, outwitting a mind.
-- **Core loop:** all of these, eventually.
-- **Touchstones, in priority order:** Inheritance Cycle, then Breath of the Wild, then Scribblenauts.
-- **Energy:** hide the math. Show energy in **vael** (1 vael = 0.1 MJ). The player holds about 80 vael. Joules stay internal.
-- **Wards as rules:** a ward is a stated rule ("nothing thrown reaches me"), not just a pool of hit points. You beat it by finding what the rule doesn't cover.
-- **Order:** write the direction first, then build a prototype.
-
-**Pillars for the rewrite:**
-1. Magic as language: free rune combinations with new targets (air, fire) and modifiers (wide, narrow).
-2. A reactive world, BotW-style chemistry: fire spreads, water becomes steam or smoke, ice makes crossings.
-3. Wards as rules, with loopholes to find.
-4. Energy in vael.
-5. Encounters with goals, not only knockouts.
-
-**Keep:** movement, passives, scrying and intent, drawing life, factions, art and tech.
-
-**Prototype idea:** "The burning village." Fire spreads, steam and smoke block sight, ice makes crossings, wards are shaped by rules, runes combine freely, and the encounter has a goal.
-
-**Fold in from the fix pass:** air push is too dominant, and sudden death never ends.
+See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the spec where they conflict.
