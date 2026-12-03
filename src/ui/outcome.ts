@@ -35,6 +35,12 @@ export function describeOutcome(preview: CastPreview | null, state: Encounter, c
     const what = thingName(state, l.id);
     out.push({ text: `${l.short ? `The ${what} falls short, ` : `The ${what} lands `}${placeName(state, l.to)}${l.short ? ': more power to reach' : ''}`, tone: l.short ? 'bad' : 'plain' });
   }
+  for (const l of preview.lifts) {
+    const m = preview.moves.find((x) => x.id === l.id);
+    const under = m ? state.casters.find((c) => c.id !== casterId && c.knockedOut === null && Math.hypot(c.position.x - m.to.x, c.position.y - m.to.y) < 0.05) : undefined;
+    const where = under ? ` over ${under.name}: release it to drop it on them` : m ? ` over ${placeName(state, m.to).replace(/^(on|in) /, '')}` : ' where it lies';
+    out.push({ text: `The ${thingName(state, l.id)} rises ${l.height.toFixed(1)} m and hangs${where}`, tone: under ? 'good' : 'plain' });
+  }
   for (const c of state.casters) {
     if (c.id === casterId) continue;
     const ward = preview.wardLoss[c.id] ?? 0;

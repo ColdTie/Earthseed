@@ -119,6 +119,13 @@ describe('outcome lines', () => {
     expect(describeOutcome(pv, s, 'player')).toEqual([{ text: 'No fire in reach to draw from.', tone: 'bad' }]);
     expect(describeOutcome(null, s, 'player')).toEqual([]);
   });
+  it('a lift aimed at a mage says it hangs over them', () => {
+    const s = bare();
+    const pv = previewCast(s, 'player', ['lift', 'stone'], { power: 0.5, targetIds: ['boulder-1'], aimAt: 'wild' });
+    expect(describeOutcome(pv, s, 'player')[0]).toEqual({ text: expect.stringMatching(/^The boulder rises [\d.]+ m and hangs over Wildcaster: release it/), tone: 'good' });
+    const here = previewCast(s, 'player', ['lift', 'stone'], { power: 0.5, targetIds: ['boulder-1'] });
+    expect(describeOutcome(here, s, 'player')[0]!.text).toMatch(/hangs where it lies$/);
+  });
   it('places: the bridge, the river, the ground', () => {
     const s = bare();
     expect(placeName(s, onBridge)).toBe('on the wooden bridge');

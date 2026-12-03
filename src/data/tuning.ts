@@ -300,6 +300,8 @@ export const TUNING = {
     riverStripMass: 400, // kg of river a spell grabs (lift, push)
     riverIceMass: 25, // kg of surface water a heat or cool spell changes on a river strip
     riverStripLength: 1.6, // m along the river per strip
+    iceBankOverlap: 0.3, // m a frozen strip reaches past the water's edge onto the bank
+    villagerSpacing: 0.35, // m between villagers side by side at a crossing
     grassSpacing: 1.6, // m between dry-grass patches
     grassMass: 6, // kg per patch
     grassClear: 1.25, // m kept clear of the cobbled path

@@ -134,7 +134,11 @@ export class Hud {
 
   /** Waiting for a destination: the mouse position previews it. */
   private get choosingWhere(): boolean {
-    return this.session.isPlayersTurn && !!this.steps && (this.steps.current === 'where' || (this.steps.current === 'what' && this.steps.where === 'air'));
+    const st = this.steps;
+    if (!this.session.isPlayersTurn || !st) return false;
+    // A lift may still be aimed once it is ready: preview where it would hang.
+    const holdOpen = st.where === 'hold' && st.current === 'ready' && st.steps.some((x) => x.key === 'where' && !x.done);
+    return st.current === 'where' || (st.current === 'what' && st.where === 'air') || holdOpen;
   }
 
   /**

@@ -70,7 +70,11 @@ export function onBridge(state: Encounter, p: P2): boolean {
 
 /** On a frozen strip of river (ice that carries a walker). */
 export function onRiverIce(state: Encounter, p: P2): boolean {
-  return state.objects.some((o) => o.river && isFrozen(o) && o.height === 0 && Math.hypot(o.position.x - p.x, o.position.y - p.y) <= (o.radius ?? 0));
+  const r = state.river;
+  if (!r || distanceToPolyline(p, r.points) > r.halfWidth + TUNING.village.iceBankOverlap) return false;
+  // A frozen strip is a band across the river, bank to bank.
+  const half = TUNING.village.riverStripLength / 2;
+  return state.objects.some((o) => o.river && isFrozen(o) && o.height === 0 && Math.abs(o.position.y - p.y) <= half);
 }
 
 /** In the water: inside the river and not held up by an intact bridge or river ice. */

@@ -184,6 +184,7 @@ describe('villagers', () => {
   });
   it('walk up to one step a round toward the bridge', () => {
     const s = bare();
+    mage(s, 'wild').position = { x: 6, y: -6 }; // out of the way
     const v = s.villagers[0]!;
     const from = { ...v.position };
     moveVillagers(s);
@@ -229,6 +230,51 @@ describe('villagers', () => {
       expect(s.result?.reason).toBe(want);
     }
   });
+  it('with the bridge gone, they cross on river ice all the way and never turn back', () => {
+    const s = bare();
+    obj(s, 'bridge').destroyed = true;
+    for (const id of ['river-4', 'river-5']) obj(s, id).temperature = -5;
+    const xs = s.villagers.map((v) => [v.position.x]);
+    for (let k = 0; k < 6; k++) {
+      moveVillagers(s);
+      s.villagers.forEach((v, i) => xs[i]!.push(v.position.x));
+    }
+    expect(s.villagers.map((v) => v.status)).toEqual(['safe', 'safe', 'safe']);
+    for (const row of xs) for (let k = 1; k < row.length; k++) expect(row[k]!).toBeLessThanOrEqual(row[k - 1]! + 1e-9);
+  });
+  it('villagers held at the same crossing stand apart, not on one spot', () => {
+    const s = bare();
+    ignite(s, obj(s, 'bridge'), 'wild');
+    for (let k = 0; k < 4; k++) moveVillagers(s);
+    const [a, b, c] = s.villagers.map((v) => v.position);
+    for (const [p, q] of [[a!, b!], [b!, c!], [a!, c!]] as const) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThanOrEqual(V.villagerSpacing * 0.9);
+  });
+  it('walk around a mage in the way, never through him', () => {
+    const s = bare();
+    const v = s.villagers[0]!;
+    const to = villagerRoute(s, v).points[0]!;
+    mage(s, 'wild').position = { x: (v.position.x + to.x) / 2, y: (v.position.y + to.y) / 2 };
+    let closest = Infinity;
+    for (let k = 0; k < 6; k++) {
+      moveVillagers(s);
+      closest = Math.min(closest, Math.hypot(v.position.x - mage(s, 'wild').position.x, v.position.y - mage(s, 'wild').position.y));
+    }
+    expect(v.status).toBe('safe');
+    expect(closest).toBeGreaterThanOrEqual(TUNING.movement.bodyRadius * 2 - 1e-9);
+  });
+  it('stopped partway by fire, a villager is waiting, not walking', () => {
+    const s = bare();
+    const v = s.villagers[0]!;
+    const to = villagerRoute(s, v).points[0]!;
+    const d = Math.hypot(to.x - v.position.x, to.y - v.position.y);
+    const at = { x: v.position.x + ((to.x - v.position.x) / d) * 2.2, y: v.position.y + ((to.y - v.position.y) / d) * 2.2 };
+    ignite(s, put(s, { id: 'g', position: at }), 'wild');
+    const from = { ...v.position };
+    moveVillagers(s);
+    expect(Math.hypot(v.position.x - from.x, v.position.y - from.y)).toBeGreaterThan(0.3);
+    expect(v.status).toBe('waiting');
+    expect(v.note).toBe('fire ahead');
+  });
 });
 
 describe('the river', () => {
@@ -242,6 +288,15 @@ describe('the river', () => {
     expect(onRiverIce(s, ice.position)).toBe(true);
     expect(inRiver(s, ice.position)).toBe(false);
     expect(crossings(s).some((c) => c.kind === 'ice')).toBe(true);
+  });
+  it('a frozen strip is a band from bank to bank: no water at its edges', () => {
+    const s = bare();
+    const strip = obj(s, 'river-5');
+    strip.temperature = -5;
+    for (let x = strip.position.x - 1.8; x <= strip.position.x + 1.8; x += 0.1) {
+      for (const dy of [-0.7, 0, 0.7]) expect(inRiver(s, { x, y: strip.position.y + dy })).toBe(false);
+    }
+    expect(inRiver(s, { x: strip.position.x, y: strip.position.y + V.riverStripLength })).toBe(true);
   });
   it('freezing a strip costs a fraction of the player, not all of them', () => {
     const pv = previewCast(bare(), 'player', ['cool', 'water'], { power: 0.2, targetIds: ['river-4'] });
