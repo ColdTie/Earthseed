@@ -1,5 +1,5 @@
 import { TUNING } from '../data/tuning';
-import type { Caster, Encounter, Vec2, WorldObject } from './types';
+import type { CastEvent, Caster, Encounter, Side, Vec2, WorldObject } from './types';
 import { distanceToPolyline, inRect, type P2 } from './geometry';
 import { spend } from './energy';
 import { next } from './rng';
@@ -9,15 +9,26 @@ const W = TUNING.world;
 
 // ── Events (what a cast did, for previews and animation) ─────────────────
 
-export type CastEvent =
-  | { type: 'plunge'; id: string; entry: Vec2 }
-  | { type: 'topple'; id: string; base: Vec2; direction: Vec2 }
-  | { type: 'ignite'; id: string };
+export type { CastEvent };
 
 const EVENTS = new WeakMap<Encounter, CastEvent[]>();
 
 export function beginEvents(state: Encounter): void {
   EVENTS.set(state, []);
+}
+
+export function hasEvents(state: Encounter): boolean {
+  return EVENTS.has(state);
+}
+
+export function peekEvents(state: Encounter): CastEvent[] {
+  return [...(EVENTS.get(state) ?? [])];
+}
+
+/** Credit a side with harm it dealt (never for harming itself). */
+export function addHarm(state: Encounter, by: Side | null | undefined, victim: Caster, amount: number): void {
+  if (!by || by === victim.side || amount <= 0) return;
+  state.harm[by] += amount;
 }
 
 export function takeEvents(state: Encounter): CastEvent[] {
@@ -89,14 +100,17 @@ function exitAlong(state: Encounter, from: P2, dir: P2): P2 {
  * (energy lost, carried on to the far bank), or they scramble out the nearer side.
  * Either way they are Soaked for their next turn.
  */
-export function riverPlunge(state: Encounter, victim: Caster, dir: P2): void {
+export function riverPlunge(state: Encounter, victim: Caster, dir: P2, by: Side | null = null): void {
   const entry = { ...victim.position };
   recordEvent(state, { type: 'plunge', id: victim.id, entry });
   const [roll, rng] = next(state.rng);
   state.rng = rng;
   const ahead = exitAlong(state, victim.position, dir);
   if (roll < W.riverCurrentChance) {
+    const lost = Math.min(victim.energy, W.riverDamage);
     spend(victim, W.riverDamage);
+    addHarm(state, by, victim, lost);
+    recordEvent(state, { type: 'hit', id: victim.id, energy: lost, ward: 0, broke: false });
     victim.position = { x: ahead.x + dir.x * W.riverCarryMargin, y: ahead.y + dir.y * W.riverCarryMargin };
     log(state, victim.id, `The current catches ${victim.name}: ${kj(W.riverDamage)} lost, dragged to the far bank.`);
   } else {
@@ -121,7 +135,11 @@ export function startOfTurnHazards(state: Encounter, c: Caster): void {
     const near = Math.hypot(o.position.x - c.position.x, o.position.y - c.position.y) <= (o.radius ?? 0.5) + W.fireReach;
     const onTop = state.river?.bridge?.id === o.id && onBridge(state, c.position);
     if (near || onTop) {
+      const lost = Math.min(c.energy, W.fireDamage);
       spend(c, W.fireDamage);
+      const igniter = state.casters.find((x) => x.id === o.ignitedBy);
+      addHarm(state, igniter?.side, c, lost);
+      recordEvent(state, { type: 'hit', id: c.id, energy: lost, ward: 0, broke: false });
       log(state, c.id, `${c.name} is scorched by the burning ${objectName(o)} (${kj(W.fireDamage)}).`);
     }
   }

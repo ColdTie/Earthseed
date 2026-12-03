@@ -358,7 +358,7 @@ export class Hud {
     if (!over) return;
     clear(this.result);
     const won = state.result!.winner === this.session.player.side;
-    const how = state.result!.reason === 'energyLead' ? 'on energy after the last round' : 'by knockout';
+    const how = state.result!.reason === 'knockout' ? 'by knockout' : state.result!.reason === 'harmLead' ? `on harm dealt after the last round (you ${kj(state.harm.player)}, them ${kj(state.harm.enemy)})` : 'on energy after the last round';
     const again = el('button', { class: 'chip-btn', type: 'button', text: 'play again · R' });
     again.addEventListener('click', () => {
       this.session.restart();

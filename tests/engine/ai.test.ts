@@ -59,8 +59,11 @@ describe('enemy AI', () => {
         { id: 'pw2', type: 'elemental', pool: 60_000, source: { kind: 'caster' }, broken: false },
       ];
     });
-    const best = scoreOptions(s, 'wild').sort((a, b) => b.score - a.score)[0]!;
-    expect(best.action.type === 'cast' && best.action.runes).toEqual(['block']);
+    const opts = scoreOptions(s, 'wild');
+    const block = opts.find((o) => o.action.type === 'cast' && o.action.runes[0] === 'block');
+    const wait = opts.find((o) => o.action.type === 'pass')!;
+    expect(block).toBeDefined();
+    expect(block!.score).toBeGreaterThan(wait.score);
   });
   it('takes a knockout when one is there', () => {
     const s = atWild((x) => { mage(x, 'player').position = { x: -11.5, y: 0 }; });

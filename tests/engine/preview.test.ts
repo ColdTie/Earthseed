@@ -73,7 +73,7 @@ describe('previewCast', () => {
     const pv = previewCast(s, 'p', ['lift', 'stone'], { power: 1, targetIds: ['boulder'] });
     expect(pv.ok && pv.collapses).toBe(true);
     find(s, 'p').energy = lowLine(find(s, 'p')) + 2_000;
-    const pv2 = previewCast(s, 'p', ['push', 'stone'], { power: 0.3, targetIds: ['rock'] });
+    const pv2 = previewCast(s, 'p', ['push', 'stone'], { power: 0.6, targetIds: ['rock'] });
     expect(pv2.ok && pv2.drains).toBe(true);
     expect(pv2.ok && pv2.collapses).toBe(false);
   });

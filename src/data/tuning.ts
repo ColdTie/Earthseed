@@ -30,7 +30,7 @@ export const TUNING = {
   },
 
   waste: {
-    base: 3.0, // caster pays physics × waste
+    base: 2.0, // caster pays physics × waste
     min: 1.0,
   },
 
@@ -211,7 +211,9 @@ export const TUNING = {
 
   rounds: {
     count: 3,
-    winMargin: 0.15, // energy-share lead needed to win after the last round
+    winMargin: 0.15, // (unused since harm decides) energy-share lead
+    harmMarginMin: 5_000, // J: after the last round, the side that dealt more harm wins by at least this…
+    harmMarginShare: 0.15, // …and by at least this share of the larger total; otherwise sudden death
     initiativeDie: 20,
   },
 } as const;

@@ -10,6 +10,7 @@ import { Highlighter } from './render/highlight';
 import { Ghost } from './render/ghost';
 import { groundPoint, projectCandidates } from './render/picker';
 import { MoveGuide } from './render/moveGuide';
+import { Floaters } from './render/floaters';
 import { moveReach } from './engine';
 import { pickAt } from './ui/picking';
 import './ui/styles.css';
@@ -79,6 +80,7 @@ async function start(): Promise<void> {
   const effects = new Effects(VILLAGE, terrain, view);
   view.scene.add(effects.group);
   const wards = new WardShells(view);
+  const floaters = new Floaters(view, () => rig.camera, renderer.domElement);
   const moveGuide = new MoveGuide(VILLAGE, terrain);
   view.scene.add(moveGuide.group);
   const tip = document.createElement('div');
@@ -177,6 +179,7 @@ async function start(): Promise<void> {
     syncProps(physics, view.props);
     effects.update(session.state, now / 1000, dt);
     wards.update(session.state, dt);
+    floaters.update(session.state);
     if (hud.idle && !animator.busy) {
       const me = session.player;
       const start = session.state.turnStart?.casterId === me.id ? session.state.turnStart.position : me.position;
