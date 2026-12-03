@@ -5,6 +5,8 @@ import { vael } from '../engine/log';
 import { baseGuard, composureKeepShare, guard, quickRecoveryShare, reboundWasteCut } from '../engine/passives';
 import { guardWeight, isDrained, regenFor, regenWeight } from '../engine/energy';
 import { canScry, knownLayers, LAYERS, layersFor, scryCost } from '../engine/scry';
+import { duelProblem, duelStrength } from '../engine/duel';
+import { distance } from '../engine/physics';
 import type { GameSession } from '../game/session';
 import { clear, el } from './dom';
 
@@ -20,6 +22,7 @@ export class ScryPanel {
   readonly root = el('div', { class: 'panel scry hidden' });
   private target: string | null = null;
   private spend: number = TUNING.scry.defaultSpend;
+  private stake: number = TUNING.duel.defaultCommit;
   private readonly body = el('div', { class: 'scry-body' });
 
   constructor(private readonly session: GameSession, private readonly onChange: () => void) {
@@ -112,5 +115,40 @@ export class ScryPanel {
       ? `stores ${t.stats.stores} · fitness ${t.stats.fitness} · mind ${t.stats.mind} · regen +${vael(regenFor(t))}${regenWeight(t) > 0.005 ? ` (wards −${Math.round(regenWeight(t) * 100)}%)` : ''} · refund ${Math.round(quickRecoveryShare(t) * 100)}% · rebound −${Math.round(reboundWasteCut(t) * 100)}% waste · keeps ${Math.round(composureKeepShare(t) * 100)}% Guard`
       : unknown);
     this.body.append(card);
+    this.body.append(this.duelSection(state, t));
+  }
+
+  /** The mind duel (spec 7.4): at arm's length, stake energy against the target's mind. The turn's action. */
+  private duelSection(state: Encounter, t: Encounter['casters'][number]): HTMLElement {
+    const me = this.session.player;
+    const sec = el('div', { class: 'scry-card duel' });
+    sec.append(el('div', { class: 'scry-card-title', text: `Mind duel · ${me.canBreak ? 'win to read and break' : 'win to read their move'}` }));
+    const problem = !this.session.isPlayersTurn ? 'Wait for your turn.' : duelProblem(state, me, t.id);
+    const mine = duelStrength(me, this.stake);
+    const theirGuard = guard(t);
+    const slider = el('input', { type: 'range', min: 0, max: Math.max(TUNING.duel.commitStep * 10, Math.ceil(me.energy)), step: TUNING.duel.commitStep, value: this.stake, class: 'scry-input duel-input', 'aria-label': 'Duel stake' });
+    slider.addEventListener('input', () => {
+      this.stake = Number((slider as HTMLInputElement).value);
+      this.onChange();
+    });
+    const edge = mine - theirGuard;
+    const read = edge <= 0 ? 'their Guard alone beats you' : edge < 15 ? 'a small stake of theirs beats you' : edge < 40 ? 'they must stake dearly to beat you' : 'they can hardly out-stake you';
+    sec.append(
+      el('div', { class: 'scry-line' }, el('span', { class: 'scry-k', text: 'you' }), el('span', { text: `${Math.round(mine)} · ${vael(this.stake)} + Guard ${Math.round(guard(me))}` })),
+      el('div', { class: 'scry-line' }, el('span', { class: 'scry-k', text: 'them' }), el('span', { text: `Guard ${Math.round(theirGuard)} + a hidden stake` })),
+      slider,
+      el('div', { class: 'scry-note', text: `${read}. Both pay their stakes; the loser's next move is laid bare.${me.canBreak ? ` A win breaks their mind for ${TUNING.duel.breakTurns} turns: their energy pays for your spells.` : ''}` }),
+    );
+    const go = el('button', { class: 'chip-btn scry-go duel-go', type: 'button', text: `duel ${t.name} · stake ${vael(this.stake)} · uses your turn` });
+    (go as HTMLButtonElement).disabled = !!problem || this.stake <= 0;
+    go.addEventListener('click', () => {
+      const r = this.session.duel(t.id, this.stake);
+      if (!r.ok) sec.append(el('div', { class: 'scry-hint warn', text: r.error }));
+      this.onChange();
+    });
+    sec.append(go);
+    if (problem) sec.append(el('div', { class: 'scry-hint', text: problem.startsWith('Too far') ? `Get within ${TUNING.duel.reach} m to meet a mind (${distance(me.position, t.position).toFixed(1)} m now).` : problem }));
+    if (t.broken) sec.append(el('div', { class: 'scry-hint', text: `${t.name}'s mind is broken for ${t.broken.turnsLeft} more of your turns: pay for spells from it.` }));
+    return sec;
   }
 }

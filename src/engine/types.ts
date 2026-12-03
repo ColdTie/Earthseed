@@ -82,6 +82,12 @@ export interface Caster {
   sword?: boolean;
   /** Knows the secret: can pay for spells with the life of living things (spec 6). */
   canDraw?: boolean;
+  /** Has learned to break a mind: a won duel leaves the loser's energy open to spend (spec 6.2). */
+  canBreak?: boolean;
+  /** Mind broken by a won duel: whose, and for how many of their turns. */
+  broken?: { by: string; turnsLeft: number };
+  /** For a non-AI defender: what they will stake when their mind is met (hidden). */
+  pendingCommit?: number;
 }
 
 /** What an AI mage has committed to do on its turn this round. */
@@ -175,7 +181,11 @@ export type CastEvent =
   | { type: 'surge'; ids: string[] }
   /** Life drawn from a living thing, and a source drawn to death. */
   | { type: 'draw'; id: string; amount: number; by: string }
-  | { type: 'wither'; id: string };
+  | { type: 'wither'; id: string }
+  /** A mind duel: who started it, whose mind was met, who won (null for a tie). */
+  | { type: 'duel'; by: string; target: string; winner: string | null }
+  /** A mind broken by a won duel. */
+  | { type: 'break'; id: string; by: string };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {
@@ -292,7 +302,7 @@ export interface CastParams {
   wardType?: WardType;
   /** The caster's own name for this spell (a signature spell, spec 4.8): shown in the log beside its words. */
   name?: string;
-  /** Pay from the life of this living thing instead of the body (spec 6). The source may die. */
+  /** Pay from the life of this living thing, or the energy of a mage whose mind is broken, instead of the body (spec 6). The source may die. */
   drawFrom?: string;
 }
 
@@ -304,6 +314,8 @@ export type Action =
   | { type: 'pass'; casterId: string }
   | { type: 'strike'; casterId: string; targetId: string }
   | { type: 'scry'; casterId: string; targetId: string; spend: number }
+  /** Meet another mind at close range, staking `commit` joules (spec 7.4). The turn's action. */
+  | { type: 'duel'; casterId: string; targetId: string; commit: number }
   | { type: 'move'; casterId: string; to: Vec2 }
   /** Run for the nearest edge and leave the field (enemies that have had enough). */
   | { type: 'flee'; casterId: string };

@@ -291,6 +291,18 @@ export const TUNING = {
     glowMaxDim: 0.75,
   },
 
+  /** Mind duels (spec 7.4) and broken minds (spec 6.2). */
+  duel: {
+    reach: 2.5, // m: a mind is met at arm's length
+    joulesPerStrength: 18_000, // J of commit per point of strength (the scry step, so Guard and stake share a scale)
+    wobble: 0.2, // hidden roll on an enemy's stake: ±20%
+    defaultEnemyShare: 0.12, // share of its spare energy an enemy stakes when its profile says nothing
+    breakTurns: 3, // the winner's turns a broken mind stays open
+    defaultCommit: 600_000, // J, the slider's starting stake
+    commitStep: 50_000,
+    debtPerPersonDraw: 3_000_000, // J of life debt every draw from a person adds (spec 6.2: heavily)
+  },
+
   /** Walking (fix pass). Free: distance per turn is the only limit. */
   movement: {
     reach: 3, // m from where the turn began

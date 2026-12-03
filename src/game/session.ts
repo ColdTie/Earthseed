@@ -48,10 +48,11 @@ export class GameSession {
     const base = opts.setup ?? opts.scenario?.setup ?? SAMPLE_ENCOUNTER;
     // The player knows the secret once the mentor has taught it (or in the lesson itself); the debt carries in.
     const knows = this.ledger.learned || !!opts.scenario?.lesson;
+    const breaks = this.ledger.breakLearned || !!opts.scenario?.teachesBreak;
     this.setup = {
       ...base,
       lifeDebt: (base.lifeDebt ?? 0) + this.ledger.debt,
-      casters: base.casters.map((c) => (c.id === this.playerId ? { ...c, canDraw: knows && c.canDraw !== false } : c)),
+      casters: base.casters.map((c) => (c.id === this.playerId ? { ...c, canDraw: knows && c.canDraw !== false, canBreak: breaks } : c)),
     };
     this.prefight = opts.prefight ?? opts.scenario?.prefight ?? SAMPLE_SCRIPT.prefight;
     this.registry = opts.registry ?? RUNE_REGISTRY;
@@ -141,6 +142,7 @@ export class GameSession {
     this.state = r.state;
     this.recordDraws();
     if (this.scenario?.lesson && this.state.result?.reason === 'goal') this.ledger.markLearned();
+    if (this.scenario?.teachesBreak && this.state.result?.winner === this.player.side) this.ledger.markBreakLearned();
     this.recordWin();
     this.emit();
     return { ok: true };
@@ -157,6 +159,11 @@ export class GameSession {
       if (e.type === 'draw' && e.by === this.playerId) this.ledger.addDraw(e.amount);
       if (e.type === 'wither') this.ledger.addDeath(TUNING.life.debtPerDeath);
     }
+  }
+
+  /** Meet another mind at close range, staking this much energy (spec 7.4). The turn's action. */
+  duel(targetId: string, commit: number) {
+    return this.act({ type: 'duel', casterId: this.playerId, targetId, commit });
   }
 
   /** Scry another mage. Costs energy, not the turn (once per turn). */

@@ -18,6 +18,7 @@ import { syncWorn } from './hazards';
 import { next } from './rng';
 import { canSee } from './world';
 import { bankOf, villagerRoute } from './goals';
+import { duelProblem } from './duel';
 
 const AI = TUNING.ai;
 
@@ -191,6 +192,7 @@ export function planMove(state: Encounter, casterId: string, registry: RuneRegis
 /** Whether a committed intent can still be carried out as planned. */
 export function intentStillValid(state: Encounter, action: Action, registry: RuneRegistry = RUNE_REGISTRY): boolean {
   if (action.type === 'pass' || action.type === 'flee') return true;
+  if (action.type === 'duel') return duelProblem(state, state.casters.find((c) => c.id === action.casterId)!, action.targetId) === null;
   if (action.type !== 'cast' && action.type !== 'release') return false;
   const me = state.casters.find((c) => c.id === action.casterId);
   if (!me) return false;

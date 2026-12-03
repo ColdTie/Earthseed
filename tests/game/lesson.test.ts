@@ -16,12 +16,13 @@ describe('the life ledger', () => {
   it('starts clean, adds draws and deaths, and comes back from storage', () => {
     const m = memory();
     const l = new LifeLedger(m);
-    expect(l.snapshot()).toEqual({ debt: 0, lives: 0, learned: false, firstDraw: false });
+    expect(l.snapshot()).toEqual({ debt: 0, lives: 0, learned: false, firstDraw: false, breakLearned: false });
     l.addDraw(1000);
     l.addDeath(500);
     l.markLearned();
     l.markFirstDraw();
-    expect(new LifeLedger(m).snapshot()).toEqual({ debt: 1500, lives: 1, learned: true, firstDraw: true });
+    l.markBreakLearned();
+    expect(new LifeLedger(m).snapshot()).toEqual({ debt: 1500, lives: 1, learned: true, firstDraw: true, breakLearned: true });
   });
   it('broken or blocked storage means a clean slate, never a crash', () => {
     const m = memory();

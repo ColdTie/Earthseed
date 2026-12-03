@@ -18,6 +18,8 @@ export interface EnemyProfile {
   flees: boolean;
   /** What it says when it sees the player draw life, the first time, the second, and after (spec 6). */
   confusion: readonly string[];
+  /** Share of its spare energy it stakes when its mind is met in a duel (spec 7.4). */
+  duelShare?: number;
 }
 
 export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
@@ -32,6 +34,7 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
       { type: 'elemental', share: 0.35 },
     ],
     flees: true,
+    duelShare: 0.15,
     confusion: [
       'stares at the withering green: "What did you just do?"',
       'backs a step away: "That is not any magic I know."',
@@ -46,6 +49,7 @@ export const ENEMY_PROFILES: Record<string, EnemyProfile> = {
     range: 'far',
     wards: [{ type: 'thrown', share: 0.9 }], // one plain rule with a findable hole
     flees: true,
+    duelShare: 0.1,
     confusion: [
       'gapes: "The grass... it went grey."',
       'whispers: "Lifesworn. You are one of them."',

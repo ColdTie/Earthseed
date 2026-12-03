@@ -20,6 +20,8 @@ export interface ScenarioDef {
   prefight: readonly { casterId: string; wardType: WardType; pool: number }[];
   /** The mentor's lesson: drawing life is allowed here before it is learned, and finishing it teaches it. */
   lesson?: boolean;
+  /** Breaking a mind (spec 6.2) is known here before it is learned, and winning teaches it. */
+  teachesBreak?: boolean;
   /** Story pages shown before the first round, and after the goal is met. */
   story?: readonly string[];
   epilogue?: readonly string[];
@@ -76,6 +78,11 @@ export const THE_DUEL: ScenarioDef = {
   rounds: 14,
   setup: { ...SAMPLE_ENCOUNTER, goal: DUEL, rounds: 14 },
   prefight: SAMPLE_SCRIPT.prefight,
+  teachesBreak: true,
+  story: [
+    'Hesper walks you to the bridge and stops at the near end.\n\n"When you are close enough to touch a mage, you are close enough to touch their mind. Meet it. Stake what you can spare: your stake and your Guard against theirs. The one who gives shows you their next move."',
+    '"And if you win, Wren, you can do what I never taught anyone. Break them. For a few breaths their store is yours to spend as if it were a pine."\n\nShe does not say the rest. The forest keeps that count too.',
+  ],
 };
 
 /** The quiet scene where the old mentor teaches the secret (spec 6.1): no enemies, two draws. */

@@ -36,6 +36,7 @@ export class Timeline {
       for (const w of c.wards) {
         chip.append(el('div', { class: `tl-rule${w.broken ? ' broken' : ''}`, title: w.broken ? `${WARDS[w.type].name}: broken` : `${WARDS[w.type].name}. The hole: ${WARDS[w.type].holes}.`, text: `“${WARDS[w.type].rule}”` }));
       }
+      if (c.broken && !c.knockedOut) chip.append(el('div', { class: 'tl-broken', title: `Mind broken by a duel: ${c.broken.turnsLeft} turns left.`, text: `mind broken · ${c.broken.turnsLeft}` }));
       if (c.side !== 'player' && !c.knockedOut) {
         const known = knownLayers(state, this.observerId, id);
         chip.append(this.intentRow(state, id, known.has('intent')));

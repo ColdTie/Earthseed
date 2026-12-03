@@ -10,10 +10,12 @@ export interface LifeRecord {
   learned: boolean;
   /** The first draw has been felt (the long dimming plays once). */
   firstDraw: boolean;
+  /** Breaking a mind is learned (spec 6.2). */
+  breakLearned: boolean;
 }
 
 const KEY = 'magic-engine.life.v1';
-const EMPTY: LifeRecord = { debt: 0, lives: 0, learned: false, firstDraw: false };
+const EMPTY: LifeRecord = { debt: 0, lives: 0, learned: false, firstDraw: false, breakLearned: false };
 
 /** The life debt, kept across encounters and adventures. Guarded like the sigil store: broken storage means a clean slate. */
 export class LifeLedger {
@@ -33,6 +35,7 @@ export class LifeLedger {
         lives: typeof p.lives === 'number' && p.lives >= 0 ? p.lives : 0,
         learned: p.learned === true,
         firstDraw: p.firstDraw === true,
+        breakLearned: p.breakLearned === true,
       };
     } catch {
       return { ...EMPTY };
@@ -76,6 +79,15 @@ export class LifeLedger {
 
   markLearned(): void {
     this.record.learned = true;
+    this.write();
+  }
+
+  get breakLearned(): boolean {
+    return this.record.breakLearned;
+  }
+
+  markBreakLearned(): void {
+    this.record.breakLearned = true;
     this.write();
   }
 

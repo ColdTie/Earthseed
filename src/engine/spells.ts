@@ -15,7 +15,7 @@ import { distanceToSegment, unit } from './geometry';
 import { addCloud, extinguish, gustClouds, ignite, isWaterWall, setWind, standingOn, steamFrom, steerFire, surge, updateHotPlate, warmClouds } from './world';
 import { isOffTile } from './knockout';
 import { canSee } from './world';
-import { drawLife, drawProblem } from './life';
+import { drawLife, drawMind, drawProblem } from './life';
 
 export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[] } | { ok: false; error: string };
 
@@ -43,6 +43,7 @@ export function castSpell(
   const price = priceSpell(state, caster, spell, bound.targets, params);
   const label = spellLabel(spell);
   const source = params.drawFrom ? state.objects.find((o) => o.id === params.drawFrom) : undefined;
+  const mind = params.drawFrom ? state.casters.find((c) => c.id === params.drawFrom) : undefined;
   if (params.drawFrom) {
     const problem = drawProblem(state, caster, params.drawFrom);
     if (problem) return { ok: false, error: problem };
@@ -59,6 +60,7 @@ export function castSpell(
   log(state, caster.id, `${caster.name} casts ${called} for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
   let drawn = 0;
   if (source) drawn = drawLife(state, caster, source, due).drawn;
+  else if (mind) drawn = drawMind(state, caster, mind, due).drawn;
   spend(caster, due - drawn);
   if (price.spread && price.spread.turns > 1) {
     caster.installments.push({

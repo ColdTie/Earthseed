@@ -5,6 +5,7 @@ import { vael } from '../engine/log';
 import type { CastPreview } from '../engine/preview';
 import { targetCandidates, type Candidates } from '../engine/targeting';
 import { lifeSources } from '../engine/life';
+import { brokenMinds } from '../engine/duel';
 import { LifeVeil } from './lifeVeil';
 import { StoryScene } from './storyScene';
 import { campaignOrder } from '../data/campaign';
@@ -165,7 +166,7 @@ export class Hud {
     const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0 || this.cands.groundAim);
     return {
       active,
-      sources: this.builder.isEmpty ? [] : this.sources().map((o) => o.id),
+      sources: this.builder.isEmpty ? [] : this.sourceIds(),
       drawFrom: this.drawFrom,
       targets: this.cands.targets.map((c) => c.id),
       aims: this.cands.aims,
@@ -195,17 +196,28 @@ export class Hud {
     return me.canDraw && this.session.isPlayersTurn ? lifeSources(this.session.state, me) : [];
   }
 
-  /** Choose what pays for the spell: null for the body, or a living thing beside the player. */
+  /** Mages whose broken minds the player may pay from (spec 6.2). */
+  private minds() {
+    return this.session.isPlayersTurn ? brokenMinds(this.session.state, this.session.player) : [];
+  }
+
+  /** Everything that could pay besides the body: living things and broken minds. */
+  private sourceIds(): string[] {
+    return [...this.sources().map((o) => o.id), ...this.minds().map((c) => c.id)];
+  }
+
+  /** Choose what pays for the spell: null for the body, a living thing beside the player, or a broken mind. */
   payFrom(sourceId: string | null): void {
-    this.drawFrom = sourceId && this.sources().some((o) => o.id === sourceId) ? sourceId : null;
+    this.drawFrom = sourceId && this.sourceIds().includes(sourceId) ? sourceId : null;
     this.refresh();
   }
 
   private renderPay(): void {
     const sources = this.sources();
-    if (this.drawFrom && !sources.some((o) => o.id === this.drawFrom)) this.drawFrom = null;
+    const minds = this.minds();
+    if (this.drawFrom && !this.sourceIds().includes(this.drawFrom)) this.drawFrom = null;
     clear(this.payRow);
-    const show = sources.length > 0 && !this.builder.isEmpty;
+    const show = (sources.length > 0 || minds.length > 0) && !this.builder.isEmpty;
     this.payRow.classList.toggle('hidden', !show);
     if (!show) return;
     this.payRow.append(el('span', { class: 'pay-label', text: 'pay from' }));
@@ -215,6 +227,11 @@ export class Hud {
     for (const o of sources) {
       const chip = el('button', { class: `pay-chip life${this.drawFrom === o.id ? ' on' : ''}`, type: 'button', 'data-source': o.id, title: 'Draw its life to pay. It may not survive.', text: `the ${o.name ?? o.id} · ${vael(o.life!.energy)}` });
       chip.addEventListener('click', () => this.payFrom(this.drawFrom === o.id ? null : o.id));
+      this.payRow.append(chip);
+    }
+    for (const c of minds) {
+      const chip = el('button', { class: `pay-chip mind${this.drawFrom === c.id ? ' on' : ''}`, type: 'button', 'data-source': c.id, title: `${c.name}'s mind is broken: their energy pays. Drained to nothing, they collapse.`, text: `${c.name}'s mind · ${vael(c.energy)} · ${c.broken!.turnsLeft} turns` });
+      chip.addEventListener('click', () => this.payFrom(this.drawFrom === c.id ? null : c.id));
       this.payRow.append(chip);
     }
   }
@@ -454,6 +471,9 @@ export class Hud {
       if (p.draw) {
         const who = name(p.draw.id);
         const c = p.draw.deathChance;
+        if (this.session.state.casters.some((m) => m.id === p.draw!.id)) {
+          return c >= 0.5 ? `${who}'s mind pays · they will likely collapse!` : c >= 0.15 ? `${who}'s mind pays · they may collapse` : `${who}'s mind pays · they should stand`;
+        }
         return c >= 0.5 ? `the ${who} pays · it will likely wither!` : c >= 0.15 ? `the ${who} pays · it may wither` : `the ${who} pays · it should live`;
       }
       if (p.ignites.length === 1) return `the ${name(p.ignites[0]!)} catches fire`;

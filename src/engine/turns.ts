@@ -5,6 +5,7 @@ import { applyRegen, maxEnergyFor, spend } from './energy';
 import { tickRebound, updateRebound } from './passives';
 import { roll, seedRng } from './rng';
 import { applyLifeDebt } from './life';
+import { duelProblem, mindDuel, tickBreaks } from './duel';
 import { castSpell, releaseSustained, strike } from './spells';
 import { wardBudget, wardSetupCost } from './wards';
 import { checkKnockouts, dropEverything, encounterResult, energyShare } from './knockout';
@@ -61,6 +62,8 @@ export interface CasterSetup {
   profile?: string;
   sword?: boolean;
   canDraw?: boolean;
+  /** Has learned to break minds (spec 6.2). */
+  canBreak?: boolean;
 }
 
 export interface EncounterSetup {
@@ -100,6 +103,7 @@ export function createCaster(setup: CasterSetup): Caster {
     ...(setup.profile ? { profile: setup.profile } : {}),
     ...(setup.sword ? { sword: true } : {}),
     ...(setup.canDraw ? { canDraw: true } : {}),
+    ...(setup.canBreak ? { canBreak: true } : {}),
   };
 }
 
@@ -205,6 +209,21 @@ function stepInner(input: Encounter, state: Encounter, action: Action, registry:
       scry(state, actor, action.targetId, action.spend);
       // Scrying does not end the turn, but it can still exhaust the scryer.
       settle(state);
+      return { ok: true, state };
+    }
+    case 'duel': {
+      if (state.phase !== 'combat') return { ok: false, error: 'Combat has not begun.' };
+      const actor = currentActor(state);
+      if (!actor || actor.id !== action.casterId) return { ok: false, error: `It is not ${action.casterId}'s turn.` };
+      const err = duelProblem(state, actor, action.targetId);
+      if (err) return { ok: false, error: err };
+      if (!(action.commit > 0)) return { ok: false, error: 'A duel needs a stake.' };
+      const target = state.casters.find((c) => c.id === action.targetId)!;
+      mindDuel(state, actor, target, action.commit);
+      state.lastActions[actor.id] = action;
+      forgetIntent(state, actor.id);
+      settle(state);
+      if (state.phase === 'combat') advance(state);
       return { ok: true, state };
     }
     case 'flee': {
@@ -377,6 +396,7 @@ function startTurnOrSkip(state: Encounter): void {
 function beginTurn(state: Encounter, c: Caster): void {
   state.turnStart = { casterId: c.id, position: { ...c.position } };
   tickRebound(c);
+  tickBreaks(state, c.id);
   applyRegen(c);
   for (const s of c.sustained) {
     spend(c, s.upkeep);

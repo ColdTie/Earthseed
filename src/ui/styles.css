@@ -311,6 +311,11 @@
 .pay-chip.life { border-color: rgba(124, 194, 106, 0.7); }
 .pay-chip.on { background: rgba(226, 163, 58, 0.18); border-color: var(--energy-deep); }
 .pay-chip.life.on { background: rgba(124, 194, 106, 0.22); border-color: #5f9f4f; }
+.pay-chip.mind { border-color: rgba(126, 87, 194, 0.6); }
+.pay-chip.mind.on { background: rgba(126, 87, 194, 0.18); border-color: var(--modifier); }
+.tl-broken { font-size: 10.5px; color: var(--modifier); font-style: italic; }
+.scry-card.duel .scry-card-title { color: var(--modifier); }
+.duel-input { accent-color: var(--modifier); }
 .life-veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, rgba(20, 14, 10, 0.55) 0%, rgba(20, 14, 10, 0.92) 100%); }
 .life-veil.first { animation: life-dim 3.6s ease-in-out forwards; }
 .life-veil.death { animation: life-dim-short 1.5s ease-in-out forwards; }

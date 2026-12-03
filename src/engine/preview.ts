@@ -6,7 +6,7 @@ import { castSpell } from './spells';
 import { isDrained } from './energy';
 import { updateRebound } from './passives';
 import { knockoutReason } from './knockout';
-import { deathChance } from './life';
+import { deathChance, mindDeathChance } from './life';
 
 export type CastPreview =
   | {
@@ -113,7 +113,12 @@ export function previewCast(
   const holds = res.events.filter((e) => e.type === 'hold').map((e) => e.id);
   const drawEvent = res.events.find((e) => e.type === 'draw');
   const drawSource = drawEvent && state.objects.find((o) => o.id === drawEvent.id);
-  const draw = drawEvent && drawSource ? { id: drawEvent.id, amount: drawEvent.amount, deathChance: deathChance(drawSource, drawEvent.amount) } : null;
+  const drawMindSource = drawEvent && state.casters.find((c) => c.id === drawEvent.id);
+  const draw = drawEvent && drawSource
+    ? { id: drawEvent.id, amount: drawEvent.amount, deathChance: deathChance(drawSource, drawEvent.amount) }
+    : drawEvent && drawMindSource
+      ? { id: drawEvent.id, amount: drawEvent.amount, deathChance: mindDeathChance(drawMindSource, drawEvent.amount) }
+      : null;
   const clouds = res.events.flatMap((e) => (e.type === 'cloud' ? [{ id: e.id, kind: e.kind }] : []));
   const wind = res.events.some((e) => e.type === 'gust');
   return {
