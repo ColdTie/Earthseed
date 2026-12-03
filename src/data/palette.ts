@@ -42,6 +42,7 @@ export const PALETTE = {
 
   glow: '#ffc96b',
   danger: '#d2452c',
+  fuelFlow: '#ef7a2a', // heat drawn out of a fire
   flame: '#ff7417',
   flameCore: '#ffae3d',
   ice: '#dceff5',

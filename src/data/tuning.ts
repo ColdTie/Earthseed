@@ -233,6 +233,12 @@ export const TUNING = {
     narrowWaste: 0.8, // a narrow spell wastes less (× the waste)
   },
 
+  /** `fuel`: pay for a spell with a fire's heat instead of your body. */
+  fuel: {
+    drawEfficiency: 0.5, // usable energy per joule of heat drawn out of the flames
+    floorTemp: 20, // °C: heat can't be drawn below this
+  },
+
   /** The world reacting by itself: fire, clouds, falling things (new direction). */
   reactions: {
     // Fire.

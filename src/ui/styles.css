@@ -132,10 +132,10 @@
 
 /* Power slider */
 .circle-wrap { position: relative; }
-.power { position: absolute; left: 50%; top: -46px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 999px; padding: 4px 12px; white-space: nowrap; pointer-events: auto; }
+.power { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; white-space: nowrap; pointer-events: auto; }
 .power-label { font-size: 12px; color: var(--muted); }
-.power-input { width: 150px; accent-color: var(--energy-deep); }
-.power-readout { display: flex; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; min-width: 128px; }
+.power-input { flex: 1; min-width: 80px; accent-color: var(--energy-deep); }
+.power-readout { display: flex; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .power-value { color: var(--ink); }
 .power-cost { color: var(--energy-deep); }
 .center-sub.hint { fill: var(--target); font-style: italic; }
@@ -156,7 +156,7 @@
   .bottom { grid-template-columns: 1fr 1fr; grid-template-areas: 'energy sigils' 'circle circle'; gap: 6px; left: 8px; right: 8px; bottom: 6px; }
   .panel { padding: 7px 9px; border-radius: 10px; }
   .energy-box { grid-area: energy; width: auto; }
-  .sigil-box { grid-area: sigils; width: auto; align-self: stretch; }
+  .sigil-box { width: auto; align-self: stretch; }
   .energy-name { font-size: 13px; margin-bottom: 4px; }
   .bar-track { height: 12px; }
   .energy-row { font-size: 11px; }
@@ -180,8 +180,12 @@
   .feed-line { font-size: 11.5px; }
   .feed-line:not(:last-child) { display: none; }
   .held-chip { font-size: 11px; }
-  .power { position: fixed; top: auto; bottom: 360px; padding: 3px 9px; gap: 6px; }
-  .power-input { width: 96px; }
+  .power { gap: 6px; margin-top: 4px; }
+  .right-col { grid-area: sigils; }
+  .cast-guide { padding: 7px 9px; }
+  .guide-steps { display: none; }
+  .guide-prompt { font-size: 13px; }
+  .guide-line { font-size: 11.5px; }
   .power-readout { min-width: 0; font-size: 12px; }
   .power-label { display: none; }
 }
@@ -289,3 +293,30 @@
   .sc-title { font-size: 12px; }
   .sc-goal { display: none; }
 }
+
+/* Cast guide: what to click next, the steps, power, what will happen */
+.right-col { justify-self: end; display: flex; flex-direction: column; gap: 10px; width: min(300px, 100%); }
+.right-col .sigil-box { width: auto; }
+.cast-guide { border-color: rgba(217, 154, 43, 0.45); }
+.guide-prompt { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.cast-guide[data-step='what'] .guide-prompt { color: var(--target); }
+.cast-guide[data-step='where'] .guide-prompt { color: var(--energy-deep); }
+.cast-guide[data-step='ready'] .guide-prompt { color: var(--good); }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.guide-step { display: grid; grid-template-columns: 14px auto 1fr; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.guide-step.done { color: var(--ink); }
+.guide-step.now { color: var(--ink); font-weight: 600; }
+.guide-step.optional { font-style: italic; }
+.guide-mark { text-align: center; }
+.guide-step.done .guide-mark { color: var(--good); }
+.guide-step.now .guide-mark { color: var(--energy-deep); }
+.guide-value { text-align: right; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-outcome { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.guide-outcome:empty { display: none; }
+.guide-if { font-size: 11.5px; color: var(--muted); font-style: italic; }
+.guide-line { font-size: 12.5px; }
+.guide-line.good { color: var(--good); }
+.guide-line.bad { color: var(--warn); }
+.guide-cast { font: inherit; font-size: 13px; margin-top: 8px; width: 100%; padding: 6px; border-radius: 8px; border: 1px solid var(--energy-deep); background: var(--energy); color: #3a2a12; cursor: pointer; }
+.guide-cast:disabled { opacity: 0.4; cursor: default; background: transparent; }
+.spell-tip { max-width: 260px; white-space: normal; }

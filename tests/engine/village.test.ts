@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from '../../src/data/tuning';
 import { MATERIALS } from '../../src/data/materials';
+import { RUNES, type VerbRune } from '../../src/data/runes';
 import { BURNING_VILLAGE } from '../../src/data/scenarios/burningVillage';
 import {
   addCloud, blowClouds, canSee, checkKnockouts, checkVillagers, createEncounter, crossings, currentActor, douse,
   extinguish, fanFlames, feedSmoke, flare, goalResult, ignite, inRiver, moveVillagers, onRiverIce, previewCast,
-  spreadFire, step, tickClouds, villagerRoute, type Action, type Encounter, type WorldObject,
+  spreadFire, step, targetCandidates, tickClouds, villagerRoute, type Action, type Encounter, type WorldObject,
 } from '../../src/engine';
 import { dropObject } from '../../src/engine/spells';
+import { fireEnergy } from '../../src/engine/fuel';
 
 const R = TUNING.reactions;
 const V = TUNING.village;
@@ -348,5 +350,103 @@ describe('the scenario', () => {
     expect(s.villagers).toHaveLength(3);
     expect(s.goal).toMatchObject({ needed: V.needed, rounds: V.rounds });
     expect(R.sprayTemp).toBeLessThan(R.scaldTemp);
+  });
+});
+
+describe('throwing a thing at a spot', () => {
+  const onBridge = { x: 0.3, y: 0 };
+  it('river water thrown onto the burning bridge puts it out and flows home', () => {
+    let s = bare();
+    ignite(s, obj(s, 'bridge'), 'wild');
+    const home = { ...obj(s, 'river-4').position };
+    const pv = previewCast(s, 'player', ['push', 'water'], { power: 0.5, targetIds: ['river-4'], at: onBridge });
+    expect(pv.ok && pv.landings).toEqual([{ id: 'river-4', from: home, to: onBridge, short: false }]);
+    expect(pv.ok && pv.extinguishes).toContain('bridge');
+    s = cast(s, ['push', 'water'], { power: 0.5, targetIds: ['river-4'], at: onBridge });
+    expect(obj(s, 'bridge').burning).toBe(0);
+    expect(obj(s, 'river-4').position).toEqual(home);
+    expect(s.log.some((l) => l.text.includes('splashes down on the wooden bridge and puts out the fire on the wooden bridge'))).toBe(true);
+  });
+  it('without the speed to reach, it falls short (v²/g)', () => {
+    const s = bare();
+    const pv = previewCast(s, 'player', ['push', 'stone'], { power: 0, targetIds: ['rock-1'], at: { x: 8, y: -1 } });
+    if (!pv.ok) throw new Error(pv.error);
+    const land = pv.landings[0]!;
+    expect(land.short).toBe(true);
+    const push = RUNES.find((r) => r.id === 'push') as VerbRune;
+    const speed = push.power.min; // push at power 0
+    expect(Math.hypot(land.to.x - land.from.x, land.to.y - land.from.y)).toBeCloseTo((speed * speed) / TUNING.physics.gravity);
+  });
+  it('a stone thrown at a spot lands there, but never inside a mage', () => {
+    let s = bare();
+    s = cast(s, ['push', 'stone'], { power: 0.6, targetIds: ['rock-1'], at: { x: -2, y: -3 } });
+    expect(obj(s, 'rock-1').position).toEqual({ x: -2, y: -3 });
+    let t = bare();
+    const wild = mage(t, 'wild').position;
+    t = cast(t, ['push', 'stone'], { power: 0.6, targetIds: ['rock-2'], at: { ...wild } });
+    const rock = obj(t, 'rock-2');
+    expect(Math.hypot(rock.position.x - wild.x, rock.position.y - wild.y)).toBeGreaterThan(TUNING.movement.bodyRadius - 1e-9);
+  });
+  it('a pushed thing now asks where it goes', () => {
+    const s = bare();
+    expect(targetCandidates(s, 'player', ['push', 'water']).wantsSpot).toBe(true);
+    expect(targetCandidates(s, 'player', ['push']).targets.some((t) => t.id.startsWith('grass-'))).toBe(false);
+  });
+});
+
+describe('fuel: a fire pays', () => {
+  const onBridge = { x: 0.3, y: 0 };
+  const burningBridge = () => {
+    const s = bare();
+    ignite(s, obj(s, 'bridge'), 'wild');
+    return s;
+  };
+  it('the burning bridge pays to throw the river onto itself', () => {
+    const s = burningBridge();
+    const runes = ['push', 'water', 'fuel'];
+    const pv = previewCast(s, 'player', runes, { power: 0.5, targetIds: ['river-4'], at: onBridge });
+    if (!pv.ok) throw new Error(pv.error);
+    expect(pv.fuel?.id).toBe('bridge');
+    expect(pv.fuel!.amount).toBeCloseTo(pv.price.total);
+    expect(pv.payNow).toBeCloseTo(0);
+    expect(pv.energyAfter).toBeCloseTo(pv.energyBefore);
+    expect(pv.extinguishes).toContain('bridge');
+    const after = cast(s, runes, { power: 0.5, targetIds: ['river-4'], at: onBridge });
+    expect(mage(after, 'player').energy).toBeCloseTo(mage(s, 'player').energy);
+    expect(obj(after, 'bridge').burning).toBe(0);
+  });
+  it('the fire cools by the heat drawn, and the caster pays what it cannot', () => {
+    const s = burningBridge();
+    const heat = fireEnergy(obj(s, 'bridge'));
+    expect(heat).toBeGreaterThan(0);
+    const pv = previewCast(s, 'player', ['cool', 'water', 'fuel'], { power: 0.2, targetIds: ['river-4'] });
+    if (!pv.ok) throw new Error(pv.error);
+    expect(pv.price.total).toBeGreaterThan(heat);
+    expect(pv.fuel!.amount).toBeCloseTo(heat);
+    expect(pv.payNow).toBeCloseTo(pv.price.total - heat);
+    // Drawing all its heat puts the fire out.
+    expect(pv.extinguishes).toContain('bridge');
+  });
+  it('a fire that is not burning gives nothing; with no fire in reach the spell fails', () => {
+    const s = bare();
+    expect(fireEnergy(obj(s, 'bridge'))).toBe(0);
+    const pv = previewCast(s, 'player', ['push', 'water', 'fuel'], { power: 0.5, targetIds: ['river-4'], at: onBridge });
+    expect(pv.ok).toBe(false);
+  });
+  it('fuel and slowly cannot be combined', () => {
+    const pv = previewCast(burningBridge(), 'player', ['push', 'water', 'slowly', 'fuel'], { power: 0.5, targetIds: ['river-4'], at: onBridge });
+    expect(pv.ok).toBe(false);
+  });
+  it('a fire-paid spell triggers no Quick Recovery', () => {
+    const pv = previewCast(burningBridge(), 'player', ['push', 'water', 'fuel'], { power: 1, targetIds: ['river-4'], at: onBridge });
+    expect(pv.ok && pv.refund).toBe(0);
+  });
+  it('the source can be named; the fire must be in reach', () => {
+    const s = burningBridge();
+    ignite(s, obj(s, 'log-1'), 'wild');
+    const pv = previewCast(s, 'player', ['push', 'water', 'fuel'], { power: 0.5, targetIds: ['river-4'], at: onBridge, sourceId: 'log-1' });
+    expect(pv.ok && pv.fuel?.id).toBe('log-1');
+    const far = previewCast(s, 'player', ['push', 'water', 'fuel'], { power: 0.5, targetIds: ['river-4'], at: onBridge, sourceId: 'tree-2' });
+    expect(far.ok).toBe(false);
   });
 });

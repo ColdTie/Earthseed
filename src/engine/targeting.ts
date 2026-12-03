@@ -20,7 +20,7 @@ export interface Candidates {
   aims: string[];
   /** An untargeted air push must be aimed before it can be cast. */
   needsAim: boolean;
-  /** The spell is aimed at a spot on the ground (the `air` target, or a gust with no mage to aim at). */
+  /** The spell can be aimed at a spot on the ground (the `air` target, a gust, where to hold a lift or throw a thing). */
   wantsSpot: boolean;
 }
 
@@ -51,12 +51,15 @@ export function targetCandidates(
   const inRange = (p: { x: number; y: number }) => distance(caster.position, p) <= range;
   const seen = (p: { x: number; y: number }, id: string) => canSee(state, caster.position, p, id);
   const targets: TargetCandidate[] = [];
+  // Pushing or lifting: dry grass is not worth glowing for until you name it.
+  const physicalOnly = verbs.every((v) => v.costModel === 'kinetic' || v.costModel === 'lift');
   for (const rune of targetRunes) {
     if (isAirRune(rune)) continue; // the air is picked as a spot, not a thing
     const asFire = isFireRune(rune);
     // Before a target rune is chosen, a burning thing glows as its own kind; pick "fire" to act on the flames.
     if (asFire && !chosen) continue;
     for (const o of state.objects) {
+      if (physicalOnly && !chosen && o.kind === 'grass') continue;
       if (matchesRune(rune, o) && canAffect(o, casterId, verbs, asFire) && inRange(o.position) && seen(o.position, o.id) && !targets.some((t) => t.id === o.id)) {
         targets.push({ id: o.id, kind: 'object', runeId: rune.id });
       }
@@ -74,7 +77,8 @@ export function targetCandidates(
   const aims = throws || airPush || lifts || (!!chosen && isAirRune(chosen) && throws)
     ? state.casters.filter((c) => c.side !== caster.side && c.knockedOut === null && seen(c.position, c.id)).map((c) => c.id)
     : [];
-  const wantsSpot = (!!chosen && isAirRune(chosen)) || airPush || lifts;
+  const thrown = !!chosen && !isAirRune(chosen) && !isFireRune(chosen) && throws;
+  const wantsSpot = (!!chosen && isAirRune(chosen)) || airPush || lifts || thrown;
   // An air push only exists while no target rune is chosen and no target is clicked.
   return { targets, aims, needsAim: (airPush && verbs.every((v) => v.targets !== 'required')) || (!!chosen && isAirRune(chosen)), wantsSpot };
 }

@@ -97,3 +97,7 @@ See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the 
 - The old duel (`SAMPLE_ENCOUNTER`) still runs in joules at its old scale. Each scenario sets its own `maxEnergy`.
 - The fire start corners are near the tile edge. Consider moving them into view.
 - Villagers are tiny on screen. They may need a marker or a name tag.
+- `fuel` (modifier): a burning thing in reach pays for the spell from its heat (`TUNING.fuel`), cooling as it pays and going out below its ignition point. Can't combine with `slowly`. Draws nothing from the caster's body, so no Quick Recovery.
+- Thrown things can be aimed at any spot (`at`), not just a mage. They reach v²/g and fall short otherwise. Thrown water douses fire where it lands, then flows home.
+- Casting is now a guided flow: verb → what → where → cast. The guide panel and the mouse tooltip preview the outcome for the spot under the mouse.
+- Still open from the playtest: villagers stuck at "the river" on the ice route, lift aimed at a mage losing its aim, villagers stacking on one spot, and status text saying "walking" while stopped.

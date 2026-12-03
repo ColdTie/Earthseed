@@ -22,6 +22,7 @@ export class Ghost {
   private readonly ghostMat = new THREE.MeshBasicMaterial({ color: PALETTE.verb, transparent: true, opacity: 0.35, depthWrite: false });
   private readonly amber = new THREE.Color(PALETTE.verb);
   private readonly red = new THREE.Color(PALETTE.danger);
+  private readonly fire = new THREE.Color(PALETTE.fuelFlow);
 
   constructor(private readonly arena: ArenaDef, private readonly terrain: Terrain, private readonly view: ArenaView) {
     this.dots = new THREE.InstancedMesh(
@@ -60,18 +61,21 @@ export class Ghost {
     c.visible = true;
   }
 
-  update(preview: CastPreview | null, state: Encounter, casterId: string, aimAt: string | null): void {
+  update(preview: CastPreview | null, state: Encounter, casterId: string): void {
     for (const c of this.copies) c.visible = false;
     this.marker.visible = false;
+    (this.marker.material as THREE.MeshBasicMaterial).color.copy(this.amber);
     this.dots.count = 0;
     if (!preview || !preview.ok) return;
 
-    const paths: { pts: Vec3[]; danger: boolean }[] = [];
+    const paths: { pts: Vec3[]; danger: boolean; fire?: boolean }[] = [];
+    const landed = new Set(preview.landings.map((l) => l.id));
     let copy = 0;
     const out = new Set(preview.knockouts.filter((k) => k.reason === 'offTile').map((k) => k.id));
     const caster = state.casters.find((c) => c.id === casterId);
 
     for (const m of preview.moves) {
+      if (landed.has(m.id)) continue;
       const from = { x: m.from.x, y: this.ground(m.from), z: m.from.y };
       const to = { x: m.to.x, y: this.ground(m.to), z: m.to.y };
       const mage = this.view.mages.get(m.id);
@@ -93,11 +97,28 @@ export class Ghost {
       } else {
         const fling = preview.flings.find((f) => f.id === m.id);
         const speed = fling?.speed ?? 15;
-        const victim = aimAt ? this.view.mages.get(aimAt) : null;
-        const end = victim ? { ...to, y: to.y + 0.9 } : to;
-        paths.push({ pts: throwArc({ ...from, y: from.y + 0.3 }, end, speed), danger: false });
+        paths.push({ pts: throwArc({ ...from, y: from.y + 0.3 }, to, speed), danger: false });
         this.marker.position.set(to.x, to.y + 0.05, to.z);
         this.marker.visible = true;
+      }
+    }
+    // Thrown things: an arc to where they come down, and a ring there (red if it falls short).
+    for (const l of preview.landings) {
+      const from = { x: l.from.x, y: this.ground(l.from) + 0.3, z: l.from.y };
+      const to = { x: l.to.x, y: this.ground(l.to) + 0.05, z: l.to.y };
+      const d = Math.hypot(l.to.x - l.from.x, l.to.y - l.from.y);
+      paths.push({ pts: throwArc(from, to, Math.sqrt(TUNING.physics.gravity * Math.max(d, 1))), danger: l.short });
+      this.marker.position.set(to.x, to.y, to.z);
+      (this.marker.material as THREE.MeshBasicMaterial).color.copy(l.short ? this.red : this.amber);
+      this.marker.visible = true;
+    }
+    // Fuel: heat flowing from the fire to the caster.
+    if (preview.fuel && caster) {
+      const src = state.objects.find((o) => o.id === preview.fuel!.id);
+      if (src) {
+        const a = { x: src.position.x, y: this.ground(src.position) + 0.8, z: src.position.y };
+        const b = { x: caster.position.x, y: this.ground(caster.position) + 1.2, z: caster.position.y };
+        paths.push({ pts: throwArc(a, b, 4), danger: false, fire: true });
       }
     }
     for (const f of preview.flings) {
@@ -125,7 +146,7 @@ export class Ghost {
     const m = new THREE.Matrix4();
     let n = 0;
     for (const p of paths) {
-      const color = p.danger ? this.red : this.amber;
+      const color = p.fire ? this.fire : p.danger ? this.red : this.amber;
       for (let i = 0; i < p.pts.length - 1 && n < MAX_DOTS; i++) {
         const a = p.pts[i]!;
         const b = p.pts[i + 1]!;

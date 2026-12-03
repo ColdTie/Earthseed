@@ -7,15 +7,17 @@ import { aimPoint, areaScale, bindTargets, boundId, isFireRune, type Bound } fro
 import { findPosition, powerValue, priceSpell, toppleCost, verbPhysics, type SpellPrice } from './cost';
 import { addCloud, blowClouds, canSee, clearClouds } from './clouds';
 import { douse, extinguish, fanFlames, flare, ignite, isBurning } from './fire';
+import { drawFuel, fuelSource } from './fuel';
 import { gain, spend } from './energy';
 import { quickRecoveryRefund } from './passives';
 import { kineticCost, liftCost, phaseAt, slideDistance, thermalCost } from './physics';
 import { resolveHit, resolveWards } from './wards';
 import { article, vael, log, newId } from './log';
-import { addHarm, beginEvents, hasEvents, inRiver, isFrozen, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
+import { addHarm, beginEvents, bridgeIntact, hasEvents, inRiver, onBridge, isFrozen, objectName, peekEvents, recordEvent, riverPlunge, standingOnIce, syncWorn, takeEvents, type CastEvent } from './hazards';
 import { distanceToSegment, unit } from './geometry';
 
-export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[] } | { ok: false; error: string };
+/** `bodyPaid`: what the caster paid now (less than the price when a fire paid part). */
+export type CastResult = { ok: true; price: SpellPrice; refund: number; events: CastEvent[]; bodyPaid: number } | { ok: false; error: string };
 
 /**
  * Cast a spell for `caster`, mutating `state`. Overcasting is allowed:
@@ -41,8 +43,23 @@ export function castSpell(
   const price = priceSpell(state, caster, spell, bound.targets, params);
   const label = spellLabel(spell);
 
+  // `fuel`: a fire pays first, the caster the rest.
+  const fueled = spell.modifiers.some((m) => m.effect === 'fuel');
+  const source = fueled ? fuelSource(state, caster, params, bound.targets) : null;
+  if (fueled && price.spread) return { ok: false, error: 'A fire pays at once: "fuel" and "slowly" cannot be combined.' };
+  if (fueled && !source) return { ok: false, error: 'No fire in reach to draw from.' };
+
+  const own = !hasEvents(state);
+  if (own) beginEvents(state);
+  const mark = peekEvents(state).length;
+
   // Pay: in full, or the first instalment for `slowly`.
-  if (price.spread) {
+  let bodyPaid = price.total;
+  if (source) {
+    log(state, caster.id, `${caster.name} casts "${label}" for ${vael(price.total)}.`);
+    bodyPaid = price.total - drawFuel(state, caster, source, price.total);
+    spend(caster, bodyPaid);
+  } else if (price.spread) {
     spend(caster, price.spread.perTurn);
     if (price.spread.turns > 1) {
       caster.installments.push({
@@ -55,23 +72,20 @@ export function castSpell(
   } else {
     spend(caster, price.total);
   }
-  log(state, caster.id, `${caster.name} casts "${label}" for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
+  if (!source) log(state, caster.id, `${caster.name} casts "${label}" for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
 
-  // Quick Recovery looks at the full cost at cast time.
+  // Quick Recovery looks at what the body paid at cast time.
   let refund = 0;
-  if (caster.energy > 0) {
-    refund = gain(caster, quickRecoveryRefund(caster, price.total));
+  if (caster.energy > 0 && bodyPaid > 0) {
+    refund = gain(caster, quickRecoveryRefund(caster, bodyPaid));
     if (refund > 0) log(state, caster.id, `Quick Recovery returns ${vael(refund)}.`);
   }
 
-  const own = !hasEvents(state);
-  if (own) beginEvents(state);
-  const mark = peekEvents(state).length;
   applyEffects(state, caster, spell, bound.targets, params, price, label);
   syncWorn(state);
   const events = peekEvents(state).slice(mark);
   if (own) takeEvents(state);
-  return { ok: true, price, refund, events };
+  return { ok: true, price, refund, events, bodyPaid };
 }
 
 function checkParams(state: Encounter, caster: Caster, spell: ParsedSpell, params: CastParams): string | null {
@@ -87,6 +101,7 @@ function checkParams(state: Encounter, caster: Caster, spell: ParsedSpell, param
     const p = findPosition(state, params.aimAt);
     if (p && !canSee(state, caster.position, p, params.aimAt)) return "You can't see where you're aiming: it is hidden in a cloud.";
   }
+  if (params.at && !canSee(state, caster.position, params.at)) return "You can't see that spot: it is hidden in a cloud.";
   return null;
 }
 
@@ -152,14 +167,19 @@ function onObject(state: Encounter, caster: Caster, verb: VerbRune, target: Boun
       o.height = 0;
       o.heldBy = null;
       const victim = params.aimAt ? state.casters.find((c) => c.id === params.aimAt) : undefined;
+      const from = { ...o.position };
       if (victim) {
         o.position = landBeside(o, victim.position);
+        const landed = { ...o.position };
         const through = hit(state, caster, victim, 'object', kineticCost(o.mass, value), `The ${name}`);
         if (o.kind === 'water') {
           if (through > 0) soak(state, victim);
           douse(state, victim.position, TUNING.reactions.splashRadius * 0.5);
         }
+        recordEvent(state, { type: 'land', id: o.id, from, to: landed, short: false });
         if (o.home) o.position = { ...o.home };
+      } else if (params.at) {
+        throwTo(state, caster, o, params.at, value);
       } else {
         o.speed = value;
         log(state, caster.id, `The ${name} is flung at ${value.toFixed(0)} m/s.`);
@@ -316,6 +336,50 @@ function gust(state: Encounter, caster: Caster, at: Vec2, speed: number, scale: 
     const through = hit(state, caster, victim, 'air', airEnergy * TUNING.physics.airCoupling, 'a wall of air', false);
     shove(state, victim, caster.position, through, caster);
   }
+}
+
+/**
+ * Throw a thing at a spot. It flies as far as its speed carries it (best angle: v²/g)
+ * and comes down there. Water splashes: it soaks whoever is close and puts out fires;
+ * river water flows back home. Anything else lands, beside a mage rather than inside one.
+ */
+function throwTo(state: Encounter, caster: Caster, o: Encounter['objects'][number], at: Vec2, speed: number): void {
+  const from = { ...o.position };
+  const d = Math.hypot(at.x - from.x, at.y - from.y);
+  const reach = (speed * speed) / TUNING.physics.gravity;
+  const short = d > reach;
+  const k = short && d > 0 ? reach / d : 1;
+  let to = { x: from.x + (at.x - from.x) * k, y: from.y + (at.y - from.y) * k };
+  const name = objectName(o);
+  const where = landingName(state, to);
+  if (o.kind === 'water') {
+    recordEvent(state, { type: 'land', id: o.id, from, to, short });
+    const R = TUNING.reactions;
+    for (const c of state.casters) {
+      if (c.knockedOut || Math.hypot(c.position.x - to.x, c.position.y - to.y) > R.splashRadius * 0.5) continue;
+      soak(state, c);
+    }
+    const out = douse(state, to, R.splashRadius);
+    const firesOut = out.length ? ` and puts out ${out.length === 1 ? `the fire on the ${objectName(state.objects.find((x) => x.id === out[0])!)}` : `${out.length} fires`}` : '';
+    log(state, caster.id, `The ${name} ${short ? 'falls short and splashes down' : 'splashes down'} ${where}${firesOut}.`);
+    o.position = o.home ? { ...o.home } : to;
+    o.speed = 0;
+    return;
+  }
+  const crowd = state.casters.find((c) => !c.knockedOut && Math.hypot(c.position.x - to.x, c.position.y - to.y) < TUNING.movement.bodyRadius + (o.radius ?? 0));
+  if (crowd) to = landBeside({ ...o, position: from }, crowd.position);
+  recordEvent(state, { type: 'land', id: o.id, from, to, short });
+  o.position = to;
+  o.speed = 0;
+  log(state, caster.id, `The ${name} ${short ? 'falls short and lands' : 'lands'} ${where}.`);
+}
+
+/** "on the wooden bridge", "in the river", "on the ground". */
+function landingName(state: Encounter, p: Vec2): string {
+  const b = state.river?.bridge;
+  if (b && bridgeIntact(state) && onBridge(state, p)) return `on the ${objectName(state.objects.find((o) => o.id === b.id)!)}`;
+  if (inRiver(state, p)) return 'in the river';
+  return 'on the ground';
 }
 
 /** Where a thrown thing comes to rest after hitting a mage: at their feet, on the side it came from, not inside them. */

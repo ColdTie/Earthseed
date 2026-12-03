@@ -41,8 +41,8 @@ export interface TargetRune extends RuneBase {
 
 export interface ModifierRune extends RuneBase {
   type: 'modifier';
-  /** spread: pay over turns. wide: reach farther. narrow: one thing only, less waste. */
-  effect: 'spread' | 'wide' | 'narrow';
+  /** spread: pay over turns. wide: reach farther. narrow: one thing only, less waste. fuel: a fire pays. */
+  effect: 'spread' | 'wide' | 'narrow' | 'fuel';
 }
 
 export type RuneDef = VerbRune | TargetRune | ModifierRune;
@@ -84,6 +84,7 @@ export const RUNES: RuneDef[] = [
   { id: 'slowly', type: 'modifier', word: 'slowly', flavor: 'Ala', glyph: 'M12 3v18 M12 7L7 10 M12 12l5 3 M12 17l-4 3', effect: 'spread' },
   { id: 'wide', type: 'modifier', word: 'wide', flavor: 'Lata', glyph: 'M3 12h18 M3 12l4-4 M3 12l4 4 M21 12l-4-4 M21 12l-4 4', effect: 'wide' },
   { id: 'narrow', type: 'modifier', word: 'narrow', flavor: 'Arta', glyph: 'M12 3v18 M8 7l4 5 4-5 M8 17l4-5 4 5', effect: 'narrow' },
+  { id: 'fuel', type: 'modifier', word: 'fuel', flavor: 'Ignara', glyph: 'M9 20c-3 0-4-2-4-4 0-3 3-4 3-7 1.5 1.5 2 3 2 4.5 M15 6h6 M18 3l3 3-3 3 M14 14h7 M18 11l3 3-3 3', effect: 'fuel' },
 ];
 
 export type RuneRegistry = ReadonlyMap<string, RuneDef>;

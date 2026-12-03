@@ -127,7 +127,21 @@ async function start(): Promise<void> {
     }
   });
   renderer.domElement.addEventListener('pointermove', (e) => {
-    hover = hud.idle ? groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY) : null;
+    // Building a spell: preview it at the mouse, and say what a click would do.
+    if (!hud.idle) {
+      hover = null;
+      const under = pickAt(candidatesOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx)[0]?.id ?? null;
+      hud.hover(under, groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY));
+      const text = hud.hoverText;
+      tip.style.display = text ? 'block' : 'none';
+      tip.className = 'move-tip spell-tip';
+      if (text) tip.textContent = text;
+      tip.style.left = `${e.clientX + 16}px`;
+      tip.style.top = `${e.clientY + 14}px`;
+      return;
+    }
+    hud.hover(null, null);
+    hover = groundPoint(view, rig.camera, renderer.domElement, e.clientX, e.clientY);
     if (!hover) {
       tip.style.display = 'none';
       return;
@@ -141,6 +155,7 @@ async function start(): Promise<void> {
   });
   renderer.domElement.addEventListener('pointerleave', () => {
     hover = null;
+    hud.hover(null, null);
     tip.style.display = 'none';
   });
   window.addEventListener('contextmenu', (e) => {
@@ -198,13 +213,13 @@ async function start(): Promise<void> {
       moveGuide.showHover(me.position, hover, hover ? session.canMove(hover).ok : false);
     } else {
       moveGuide.hide();
-      tip.style.display = 'none';
+      if (hud.idle || !session.isPlayersTurn) tip.style.display = 'none';
     }
     const p = hud.currentPreview;
     glow.update(session.state, now / 1000, hud.energyDisplay !== 'bar', p?.ok ? { casterId: session.playerId, drop: p.energyBefore - p.energyAfter } : null);
     const t = hud.targetingView;
     highlighter.update(t, now / 1000);
-    ghost.update(t.active || p?.ok ? p : null, session.state, session.playerId, t.aimAt);
+    ghost.update(t.active || p?.ok ? p : null, session.state, session.playerId);
     rig.update(dt, aspect());
     renderer.render(view.scene, rig.camera);
     requestAnimationFrame(frame);

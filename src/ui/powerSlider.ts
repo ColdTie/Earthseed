@@ -20,6 +20,6 @@ export class PowerSlider {
     if (!verb) return;
     this.input.value = String(power);
     this.value.textContent = formatPower(verb, power);
-    this.cost.textContent = cost === null ? '' : `−${vael(cost)}`;
+    this.cost.textContent = cost === null ? '' : cost < 1 ? 'free' : `−${vael(cost)}`;
   }
 }

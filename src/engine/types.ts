@@ -189,7 +189,11 @@ export type CastEvent =
   | { type: 'extinguish'; id: string }
   | { type: 'cloud'; id: string }
   | { type: 'drop'; id: string; at: Vec2 }
-  | { type: 'flee'; id: string };
+  | { type: 'flee'; id: string }
+  /** A thrown thing comes down (`short`: it didn't have the speed to reach the spot). */
+  | { type: 'land'; id: string; from: Vec2; to: Vec2; short: boolean }
+  /** A fire's heat paid for a spell. */
+  | { type: 'fuel'; id: string; amount: number; cooled: number };
 
 /** The river and the bridge that crosses it. */
 export interface RiverInfo {
@@ -283,6 +287,8 @@ export interface CastParams {
   at?: Vec2;
   /** Ward type for `block`. */
   wardType?: WardType;
+  /** `fuel`: the burning thing that pays (default: the fire nearest where the spell lands). */
+  sourceId?: string;
 }
 
 export type Action =

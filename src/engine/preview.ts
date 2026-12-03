@@ -39,6 +39,10 @@ export type CastPreview =
       extinguishes: string[];
       /** Clouds the cast makes. */
       clouds: number;
+      /** Thrown things and where they come down (`short`: not enough speed to reach the spot). */
+      landings: { id: string; from: Vec2; to: Vec2; short: boolean }[];
+      /** A fire that pays for the spell (`fuel`), how much, and how far it cools. */
+      fuel: { id: string; amount: number; cooled: number } | null;
     }
   | { ok: false; error: string };
 
@@ -105,6 +109,8 @@ export function previewCast(
     ignites: res.events.filter((e) => e.type === 'ignite').map((e) => e.id),
     extinguishes: res.events.filter((e) => e.type === 'extinguish').map((e) => e.id),
     clouds: res.events.filter((e) => e.type === 'cloud').length,
+    landings: res.events.flatMap((e) => (e.type === 'land' ? [{ id: e.id, from: e.from, to: e.to, short: e.short }] : [])),
+    fuel: res.events.flatMap((e) => (e.type === 'fuel' ? [{ id: e.id, amount: e.amount, cooled: e.cooled }] : []))[0] ?? null,
     energies,
     wardLoss,
     plunges,
@@ -113,7 +119,7 @@ export function previewCast(
     lifts,
     knockouts,
     price: res.price,
-    payNow: res.price.spread ? res.price.spread.perTurn : res.price.total,
+    payNow: res.price.spread ? res.price.spread.perTurn : res.bodyPaid,
     refund: res.refund,
     energyBefore: before,
     energyAfter: caster.energy,

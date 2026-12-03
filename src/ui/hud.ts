@@ -19,6 +19,10 @@ import { stepPower } from './power';
 import { Timeline } from './timeline';
 import { ScryPanel } from './scryPanel';
 import { currentActor } from '../engine/turns';
+import type { Vec2 } from '../engine/types';
+import { CastGuide } from './castGuide';
+import { castSteps, type Steps } from './castSteps';
+import { describeOutcome } from './outcome';
 
 export type EnergyDisplay = 'both' | 'bar' | 'glow';
 const DISPLAYS: EnergyDisplay[] = ['both', 'bar', 'glow'];
@@ -62,6 +66,14 @@ export class Hud {
   private readonly scenario = new ScenarioPanel();
   /** A spell that would kill you needs a second Space (the game warns; it won't stop you). */
   private armed: string | null = null;
+  private steps: Steps | null = null;
+  private readonly guide: CastGuide;
+  /** What's under the mouse: a candidate, and the ground point. */
+  private hoverId: string | null = null;
+  private hoverSpot: Vec2 | null = null;
+  /** The preview for aiming at what's under the mouse, while a destination is still to choose. */
+  private hoverPreview: CastPreview | null = null;
+  private hoverKey = '';
 
   constructor(
     private readonly session: GameSession,
@@ -96,10 +108,11 @@ export class Hud {
     const tools = el('div', { class: 'tools' }, this.swordBtn, this.scryBtn, this.waitBtn, this.displayBtn);
     this.swordBtn.addEventListener('click', () => this.strike());
     this.scryBtn.addEventListener('click', () => this.scryPanel.toggle());
+    this.guide = new CastGuide(this.slider.root, () => this.cast());
     const bottom = el('div', { class: 'bottom' },
       energyBox,
-      el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root),
-      el('div', { class: 'panel sigil-box' }, this.sigils.root),
+      el('div', { class: 'circle-wrap' }, this.circle.root),
+      el('div', { class: 'right-col' }, this.guide.root, el('div', { class: 'panel sigil-box' }, this.sigils.root)),
     );
     this.root.append(top, tools, bottom, this.scenario.root, this.result, this.overlap.root, this.scryPanel.root);
 
@@ -114,9 +127,68 @@ export class Hud {
     return this.display;
   }
 
-  /** The spell being built, for the glow preview. */
+  /** The spell being built, for the glow and the ghost: aimed at the mouse while you choose where. */
   get currentPreview(): CastPreview | null {
-    return this.preview;
+    return this.hoverPreview ?? this.preview;
+  }
+
+  /** Waiting for a destination: the mouse position previews it. */
+  private get choosingWhere(): boolean {
+    return this.session.isPlayersTurn && !!this.steps && (this.steps.current === 'where' || (this.steps.current === 'what' && this.steps.where === 'air'));
+  }
+
+  /**
+   * The mouse moved over the board: remember what's under it, and while a
+   * destination is still to choose, preview the spell aimed there.
+   */
+  hover(id: string | null, spot: Vec2 | null): void {
+    this.hoverId = id;
+    this.hoverSpot = spot;
+    let next: CastPreview | null = null;
+    let key = '';
+    if (this.choosingWhere && this.builder.isValid) {
+      const aim = id && this.cands.aims.includes(id) ? id : null;
+      // Over a thing the spell could act on, the click picks it: don't preview a gust there.
+      const thing = !aim && this.steps?.current === 'what' && !!id && this.cands.targets.some((c) => c.id === id);
+      if (!thing && (aim || (spot && this.cands.wantsSpot))) {
+        key = aim ? `aim:${aim}` : `at:${spot!.x.toFixed(1)},${spot!.y.toFixed(1)}`;
+        if (key === this.hoverKey) return;
+        const t = aim ? { ...this.targeting, aimAt: aim, at: null } : { ...this.targeting, aimAt: null, at: { ...spot! } };
+        next = this.session.preview(this.builder.runes, toParams(t, this.power, this.wardType));
+      }
+    }
+    if (key === this.hoverKey && !next) return;
+    this.hoverKey = key;
+    this.hoverPreview = next;
+    this.renderGuide();
+  }
+
+  /** A short label for the tooltip at the mouse. */
+  get hoverText(): string | null {
+    if (!this.session.isPlayersTurn || !this.steps || this.builder.isEmpty) return null;
+    const name = (id: string) => this.nameOf(id);
+    if (this.steps.current === 'what' && this.hoverId && this.cands.targets.some((c) => c.id === this.hoverId)) {
+      return `${name(this.hoverId)} · click to ${this.steps.verb ?? 'pick'} it`;
+    }
+    if (this.choosingWhere) {
+      if (this.hoverPreview?.ok) {
+        const lines = describeOutcome(this.hoverPreview, this.session.state, this.session.playerId);
+        const first = lines.find((l) => l.tone === 'good' && !l.text.startsWith('The burning')) ?? lines.find((l) => !l.text.startsWith('Costs')) ?? lines[0];
+        return first ? `${first.text} · click` : 'click to aim here';
+      }
+      if (this.hoverPreview && !this.hoverPreview.ok) return this.hoverPreview.error;
+      return null;
+    }
+    if (this.steps.current === 'what' && this.hoverId && this.cands.targets.some((c) => c.id === this.hoverId)) {
+      return `${name(this.hoverId)} · click to ${this.steps.verb ?? 'pick'} it`;
+    }
+    return null;
+  }
+
+  private nameOf(id: string): string {
+    const c = this.session.state.casters.find((x) => x.id === id);
+    if (c) return c.name;
+    return this.names.get(id) ?? this.session.state.objects.find((o) => o.id === id)?.name ?? id;
   }
 
   /** Nothing being built: a ground click means "walk there". */
@@ -127,7 +199,8 @@ export class Hud {
   /** Right-click: back out one level (list, targets, spell, scry panel). */
   cancel(): void {
     if (this.overlap.open) this.overlap.hide();
-    else if (this.targeting.targetIds.length > 0 || this.targeting.aimAt) this.targeting = NO_TARGETING;
+    else if (this.targeting.aimAt || this.targeting.at) this.targeting = { ...this.targeting, aimAt: null, at: null };
+    else if (this.targeting.targetIds.length > 0) this.targeting = NO_TARGETING;
     else if (!this.builder.isEmpty) this.builder = this.builder.clear();
     else if (this.scryPanel.open) this.scryPanel.toggle(false);
     this.refresh();
@@ -140,11 +213,16 @@ export class Hud {
   }
 
   /** Candidates, chosen targets and aim, for the scene highlight and picker. */
-  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null; at: { x: number; y: number } | null; wantsSpot: boolean } {
-    const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0);
+  get targetingView(): { active: boolean; targets: string[]; aims: string[]; chosen: string[]; aimAt: string | null; at: { x: number; y: number } | null; wantsSpot: boolean; hover: string | null; sources: string[] } {
+    const active = this.session.isPlayersTurn && !this.builder.isEmpty && (this.cands.targets.length > 0 || this.cands.aims.length > 0 || this.cands.wantsSpot);
+    // Choosing where: only the chosen thing stays lit, so a click lands on the ground or a mage.
+    const focus = this.steps?.current === 'where';
+    const fuel = this.currentPreview?.ok ? this.currentPreview.fuel : null;
     return {
       active,
-      targets: this.cands.targets.map((c) => c.id),
+      hover: this.hoverId,
+      sources: fuel ? [fuel.id] : [],
+      targets: focus ? this.targeting.targetIds.filter((id) => this.cands.targets.some((c) => c.id === id)) : this.cands.targets.map((c) => c.id),
       aims: this.cands.aims,
       chosen: [...this.targeting.targetIds, ...(this.targeting.aimAt ? [this.targeting.aimAt] : [])],
       aimAt: this.targeting.aimAt,
@@ -158,7 +236,13 @@ export class Hud {
     if (!this.session.isPlayersTurn) return;
     this.targeting = chooseSpot(this.targeting, this.cands, p);
     this.armed = null;
+    this.clearHover();
     this.refresh();
+  }
+
+  private clearHover(): void {
+    this.hoverPreview = null;
+    this.hoverKey = '';
   }
 
   private params(): CastParams {
@@ -189,6 +273,7 @@ export class Hud {
     this.builder = r.builder;
     this.cands = this.candidatesFor(r.builder);
     this.targeting = before === r.builder ? r.targeting : { ...r.targeting, aimAt: r.targeting.aimAt && this.cands.aims.includes(r.targeting.aimAt) ? r.targeting.aimAt : null };
+    this.clearHover();
     this.refresh();
   }
 
@@ -221,6 +306,11 @@ export class Hud {
 
   cast(): void {
     if (!this.builder.isValid || !this.preview?.ok) return;
+    if (this.steps && this.steps.current !== 'ready') {
+      this.message = this.steps.prompt;
+      this.refresh();
+      return;
+    }
     const label = this.builder.label;
     // "A spell does exactly what it says." Warn once before it kills you; then let it.
     const key = JSON.stringify([this.builder.runes, this.params()]);
@@ -282,8 +372,8 @@ export class Hud {
       this.refresh();
       return;
     }
-    if (k === 'Escape' && (this.targeting.targetIds.length > 0 || this.targeting.aimAt)) {
-      this.targeting = NO_TARGETING;
+    if (k === 'Escape' && (this.targeting.targetIds.length > 0 || this.targeting.aimAt || this.targeting.at)) {
+      this.targeting = this.targeting.aimAt || this.targeting.at ? { ...this.targeting, aimAt: null, at: null } : NO_TARGETING;
       this.refresh();
       return;
     }
@@ -323,11 +413,21 @@ export class Hud {
     this.targeting = syncTargeting(this.builder, this.builder, this.targeting, this.cands);
     const ready = this.builder.isValid && (!this.builder.needsWardType || this.wardType !== null);
     this.preview = ready && this.session.isPlayersTurn ? this.session.preview(this.builder.runes, this.params()) : null;
-    const canCast = !!this.preview?.ok && this.session.isPlayersTurn;
+    this.steps = this.session.isPlayersTurn && state.phase === 'combat'
+      ? castSteps({ runes: this.builder.runes, registry: this.registry, targeting: this.targeting, cands: this.cands, state, wardChosen: this.wardType !== null, name: (id) => this.nameOf(id) })
+      : null;
+    if (!this.choosingWhere) this.clearHover();
+    else if (this.hoverKey) {
+      // Power or spell changed: re-aim the hover preview.
+      this.hoverKey = '';
+      this.hover(this.hoverId, this.hoverSpot);
+    }
+    const canCast = !!this.preview?.ok && this.session.isPlayersTurn && this.steps?.current === 'ready';
 
-    this.circle.update(this.builder, this.preview, this.wardType, canCast, performance.now() / 1000, this.hint());
+    this.circle.update(this.builder, this.currentPreview, this.wardType, canCast, performance.now() / 1000, this.hint());
+    this.renderGuide();
     const verb = this.builder.runes.map((id) => this.registry.get(id)).find((r): r is VerbRune => r?.type === 'verb' && r.power.unit !== 'none') ?? null;
-    this.slider.update(this.session.isPlayersTurn ? verb : null, this.power, this.preview?.ok ? this.preview.payNow : null);
+    this.slider.update(this.session.isPlayersTurn ? verb : null, this.power, this.currentPreview?.ok ? this.currentPreview.payNow : null);
     this.energy.update(player, this.preview);
     this.passives.update(player, this.preview?.ok ? this.preview.price.total : 0);
     this.sigils.update(this.store.list(), this.builder.isValid);
@@ -353,7 +453,9 @@ export class Hud {
   /** One short line for the circle centre: what to do next, or what the spell will cause. */
   private hint(): string | null {
     if (!this.session.isPlayersTurn || this.builder.isEmpty) return null;
-    if (this.cands.needsAim && !this.targeting.aimAt && !this.targeting.at) return this.cands.aims.length > 0 && this.cands.wantsSpot ? 'click a mage or a spot' : this.cands.wantsSpot ? 'click a spot' : 'click a mage to aim';
+    const st = this.steps;
+    if (st && st.current === 'what') return st.where === 'air' && !this.builder.runes.some((id) => this.registry.get(id)?.type === 'target') ? `click what to ${st.verb}` : st.where === 'air' ? 'click a spot' : `click what to ${st.verb}`;
+    if (st && st.current === 'where') return st.where === 'throw' ? 'click where it goes' : 'click a spot';
     const p = this.preview;
     if (p?.ok) {
       if (p.collapses) return 'this will kill you';
@@ -372,6 +474,14 @@ export class Hud {
       return `all ${this.cands.targets.length} in range · click to choose`;
     }
     return null;
+  }
+
+  private renderGuide(): void {
+    const hovering = !!this.hoverPreview;
+    const p = this.hoverPreview ?? (this.steps?.current === 'ready' ? this.preview : null);
+    const outcome = describeOutcome(p, this.session.state, this.session.playerId);
+    const canCast = !!this.preview?.ok && this.session.isPlayersTurn && this.steps?.current === 'ready';
+    this.guide.update(this.steps, outcome, hovering, canCast);
   }
 
   private renderSword(_state: Encounter): void {
