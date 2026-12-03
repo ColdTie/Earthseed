@@ -272,6 +272,8 @@ export interface CastParams {
   aimPoint?: Vec2;
   /** Ward type for `block`. */
   wardType?: WardType;
+  /** The caster's own name for this spell (a signature spell, spec 4.8): shown in the log beside its words. */
+  name?: string;
 }
 
 export type Action =

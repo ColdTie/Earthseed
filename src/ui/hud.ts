@@ -6,6 +6,7 @@ import type { CastPreview } from '../engine/preview';
 import { targetCandidates, type Candidates } from '../engine/targeting';
 import type { VerbRune } from '../data/runes';
 import type { GameSession } from '../game/session';
+import { describeTouches } from './describe';
 import { clear, el } from './dom';
 import { SpellBuilder } from './spellBuilder';
 import { SpellCircle } from './spellCircle';
@@ -57,6 +58,7 @@ export class Hud {
   private readonly energy = new EnergyBar();
   private readonly passives = new PassiveIcons();
   private readonly sigils: SigilBar;
+  private readonly touchLine = el('div', { class: 'touch-line hidden' });
   private readonly turn = el('div', { class: 'turn' });
   private readonly feed = el('div', { class: 'feed' });
   private readonly held = el('div', { class: 'held' });
@@ -81,11 +83,15 @@ export class Hud {
       onUndo: () => this.setBuilder(this.builder.undo()),
       onClear: () => this.setBuilder(this.builder.clear()),
     });
-    this.sigils = new SigilBar(this.circle.layout, {
-      onLoad: (s) => this.setBuilder(this.builder.load(s.runes)),
-      onSave: () => this.saveSigil(),
+    this.sigils = new SigilBar(this.circle.layout, (runes) => new SpellBuilder(registry, runes).label, {
+      onLoad: (runes) => this.setBuilder(this.builder.load(runes)),
+      onSave: (name) => this.saveSigil(name),
       onDelete: (s) => {
         this.store.remove(s.name);
+        this.refresh();
+      },
+      onSignature: (s) => {
+        this.store.setSignature(s.name);
         this.refresh();
       },
     });
@@ -100,7 +106,7 @@ export class Hud {
     this.scryBtn.addEventListener('click', () => this.scryPanel.toggle());
     const bottom = el('div', { class: 'bottom' },
       energyBox,
-      el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root),
+      el('div', { class: 'circle-wrap' }, this.slider.root, this.circle.root, this.touchLine),
       el('div', { class: 'panel sigil-box' }, this.sigils.root),
     );
     this.root.append(top, tools, bottom, this.result, this.overlap.root, this.scryPanel.root);
@@ -223,12 +229,15 @@ export class Hud {
   cast(): void {
     if (!this.builder.isValid || !this.preview?.ok) return;
     const label = this.builder.label;
-    const r = this.session.cast(this.builder.runes, this.params());
+    const saved = this.store.find(this.builder.runes);
+    const params = saved && saved.name !== label ? { ...this.params(), name: saved.name } : this.params();
+    const r = this.session.cast(this.builder.runes, params);
     if (!r.ok) {
       this.message = r.error;
       this.refresh();
       return;
     }
+    this.store.noteCast(this.builder.runes);
     this.builder = this.builder.clear();
     this.wardType = null;
     this.targeting = NO_TARGETING;
@@ -254,10 +263,29 @@ export class Hud {
     if (this.session.pass().ok) this.setBuilder(this.builder.clear());
   }
 
-  private saveSigil(): void {
+  private saveSigil(name: string): void {
     if (!this.builder.isValid) return;
-    if (!this.store.save(this.builder.label, this.builder.runes)) this.message = 'The sigil bar is full.';
+    if (!this.store.save(name, this.builder.runes)) this.message = 'The sigil bar is full.';
+    else if (name.trim() && !this.store.signature) {
+      // The first spell the player names becomes their signature (spec 4.8).
+      this.store.setSignature(name.trim());
+      this.message = `"${name.trim()}" is your signature spell.`;
+    }
     this.refresh();
+  }
+
+  /** One line under the circle naming everything a vague spell will touch (spec 4.3). */
+  private renderTouches(): void {
+    const p = this.preview;
+    const vague = this.builder.isValid && this.targeting.targetIds.length === 0 && !this.cands.needsAim;
+    if (!p?.ok || !vague || p.touches.length < 2) {
+      this.touchLine.textContent = '';
+      this.touchLine.classList.add('hidden');
+      return;
+    }
+    const nameOf = (id: string) => this.session.state.casters.find((c) => c.id === id)?.name ?? this.names.get(id) ?? this.session.state.objects.find((o) => o.id === id)?.name ?? id;
+    this.touchLine.textContent = `touches ${describeTouches(p.touches, nameOf)}`;
+    this.touchLine.classList.remove('hidden');
   }
 
   private cycleDisplay(): void {
@@ -322,7 +350,8 @@ export class Hud {
     this.slider.update(this.session.isPlayersTurn ? verb : null, this.power, this.preview?.ok ? this.preview.payNow : null);
     this.energy.update(player, this.preview);
     this.passives.update(player, this.preview?.ok ? this.preview.price.total : 0);
-    this.sigils.update(this.store.list(), this.builder.isValid);
+    this.sigils.update(this.store.list(), this.store.recent(), this.builder.isValid);
+    this.renderTouches();
     this.renderHeld(player.sustained);
     this.renderTurn(state);
     this.timeline.update(state, this.scryPanel.selected);

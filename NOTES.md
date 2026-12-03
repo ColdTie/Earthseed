@@ -20,11 +20,13 @@ Keep this current with every commit so the next session can pick up cold.
 
 - Milestone 10a: holding the river. "stop water" on a flowing strip holds it still (`heldBy`, no current: a dunked mage wades out) as a sustained spell that drains every turn; the vague spell holds every strip in range, and the preview lists `holds`. Letting go (release, or the holder collapsing) is a surge downstream (`surge` in `src/engine/world.ts`): ice downstream shatters, whoever stands on it or in the water is swept and loses `riverSurgeDamage`, villagers on the ice are hurt, upstream is untouched. Held strips draw as a glassy sheet. `tests/engine/river.test.ts`.
 
+- Milestone 10b: inventing spells. Saving a spell asks for a name (blank keeps its words); the first spell the player names becomes their signature (starred, first in the bar, number key 1), and the log says `casts "Fling" (push stone)`. Recent casts sit under the saved sigils for reuse or naming (`SigilStore.noteCast/recent`). The ring grows: it widens to `ringMaxRadius` as runes unlock, then the discs shrink (`RuneSlot.scale`). A vague spell shows a line above the circle naming everything it touches ("touches the puddle, the rain barrel and 7 river strips", `src/ui/describe.ts`).
+
 **Half done**
-- Milestone 10: still to do are named signature spells, recent spells up front, the ring grouped for growth, and the preview naming everything a vague spell touches.
+- Nothing in flight.
 
 **Next**
-- Milestone 10b: inventing spells (named signature spells, recent spells up front, a growing ring, the preview naming everything a vague spell touches).
+- Milestone 11: drawing life (drain trees, plants and animals with hidden death rolls; life debt; enemy confusion; the mentor scene).
 - Playtest balance: passing twice gets Wren knocked out by two boulders (hit factor now 6). The player must act from turn one.
 
 **Known bugs**
@@ -55,6 +57,9 @@ Design calls made without asking, with the reason. Each follows DIRECTION.md and
 - **HUD panels can cover targets** near the bottom of the tile (the power slider sits over the south-east bank at 1400×900). Rotate or zoom for now; a later polish pass should fade panels while targeting.
 - **Adventures are scenarios, and the choice is a page load.** The picker sets `?adventure=<id>` and reloads, so every subsystem (physics, scene, HUD) is built once per adventure and there is no teardown code to get wrong. Three adventures ship so the picker means something: the villagers (goal), the rout (`flee` goal on the Wildcaster: wear him under 12% and he runs), and the plain duel (knockout goal, no villagers). Playwright scripts load `/?adventure=burning-village` directly.
 - **Holding the river is priced as a turn's worth of flow.** Real kinetic energy of water is tiny next to heat (a strip's flow for a turn is about 0.3 vael), so a held strip pays that times `flowHoldFactor` (4): about 1.2 vael of physics, 3 or so with waste, and a quarter of that every turn. The whole river (7 strips) is about 22 vael up front and 5.5 a turn, which is the spec's danger: "stop water" meaning the splash by your feet holds the river and empties you in a few turns. The surge is deterministic (it always catches) because the player chose to let go; it costs 5 vael, carries 3 m downstream and smashes every frozen strip downstream, so a held river is also a trap for anyone on the ice.
+- **A signature spell is the first spell you name.** Spec 4.8 says a combination you discover and name becomes your signature; naming is the act, so the first named save is starred and sits first, and the star can be moved. The name is only a label (`CastParams.name`): the engine still parses the words and logs both, so a signature spell is never mechanically special (that is for true names, spec 6.3).
+- **Recent spells are a short list, not a history.** Four, newest first, no repeats, hidden once saved: enough to re-cast or name what just worked without a scrolling log.
+- **The vague-spell list lives above the circle, not in it.** The ring centre holds one short line; naming eleven things needs a sentence, so it is a pill over the power slider that only appears for a valid untargeted spell with more than one target.
 - **Worn metal is a true nuisance now:** heating the torc costs 0.02 vael and takes 0.2; a turn's regen covers it. Tests check harm dealt, not energy left.
 
 Ideas and loose ends kept out of the current milestone.

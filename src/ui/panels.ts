@@ -95,37 +95,104 @@ export class PassiveIcons {
 }
 
 /** Saved sigils as mini sigils with number keys, plus a save button. */
+export interface SigilBarHandlers {
+  onLoad(runes: readonly string[]): void;
+  /** Save the spell being built under this name (blank for its own words). */
+  onSave(name: string): void;
+  onDelete(s: SavedSigil): void;
+  onSignature(s: SavedSigil): void;
+}
+
+/**
+ * The quick bar (spec 4.8, 8.3): the signature spell first and starred, saved sigils with
+ * their number keys, then recent spells up front for reuse or naming.
+ */
 export class SigilBar {
   readonly root = el('div', { class: 'sigil-bar' });
   private readonly list = el('div', { class: 'sigil-list' });
+  private readonly recentTitle = el('div', { class: 'sigil-title recent-title', text: 'Recent' });
+  private readonly recentList = el('div', { class: 'sigil-list recent-list' });
   private readonly saveBtn = el('button', { class: 'sigil-save', type: 'button', text: '+ save spell' });
+  private readonly nameRow = el('form', { class: 'sigil-name-row hidden' });
+  private readonly nameInput = el('input', { class: 'sigil-name-input', type: 'text', placeholder: 'name it, or leave blank', maxlength: '24', 'aria-label': 'Name for the saved spell' });
+  private naming = false;
 
   constructor(
     private readonly slots: readonly RuneSlot[],
-    private readonly handlers: { onLoad(s: SavedSigil): void; onSave(): void; onDelete(s: SavedSigil): void },
+    private readonly labelOf: (runes: readonly string[]) => string,
+    private readonly handlers: SigilBarHandlers,
   ) {
-    this.root.append(el('div', { class: 'sigil-title', text: 'Saved sigils' }), this.list, this.saveBtn);
-    this.saveBtn.addEventListener('click', () => handlers.onSave());
+    const okBtn = el('button', { class: 'chip-btn', type: 'submit', text: 'save' });
+    this.nameRow.append(this.nameInput, okBtn);
+    this.nameRow.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = (this.nameInput as HTMLInputElement).value;
+      this.closeNaming();
+      this.handlers.onSave(name);
+    });
+    this.nameInput.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Escape') this.closeNaming();
+      (e as KeyboardEvent).stopPropagation();
+    });
+    this.root.append(el('div', { class: 'sigil-title', text: 'Saved sigils' }), this.list, this.recentTitle, this.recentList, this.saveBtn, this.nameRow);
+    this.saveBtn.addEventListener('click', () => this.openNaming());
   }
 
-  update(sigils: readonly SavedSigil[], canSave: boolean): void {
+  private openNaming(): void {
+    this.naming = true;
+    (this.nameInput as HTMLInputElement).value = '';
+    this.nameRow.classList.remove('hidden');
+    this.saveBtn.classList.add('hidden');
+    this.nameInput.focus();
+  }
+
+  private closeNaming(): void {
+    this.naming = false;
+    this.nameRow.classList.add('hidden');
+    this.saveBtn.classList.remove('hidden');
+  }
+
+  private mini(runes: readonly string[]): SVGSVGElement {
+    return svg('svg', { viewBox: '0 0 64 64', class: 'mini-sigil' },
+      svg('circle', { cx: 32, cy: 32, r: 29, class: 'mini-ring' }),
+      svg('path', { d: sigilPath(sigilPoints(runes, this.slots), 64), class: 'mini-line' }),
+    );
+  }
+
+  update(sigils: readonly SavedSigil[], recent: readonly string[][], canSave: boolean): void {
     clear(this.list);
     sigils.forEach((s, k) => {
-      const mini = svg('svg', { viewBox: '0 0 64 64', class: 'mini-sigil' },
-        svg('circle', { cx: 32, cy: 32, r: 29, class: 'mini-ring' }),
-        svg('path', { d: sigilPath(sigilPoints(s.runes, this.slots), 64), class: 'mini-line' }),
-      );
+      const star = el('button', { class: `sigil-star${s.signature ? ' on' : ''}`, type: 'button', title: s.signature ? 'Your signature spell' : 'Make this your signature spell', text: s.signature ? '★' : '☆' });
+      star.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.handlers.onSignature(s);
+      });
       const del = el('button', { class: 'sigil-del', type: 'button', title: `Forget ${s.name}`, text: '×' });
       del.addEventListener('click', (e) => {
         e.stopPropagation();
         this.handlers.onDelete(s);
       });
-      const item = el('div', { class: 'sigil-item', role: 'button', tabindex: 0, title: s.runes.join(' ') },
-        el('span', { class: 'sigil-key', text: String(k + 1) }), mini, el('span', { class: 'sigil-name', text: s.name }), del);
-      item.addEventListener('click', () => this.handlers.onLoad(s));
+      const words = this.labelOf(s.runes);
+      const item = el('div', { class: `sigil-item${s.signature ? ' signature' : ''}`, role: 'button', tabindex: 0, title: words },
+        el('span', { class: 'sigil-key', text: String(k + 1) }), this.mini(s.runes),
+        el('span', { class: 'sigil-name', text: s.name === words ? s.name : `${s.name} · ${words}` }), star, del);
+      item.addEventListener('click', () => this.handlers.onLoad(s.runes));
+      item.addEventListener('keydown', (e) => {
+        if ((e as KeyboardEvent).key === 'Enter') this.handlers.onLoad(s.runes);
+      });
       this.list.append(item);
     });
-    if (sigils.length === 0) this.list.append(el('div', { class: 'sigil-empty', text: 'Build a spell, then save it here.' }));
+    if (sigils.length === 0) this.list.append(el('div', { class: 'sigil-empty', text: 'Build a spell, then save and name it here.' }));
+
+    clear(this.recentList);
+    this.recentTitle.classList.toggle('hidden', recent.length === 0);
+    for (const runes of recent) {
+      const item = el('div', { class: 'sigil-item recent', role: 'button', tabindex: 0, title: 'Load this spell again' },
+        el('span', { class: 'sigil-key', text: '↺' }), this.mini(runes), el('span', { class: 'sigil-name', text: this.labelOf(runes) }));
+      item.addEventListener('click', () => this.handlers.onLoad(runes));
+      this.recentList.append(item);
+    }
     (this.saveBtn as HTMLButtonElement).disabled = !canSave;
+    if (!canSave && this.naming) this.closeNaming();
   }
 }

@@ -20,6 +20,13 @@ describe('casting', () => {
     expect(s.objects.find((o) => o.id === 'cup')!.temperature).toBeLessThan(0);
     expect(s.log.some((l) => l.text.includes('freezes solid'))).toBe(true);
   });
+  it('a named spell is logged by its name beside its words', () => {
+    let s = turnOf(duel(), 'p');
+    s = ok(s, { type: 'cast', casterId: 'p', runes: ['cool', 'water'], params: { power: 0, targetIds: ['puddle'], name: 'Frostbite' } });
+    expect(s.log.some((l) => l.text.includes('casts "Frostbite" (cool water) for'))).toBe(true);
+    const plain = ok(turnOf(duel(), 'p'), { type: 'cast', casterId: 'p', runes: ['cool', 'water'], params: { power: 0, targetIds: ['puddle'], name: 'cool water' } });
+    expect(plain.log.some((l) => l.text.includes('casts "cool water" for'))).toBe(true);
+  });
   it('a grammar error is rejected and nothing changes', () => {
     const s = turnOf(duel(), 'p');
     const r = step(s, { type: 'cast', casterId: 'p', runes: ['stone', 'lift'], params: { power: 1 } });

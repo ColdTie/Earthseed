@@ -5,6 +5,8 @@ import { SpellBuilder } from '../../src/ui/spellBuilder';
 import { layoutRing, RING_SIZE, sigilPath, sigilPoints } from '../../src/ui/ringLayout';
 import { SigilStore, type KeyValueStore } from '../../src/ui/sigilStore';
 import { barSegments, glowIntensity } from '../../src/ui/energyMath';
+import { describeTouches, plural } from '../../src/ui/describe';
+import type { RuneDef } from '../../src/data/runes';
 
 describe('SpellBuilder', () => {
   const b = new SpellBuilder(RUNE_REGISTRY);
@@ -61,6 +63,24 @@ describe('ring layout', () => {
     expect(sigilPath(sigilPoints(['push', 'heat', 'stone'], slots))).not.toBe(a);
     expect(sigilPoints([], slots)).toHaveLength(1);
   });
+  it('grows as runes unlock: wider first, then smaller discs, never overlapping', () => {
+    const more: RuneDef[] = [];
+    for (let k = 0; k < 6; k++) more.push({ ...RUNES[0]!, id: `v${k}`, word: `v${k}` });
+    for (let k = 0; k < 4; k++) more.push({ ...RUNES.find((r) => r.type === 'target')!, id: `t${k}`, word: `t${k}` });
+    const big = layoutRing([...RUNES, ...more]);
+    expect(big).toHaveLength(RUNES.length + 10);
+    const radius = Math.hypot(big[0]!.x - RING_SIZE / 2, big[0]!.y - RING_SIZE / 2);
+    expect(radius).toBeGreaterThan(TUNING.ui.ringRadius);
+    expect(radius).toBeLessThanOrEqual(TUNING.ui.ringMaxRadius + 1e-9);
+    const scale = big[0]!.scale;
+    expect(scale).toBeLessThan(1);
+    expect(scale).toBeGreaterThanOrEqual(TUNING.ui.runeMinScale);
+    for (const a of big) for (const b of big) {
+      if (a === b) continue;
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(TUNING.ui.runeRadius * 2 * scale);
+    }
+    expect(slots.every((s) => s.scale === 1)).toBe(true);
+  });
   it('scales sigils for the quick bar', () => {
     const path = sigilPath([{ x: RING_SIZE, y: RING_SIZE }], 64);
     expect(path).toBe('M64.0 64.0');
@@ -94,6 +114,40 @@ describe('SigilStore', () => {
     const s = new SigilStore(memory());
     for (let k = 0; k < TUNING.ui.maxSigils; k++) expect(s.save(`s${k}`, ['push'])).toBe(true);
     expect(s.save('one more', ['push'])).toBe(false);
+  });
+  it('one signature spell, shown first; the star toggles', () => {
+    const m = memory();
+    const s = new SigilStore(m);
+    s.save('fling', ['push', 'stone']);
+    s.save('Hearthstrike', ['heat', 'push', 'stone']);
+    expect(s.signature).toBeNull();
+    s.setSignature('Hearthstrike');
+    expect(s.signature?.name).toBe('Hearthstrike');
+    expect(s.list().map((x) => x.name)).toEqual(['Hearthstrike', 'fling']);
+    expect(new SigilStore(m).signature?.name).toBe('Hearthstrike');
+    s.setSignature('fling');
+    expect(s.list().filter((x) => x.signature).map((x) => x.name)).toEqual(['fling']);
+    s.setSignature('fling');
+    expect(s.signature).toBeNull();
+    s.setSignature('nobody');
+    expect(s.signature).toBeNull();
+    expect(s.find(['heat', 'push', 'stone'])?.name).toBe('Hearthstrike');
+    expect(s.find(['heat'])).toBeNull();
+  });
+  it('remembers recent casts up front, newest first, without repeats or saved spells', () => {
+    const m = memory();
+    const s = new SigilStore(m);
+    s.noteCast(['push', 'stone']);
+    s.noteCast(['heat', 'water']);
+    s.noteCast(['push', 'stone']);
+    expect(s.recent()).toEqual([['push', 'stone'], ['heat', 'water']]);
+    s.save('fling', ['push', 'stone']);
+    expect(s.recent()).toEqual([['heat', 'water']]);
+    for (let k = 0; k < TUNING.ui.maxRecent + 2; k++) s.noteCast(['cool', 'air', `m${k}`]);
+    expect(s.recent()).toHaveLength(TUNING.ui.maxRecent);
+    expect(new SigilStore(m).recent()).toEqual(s.recent());
+    s.noteCast([]);
+    expect(s.recent()).toHaveLength(TUNING.ui.maxRecent);
   });
   it('broken stored data comes back empty', () => {
     const m = memory();
@@ -169,5 +223,16 @@ describe('mind defense dims the glow', () => {
     expect(guardDim(TUNING.scry.glowGuardFree)).toBe(1);
     expect(guardDim(TUNING.scry.glowGuardFree + TUNING.scry.glowGuardSpan / 2)).toBeCloseTo(1 - TUNING.scry.glowMaxDim / 2);
     expect(guardDim(1000)).toBeCloseTo(1 - TUNING.scry.glowMaxDim);
+  });
+});
+
+describe('describing what a vague spell touches', () => {
+  it('counts by name, keeps order, and knows its plurals', () => {
+    const names: Record<string, string> = { a: 'puddle', b: 'puddle', c: 'rain barrel', d: 'river strip', e: 'river strip', f: 'river strip', g: 'dry grass', h: 'dry grass' };
+    expect(describeTouches(['a', 'b', 'c', 'd', 'e', 'f'], (id) => names[id]!)).toBe('2 puddles, the rain barrel and 3 river strips');
+    expect(describeTouches(['c'], (id) => names[id]!)).toBe('the rain barrel');
+    expect(describeTouches(['g', 'h'], (id) => names[id]!)).toBe('2 patches of dry grass');
+    expect(describeTouches([], () => 'x')).toBe('');
+    expect(plural('boulder', 1)).toBe('the boulder');
   });
 });

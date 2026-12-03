@@ -145,6 +145,10 @@ export const TUNING = {
     glowFlickerDepth: 0.45,
     feedLines: 3,
     maxSigils: 9,
+    maxRecent: 4, // recent spells kept up front in the sigil bar
+    ringMaxRadius: 164, // the ring grows out to here before the runes shrink
+    runePad: 6, // SVG units between neighbouring rune discs
+    runeMinScale: 0.5, // runes never shrink below this as the ring fills
     powerStep: 0.05, // [ and ] nudge
     pickRadiusPx: 28, // click tolerance around a candidate
     dimFactor: 0.55, // scene light while choosing targets

@@ -56,7 +56,9 @@ export function castSpell(
   } else {
     spend(caster, price.total);
   }
-  log(state, caster.id, `${caster.name} casts "${label}" for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
+  const named = params.name?.trim();
+  const called = named && named !== label ? `"${named}" (${label})` : `"${label}"`;
+  log(state, caster.id, `${caster.name} casts ${called} for ${vael(price.total)}${price.spread ? ` over ${price.spread.turns} turns` : ''}.`);
 
   // Quick Recovery looks at the full cost at cast time.
   let refund = 0;
