@@ -20,6 +20,7 @@ import { Timeline } from './timeline';
 import { ScryPanel } from './scryPanel';
 import { currentActor } from '../engine/turns';
 import { actionsThisTurn, bodyFactors } from '../engine/cost';
+import { crisisScore } from '../engine/crisis';
 import type { Vec2 } from '../engine/types';
 import { CastGuide } from './castGuide';
 import { castSteps, type Steps } from './castSteps';
@@ -586,9 +587,16 @@ export class Hud {
       this.session.restart();
       this.setBuilder(this.builder.clear());
     });
+    const score = state.goal ? crisisScore(state, this.session.playerId) : null;
+    const stars = score ? el('div', { class: 'result-stars', text: '★'.repeat(score.stars) + '☆'.repeat(3 - score.stars) }) : null;
+    const detail = score
+      ? el('div', { class: 'result-detail', text: `Saved ${score.saved} of ${score.total} · ${Math.round(score.energyLeft * 100)}% of your strength left (${Math.round(TUNING.crisis.strengthStar * 100)}% for the third star)` })
+      : null;
     this.result.append(
+      ...(stars ? [stars] : []),
       el('div', { class: 'result-title', text: reason === 'rescued' ? 'The villagers are safe' : reason === 'failed' ? 'The village is lost' : won ? 'Victory' : state.result!.winner ? 'Defeat' : 'Nobody stands' }),
       el('div', { class: 'result-sub', text: `${how}.` }),
+      ...(detail ? [detail] : []),
       again,
     );
   }

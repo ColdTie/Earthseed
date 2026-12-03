@@ -210,6 +210,10 @@ describe('villagers', () => {
   it('reach safety on the far bank and the goal is won once enough are safe', () => {
     const s = bare();
     for (let k = 0; k < 6; k++) moveVillagers(s);
+    expect(s.villagers.map((v) => v.status)).toEqual(['safe', 'safe', 'safe', 'home']);
+    expect(goalResult(s)).toBeNull(); // Hanna is still at home: the crisis isn't over
+    s.villagers[3]!.status = 'walking';
+    for (let k = 0; k < 6; k++) moveVillagers(s);
     expect(s.villagers.every((v) => v.status === 'safe')).toBe(true);
     expect(goalResult(s)).toEqual({ winner: 'player', reason: 'rescued' });
   });
@@ -221,7 +225,7 @@ describe('villagers', () => {
     expect(goalResult(s)).toEqual({ winner: 'enemy', reason: 'failed' });
   });
   it('the round limit ends it: enough safe wins, too few loses', () => {
-    for (const [safe, want] of [[2, 'rescued'], [1, 'failed']] as const) {
+    for (const [safe, want] of [[V.needed, 'rescued'], [V.needed - 1, 'failed']] as const) {
       let s = bare();
       obj(s, 'bridge').destroyed = true;
       s.villagers.forEach((v, k) => { if (k < safe) { v.status = 'safe'; v.position = { x: -8, y: 0 }; } });
@@ -234,12 +238,13 @@ describe('villagers', () => {
     const s = bare();
     obj(s, 'bridge').destroyed = true;
     for (const id of ['river-4', 'river-5']) obj(s, id).temperature = -5;
+    s.villagers.forEach((v) => { v.status = 'walking'; });
     const xs = s.villagers.map((v) => [v.position.x]);
     for (let k = 0; k < 6; k++) {
       moveVillagers(s);
       s.villagers.forEach((v, i) => xs[i]!.push(v.position.x));
     }
-    expect(s.villagers.map((v) => v.status)).toEqual(['safe', 'safe', 'safe']);
+    expect(s.villagers.map((v) => v.status)).toEqual(['safe', 'safe', 'safe', 'safe']);
     for (const row of xs) for (let k = 1; k < row.length; k++) expect(row[k]!).toBeLessThanOrEqual(row[k - 1]! + 1e-9);
   });
   it('villagers held at the same crossing stand apart, not on one spot', () => {
@@ -403,7 +408,9 @@ describe('the scenario', () => {
   it('starts with fire on the far meadow and villagers on the east bank', () => {
     const s = village();
     expect(s.objects.some((o) => o.kind === 'grass' && o.burning)).toBe(true);
-    expect(s.villagers).toHaveLength(3);
+    expect(s.villagers).toHaveLength(4);
+    expect(s.villagers.find((v) => v.name === 'Hanna')!.status).toBe('home');
+    expect(s.beats.map((b) => b.round)).toEqual([2, 3, 4]);
     expect(s.goal).toMatchObject({ needed: V.needed, rounds: V.rounds });
     expect(R.sprayTemp).toBeLessThan(R.scaldTemp);
   });

@@ -1,13 +1,17 @@
 /**
  * "The burning village": the first prototype of the new direction.
  *
- * A Wildcaster raider has set the meadows of a river village alight. Three villagers
- * are fleeing west toward the bridge. Get at least two of them across before the end
- * of round 8. The raider will burn the bridge and light the grass ahead of them;
- * his wards are rules, and rules have holes. Make him flee and he stops meddling.
+ * A crisis. A Wildcaster raider has set the meadows of a river village alight. Three
+ * villagers are fleeing west toward the bridge, and Hanna is still at home in the east
+ * house. It gets worse on a schedule, announced a round ahead: fire at Hanna's door
+ * (round 2), sparks on the west meadow (round 3), the wind swinging toward the bridge
+ * (round 4). Get 3 of 4 across by the end of round 7; all 4 with strength to spare
+ * earns three stars. The raider burns the bridge and lights the grass; his wards are
+ * rules, and rules have holes.
  */
 import type { ArenaDef, PropDef } from '../arenas/types';
 import type { EncounterSetup } from '../../engine/turns';
+import type { Beat } from '../../engine/crisis';
 import { TUNING } from '../tuning';
 import { VILLAGE } from '../arenas/village';
 import { MATERIALS } from '../materials';
@@ -80,6 +84,32 @@ const VILLAGERS = [
   { id: 'villager-1', name: 'Old Bram', position: { x: 8.6, y: 2.6 } },
   { id: 'villager-2', name: 'Ilse', position: { x: 9.4, y: -2.5 } },
   { id: 'villager-3', name: 'Little Tam', position: { x: 11.0, y: 0.2 } },
+  // Still at home in the east house; the fire reaches her door in round 2.
+  { id: 'villager-4', name: 'Hanna', position: { x: 7.3, y: 4.3 }, home: true },
+];
+
+/** Hanna's door, the west meadow and the wind: what goes wrong, and when. */
+const HANNA_DOOR = { x: 7.3, y: 4.3 };
+const WEST_MEADOW = { x: -4.6, y: 3.6 };
+const BEATS: Beat[] = [
+  {
+    round: 2,
+    text: 'Fire reaches the east house. Hanna runs out, but the grass at her door is burning.',
+    forecast: "Round 2: the fire reaches Hanna's door (east house). She will need a way out.",
+    effects: [{ kind: 'flee', villagerId: 'villager-4' }, { kind: 'ignite', at: HANNA_DOOR, radius: V.doorFireRadius }],
+  },
+  {
+    round: 3,
+    text: 'Sparks leap the river: the west meadow catches.',
+    forecast: 'Round 3: sparks leap the river onto the west meadow, where the villagers are heading.',
+    effects: [{ kind: 'ignite', at: WEST_MEADOW, radius: V.sparkRadius }],
+  },
+  {
+    round: 4,
+    text: 'The wind swings east, toward the bridge.',
+    forecast: 'Round 4: the wind swings east and leans every fire toward the bridge.',
+    effects: [{ kind: 'wind', to: V.windLater }],
+  },
 ];
 
 const BASE: ArenaDef = { ...VILLAGE, starts: { ...STARTS } };
@@ -115,6 +145,7 @@ export const BURNING_VILLAGE: EncounterSetup = {
   river: arenaRiver(BURNING_VILLAGE_ARENA),
   obstacles: arenaObstacles(BURNING_VILLAGE_ARENA),
   villagers: VILLAGERS,
+  beats: BEATS,
   goal: { kind: 'rescue', needed: V.needed, rounds: V.rounds, safeX: V.villagerSafeX },
   wind: { ...V.wind },
   rules: { fireDamage: V.fireDamage, scaldDamage: V.scaldDamage, riverDamage: V.riverDamage, fallFactor: V.fallFactor, shoveFactor: V.shoveFactor,

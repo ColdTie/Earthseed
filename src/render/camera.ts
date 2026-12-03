@@ -115,9 +115,12 @@ export class CameraRig {
     cam.bottom = -f.halfHeight;
     cam.zoom = this.zoomLevel;
     const dist = 60;
-    cam.position.set(f.target.x + b.forward.x * dist, f.target.y + b.forward.y * dist, f.target.z + b.forward.z * dist);
+    // Look a little below the tile's centre, so the tile sits higher on screen, above the spell circle.
+    const lift = f.halfHeight * TUNING.scene.viewLift * 2;
+    const t = { x: f.target.x - b.up.x * lift, y: f.target.y - b.up.y * lift, z: f.target.z - b.up.z * lift };
+    cam.position.set(t.x + b.forward.x * dist, t.y + b.forward.y * dist, t.z + b.forward.z * dist);
     cam.up.set(0, 1, 0);
-    cam.lookAt(f.target.x, f.target.y, f.target.z);
+    cam.lookAt(t.x, t.y, t.z);
     cam.updateProjectionMatrix();
   }
 }

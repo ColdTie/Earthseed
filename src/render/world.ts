@@ -19,11 +19,14 @@ const CLOUD_LOOK: Record<Cloud['kind'], { color: string; opacity: number }> = {
  * The world's own reactions, drawn from engine state: dry grass and ash, river ice
  * and lifted water, drifting clouds, fleeing villagers. Reads state only.
  */
+const FORECAST_RINGS = 4;
+
 export class WorldFx {
   readonly group = new THREE.Group();
   private readonly clouds = new Map<Cloud['kind'], THREE.InstancedMesh>();
   private readonly cloudPos = new Map<string, { x: number; y: number; r: number }>();
   private readonly villagers = new Map<string, THREE.Mesh>();
+  private readonly forecast: THREE.Mesh[] = [];
   private readonly villagerPos = new Map<string, Vec2>();
   private readonly marker: THREE.Mesh;
   private readonly grassMat = {
@@ -68,6 +71,15 @@ export class WorldFx {
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.visible = false;
     this.group.add(this.marker);
+    const ringGeo = new THREE.RingGeometry(0.9, 1, 48);
+    for (let k = 0; k < FORECAST_RINGS; k++) {
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: PALETTE.danger, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      ring.renderOrder = 3;
+      this.forecast.push(ring);
+      this.group.add(ring);
+    }
     for (const p of arena.props) {
       const mesh = view.allProps.get(p.id);
       if (!mesh) continue;
@@ -81,6 +93,19 @@ export class WorldFx {
 
   private ground(p: Vec2): number {
     return isOnTile(this.arena, p) ? surfaceHeight(this.arena, this.terrain, p) : 0;
+  }
+
+  /** Pulsing rings where the crisis will strike next round (know before you cast). */
+  showForecast(areas: readonly { at: Vec2; radius: number }[], time: number): void {
+    const pulse = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(time * Math.PI * 2 * 0.7));
+    this.forecast.forEach((ring, k) => {
+      const a = areas[k];
+      ring.visible = !!a;
+      if (!a) return;
+      ring.position.set(a.at.x, this.ground(a.at) + 0.08, a.at.y);
+      ring.scale.set(a.radius, a.radius, a.radius);
+      (ring.material as THREE.MeshBasicMaterial).opacity = pulse;
+    });
   }
 
   /** Show where a spell aimed at a spot will land (null hides it). */

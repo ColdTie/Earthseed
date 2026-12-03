@@ -112,3 +112,21 @@ See **DIRECTION.md**: the full agreed redesign, with examples. It overrides the 
 - Idea #1 is built as an addition to the spell circle. With no spell being built, clicking a thing lists what you can do to it (`actionsOn`): verbs that work on it, its fire if it burns, a gust at a mage, a ward on yourself, and "drop" for things you hold. Picking one starts the spell with the thing already chosen.
 - Lift and drop in one turn was too strong (4.8 vael for a 16 vael hit). A thing lifted this turn can only fall on your next turn (`Sustained.fresh`).
 - Next: idea #5, the crisis needs more pressure so the energy budget bites. Ideas: more fire starts, the raider rekindling, a second problem mid-crisis such as a flood or a cart stuck on the bridge, and scoring on energy left.
+
+## Big changes, step 2: crisis encounters
+
+- `src/engine/crisis.ts` adds beats (`ignite`, `wind`, `flee`), the forecast (`upcomingBeats`) and the score (`crisisScore`, in stars). Beats run at the start of their round.
+- The burning village is now a crisis. Hanna is at home in the east house; fire reaches her door in round 2, sparks hit the west meadow in round 3, and the wind swings toward the bridge in round 4. The goal is 3 of 4 by round 7.
+- Scripted results:
+  - doing nothing fails;
+  - water over the bridge, or an ice crossing, saves 3 (1 star);
+  - fog alone now fails;
+  - guarding the bridge, then walking up and cooling the door fire, saves 4 with 74% strength left (3 stars);
+  - over-spending saves 4 for 2 stars.
+- Hot things now cool each round (`coolDown`, half the gap to the air; water is left alone). Before this, a smothered log stayed "too hot to pass" forever.
+- The camera sits the board higher and a little smaller, so the spell circle covers less of it.
+- Next ideas:
+  - a second crisis, such as a flood or a collapsed mine, to prove the beat system beyond fire;
+  - beats that react to the player (the raider relights a fire you put out);
+  - a round summary after each round;
+  - counting life drawn in the score once drawing exists.

@@ -21,4 +21,5 @@ export { vael } from './log';
 export * from './clouds';
 export * from './fire';
 export * from './villagers';
+export * from './crisis';
 export * from './reactions';

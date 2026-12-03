@@ -153,7 +153,7 @@ function stepAround(state: Encounter, p: Vec2, dir: Vec2, s: number): Vec2 {
 export function moveVillagers(state: Encounter): void {
   const step = 0.1;
   for (const v of state.villagers) {
-    if (v.status === 'safe' || v.status === 'lost') continue;
+    if (v.status === 'safe' || v.status === 'lost' || v.status === 'home') continue;
     const route = villagerRoute(state, v);
     const startedOnBridge = onBridge(state, v.position);
     let budget: number = V.villagerStep;

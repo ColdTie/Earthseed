@@ -96,7 +96,8 @@ export const TUNING = {
   scene: {
     cameraYawDeg: 45,
     cameraPitchDeg: 35.264, // true isometric
-    fitMargin: 1.06, // breathing room around the tile
+    fitMargin: 1.2, // breathing room around the tile
+    viewLift: 0.07, // share of the view height the tile sits above centre, clear of the spell circle
     zoomMin: 0.7,
     zoomMax: 3,
     zoomStep: 1.15,
@@ -253,6 +254,8 @@ export const TUNING = {
     // Hot plates: hot stone or metal scalds whoever stands by it.
     scaldTemp: 80, // °C
     scaldReach: 0.6, // m beyond the footprint
+    airTemp: 12, // °C: what hot things cool back toward
+    coolShare: 0.5, // share of the gap to the air a hot, unburning thing loses each round
     // Clouds block sight.
     smokeRadius: 1.4, // m
     smokeOffset: 1.2, // m downwind of the fire
@@ -293,6 +296,12 @@ export const TUNING = {
     regenScale: 0.4, // regen per turn is small next to a spell: energy is a budget for the whole crisis
   },
 
+  /** Crisis encounters: forecast and score. */
+  crisis: {
+    forecastBeats: 2, // how many coming beats the player is shown
+    strengthStar: 0.6, // share of max energy left for the third star
+  },
+
   /** "The burning village" prototype scenario. Energy is at real-world scale here (vael). */
   village: {
     playerEnergy: 8_000_000, // 80 vael
@@ -306,8 +315,11 @@ export const TUNING = {
     villagerStep: 3.5, // m a villager walks each round
     villagerFear: 0.7, // m beyond a fire's footprint a villager won't walk into
     villagerSafeX: -3.6, // west of this, a villager is safe
-    rounds: 8, // the villagers must be across by the end of this round
-    needed: 2, // villagers that must reach safety
+    rounds: 7, // the villagers must be across by the end of this round
+    needed: 3, // villagers that must reach safety (of 4)
+    doorFireRadius: 3.2, // m: grass that catches around Hanna's door in round 2
+    sparkRadius: 1.9, // m: west-meadow grass that catches in round 3
+    windLater: { x: 0.9, y: -0.2 }, // m per round: the wind after it swings in round 4
     wind: { x: -0.8, y: 0.3 }, // m per round: clouds drift with it, fire leans into it
     riverStripMass: 400, // kg of river a spell grabs (lift, push)
     riverIceMass: 25, // kg of surface water a heat or cool spell changes on a river strip

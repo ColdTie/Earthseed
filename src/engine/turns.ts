@@ -12,6 +12,7 @@ import { beginEvents, startOfTurnHazards, syncWorn, takeEvents } from './hazards
 import { endOfRoundWorld } from './reactions';
 import { feedSmoke } from './clouds';
 import { villagerCounts } from './villagers';
+import { runBeats, type Beat } from './crisis';
 import { canScry, forgetIntent, scry } from './scry';
 import { canWalk } from './movement';
 import { intentStillValid, planMove, planPosition } from './ai';
@@ -71,7 +72,8 @@ export interface EncounterSetup {
   objects: Omit<WorldObject, 'height' | 'speed' | 'heldBy'>[];
   river?: RiverInfo | null;
   obstacles?: Obstacle[];
-  villagers?: { id: string; name: string; position: Vec2 }[];
+  villagers?: { id: string; name: string; position: Vec2; home?: boolean }[];
+  beats?: Beat[];
   goal?: Goal | null;
   wind?: Vec2;
   rules?: Partial<WorldRules>;
@@ -129,7 +131,8 @@ export function createEncounter(setup: EncounterSetup): Encounter {
     events: [],
     obstacles: (setup.obstacles ?? []).map((o) => ({ ...o, center: { ...o.center } })),
     clouds: (setup.clouds ?? []).map((c, k) => ({ ...c, id: `cloud-start-${k}`, position: { ...c.position } })),
-    villagers: (setup.villagers ?? []).map((v) => ({ ...v, position: { ...v.position }, status: 'walking' as const })),
+    villagers: (setup.villagers ?? []).map(({ home, ...v }) => ({ ...v, position: { ...v.position }, status: home ? ('home' as const) : ('walking' as const) })),
+    beats: structuredClone(setup.beats ?? []),
     goal: setup.goal ? { ...setup.goal } : null,
     wind: { ...(setup.wind ?? { x: 0, y: 0 }) },
     rules: {
@@ -324,8 +327,9 @@ function startTurnOrSkip(state: Encounter): void {
       if (state.phase !== 'combat') return;
       state.round += 1;
       state.turnIndex = 0;
-      planIntents(state, registryFor(state));
       log(state, null, `Round ${state.round}${state.suddenDeath ? ' (sudden death)' : ''}.`);
+      runBeats(state);
+      planIntents(state, registryFor(state));
     }
     const actor = currentActor(state);
     if (actor && !actor.knockedOut) {

@@ -72,6 +72,12 @@ This file is the source of truth. If anything here conflicts with older notes, t
 | View | Isometric, using an orthographic 3D camera |
 | Platform | Browser |
 
+### 2.0 Crisis encounters
+
+- Most encounters are practical problems a village mage would face (wildfire, flood, a collapsed mine), not duels. Fights are a seasoning.
+- A crisis gets worse on a schedule of beats (fire breaks out, the wind swings, someone needs help). Each beat is announced a round or two ahead, in the scenario panel and as rings on the map, so the player can plan before it lands.
+- Each crisis has several solutions and lasts about six or seven rounds. It is scored in stars: one for the goal, one for saving everyone, one for finishing with enough strength left. Life drawn will count against the score once drawing exists.
+
 ### 2.1 Movement
 
 - Before acting, a mage may walk up to 3 m (tuning) from where its turn began. Walking is free. You can reposition within that circle as often as you like until you act.

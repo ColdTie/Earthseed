@@ -328,3 +328,10 @@
 .overlap-item.verb:hover { background: rgba(217, 154, 43, 0.15); }
 .overlap-item.verb .overlap-label { color: var(--ink); }
 .overlap-item.verb .overlap-detail { color: var(--energy-deep); font-style: italic; }
+
+/* Crisis: what is coming, and the score */
+.sc-coming { border-top: 1px solid var(--panel-line); padding-top: 6px; margin-bottom: 8px; }
+.sc-beat { color: var(--muted); font-style: italic; }
+.sc-beat.next { color: var(--warn); font-style: normal; }
+.result-stars { font-size: 26px; letter-spacing: 4px; color: var(--energy-deep); }
+.result-detail { font-size: 13px; color: var(--muted); margin: -6px 0 14px; }

@@ -15,6 +15,7 @@ import { Floaters } from './render/floaters';
 import { moveReach } from './engine';
 import { describeThing } from './ui/inspect';
 import { actionsOn } from './engine/targeting';
+import { upcomingBeats } from './engine/crisis';
 import { pickAt } from './ui/picking';
 import './ui/styles.css';
 import { buildTerrain, surfaceHeight } from './world/layout';
@@ -128,7 +129,10 @@ async function start(): Promise<void> {
       // Nothing being built: a click on a thing lists what you can do to it…
       if (hud.idle) {
         const thing = pickAt(thingsOnScreen(), { x: e.clientX, y: e.clientY }, TUNING.ui.pickRadiusPx)[0];
-        if (thing && hud.openThing(thing.id, e.clientX, e.clientY)) return;
+        if (thing && hud.openThing(thing.id, e.clientX, e.clientY)) {
+          tip.style.display = 'none';
+          return;
+        }
       }
       // …and a ground click walks there (and can be redone until you act).
       if (hud.idle) {
@@ -232,6 +236,11 @@ async function start(): Promise<void> {
     floaters.update(session.state);
     worldFx.update(session.state, now / 1000, dt);
     worldFx.showSpot(hud.targetingView.wantsSpot ? hud.targetingView.at : null);
+    const st = session.state;
+    const nextFires = st.phase === 'combat'
+      ? upcomingBeats(st).filter((b) => b.round === st.round + 1).flatMap((b) => b.effects.flatMap((e) => (e.kind === 'ignite' ? [{ at: e.at, radius: e.radius }] : [])))
+      : [];
+    worldFx.showForecast(nextFires, now / 1000);
     if (hud.idle && !animator.busy) {
       const me = session.player;
       const start = session.state.turnStart?.casterId === me.id ? session.state.turnStart.position : me.position;

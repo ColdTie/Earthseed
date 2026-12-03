@@ -135,18 +135,19 @@ export function actionsOn(state: Encounter, casterId: string, thingId: string, r
   if (!o || o.destroyed || o.wornBy) return out;
   if (distance(caster.position, o.position) > TUNING.distance.maxRange || !canSee(state, caster.position, o.position, o.id)) return out;
   const name = o.name ?? o.id;
+  // A burning thing: its fire first (that is usually the point), then the thing itself.
+  // Heating a fire that already burns is left out: it only clutters the list.
+  const fire = targetRunes.find((t) => isFireRune(t));
+  if (fire && matchesRune(fire, o)) {
+    for (const v of verbs) {
+      if (v.noTarget === 'ward' || v.costModel === 'lift' || (v.costModel === 'thermal' && (v.heatSign ?? 1) > 0)) continue;
+      out.push({ runes: [v.id, fire.id], targetId: o.id, label: `${v.word} the fire on the ${name}` });
+    }
+  }
   for (const v of verbs) {
     if (v.noTarget === 'ward') continue;
     const rune = targetRunes.find((t) => !isAirRune(t) && !isFireRune(t) && matchesRune(t, o) && canAffect(o, casterId, [v]));
     if (rune) out.push({ runes: [v.id, rune.id], targetId: o.id, label: `${v.word} the ${name}` });
-  }
-  // A burning thing: its fire is a target of its own.
-  const fire = targetRunes.find((t) => isFireRune(t));
-  if (fire && matchesRune(fire, o)) {
-    for (const v of verbs) {
-      if (v.noTarget === 'ward' || v.costModel === 'lift') continue;
-      out.push({ runes: [v.id, fire.id], targetId: o.id, label: `${v.word} the fire on the ${name}` });
-    }
   }
   return out;
 }

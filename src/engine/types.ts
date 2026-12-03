@@ -155,7 +155,8 @@ export interface Villager {
   id: string;
   name: string;
   position: Vec2;
-  status: 'walking' | 'waiting' | 'safe' | 'lost';
+  /** `home`: hasn't noticed yet; won't move until a beat sends them out. */
+  status: 'home' | 'walking' | 'waiting' | 'safe' | 'lost';
   /** Why it is waiting, for the HUD. */
   note?: string;
 }
@@ -268,6 +269,8 @@ export interface Encounter {
   events: CastEvent[];
   /** Smoke, steam and fog hanging over the arena. */
   clouds: Cloud[];
+  /** What the crisis does, round by round (crisis encounters). */
+  beats: import('./crisis').Beat[];
   /** Villagers to bring to safety (rescue encounters). */
   villagers: Villager[];
   /** What winning means; null for a plain duel. */

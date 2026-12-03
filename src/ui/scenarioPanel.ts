@@ -1,6 +1,7 @@
 import { WARDS } from '../data/wards';
 import type { Encounter } from '../engine/types';
 import { villagerCounts } from '../engine/villagers';
+import { upcomingBeats } from '../engine/crisis';
 import { clear, el } from './dom';
 
 const COMPASS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
@@ -32,10 +33,17 @@ export class ScenarioPanel {
     );
     const list = el('div', { class: 'sc-villagers' });
     for (const v of state.villagers) {
-      const status = v.status === 'safe' ? 'safe' : v.status === 'lost' ? 'lost' : v.status === 'waiting' ? `waiting: ${v.note ?? '…'}` : v.note ? `walking (${v.note})` : 'walking';
+      const status = v.status === 'safe' ? 'safe' : v.status === 'lost' ? 'lost' : v.status === 'home' ? 'at home' : v.status === 'waiting' ? `waiting: ${v.note ?? '…'}` : v.note ? `walking (${v.note})` : 'walking';
       list.append(el('div', { class: `sc-villager ${v.status}` }, el('span', { class: 'sc-name', text: v.name }), el('span', { class: 'sc-status', text: status })));
     }
     this.root.append(list);
+    // Know before you cast: what the crisis does next.
+    const coming = state.phase === 'combat' ? upcomingBeats(state) : [];
+    if (coming.length > 0) {
+      const box = el('div', { class: 'sc-coming' }, el('div', { class: 'sc-mage', text: 'Coming up' }));
+      for (const b of coming) box.append(el('div', { class: `sc-beat${b.round === state.round + 1 ? ' next' : ''}`, text: b.forecast }));
+      this.root.append(box);
+    }
     for (const c of state.casters) {
       if (c.id === playerId) continue;
       const box = el('div', { class: 'sc-wards' });
