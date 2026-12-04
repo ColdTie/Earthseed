@@ -10,8 +10,7 @@ Ideas and loose ends kept out of the current slice. The old prototype's notes ar
 
 ### Asked for, not built yet (The Riverbank)
 
-1. **The gem's wording:** `LINES.released` says "you have stopped bleeding". The gem means Abel's strength no longer drains into the ward, so reword it, for example "the ward no longer drinks from you".
-2. **The soldiers take Abel for a Rider:** after the first warded blow they no longer shout "Witch-blood!" (`LINES.soldiersTurn`). One soldier flees off the tile and the other rushes Abel. The gem teaches the push at that moment, and a hard push knocks the rusher out.
+1. **The soldiers take Abel for a Rider:** after the first warded blow they no longer shout "Witch-blood!" (`LINES.soldiersTurn`). One soldier flees off the tile and the other rushes Abel. The gem teaches the push at that moment, and a hard push knocks the rusher out.
    - Needs: flee and rush moves in the engine; a fled soldier counts as gone for the win; a new trigger for the push lesson; new lines; new routes (`src/data/routes.ts`, the route tests and the browser playtest); and the mission text in `CLAUDE.md`.
    - Settle first: which soldier runs (suggestion: the spearman panics and the sergeant rushes). Does the runner escape for good? Suggestion: yes, and he raises the alarm that starts the forest chapter.
 

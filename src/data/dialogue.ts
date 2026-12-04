@@ -18,7 +18,7 @@ export const LINES = {
 
   gemRelease1: { speaker: 'gem', text: 'Breathe, boy. Keep the branch, but feel what you wrapped around it. A ward, and it is drinking you.' },
   gemRelease2: { speaker: 'gem', text: 'You can turn it off. Find its thread in your chest and cut it. Click yourself.' },
-  released: { speaker: 'gem', text: 'Good. The branch is only wood again, and you have stopped bleeding.' },
+  released: { speaker: 'gem', text: 'Good. The branch is only wood again, and the ward no longer drinks from you.' },
 
   gemPush1: { speaker: 'gem', text: 'Now listen. Wood is slow. Do not let them close.' },
   gemPush2: { speaker: 'gem', text: 'Push the air itself at him. Pressure, not muscle. Hard enough, and he stays down. Click a soldier.' },
