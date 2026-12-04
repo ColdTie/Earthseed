@@ -28,6 +28,8 @@ async function startGame(): Promise<void> {
   }
   let busy = true;
   let casting: { target: string; force: number } | null = null;
+  /** The action playing now ends Abel's turn, so the soldiers move next. */
+  let ending = false;
 
   gv.onSay = (line) => hud.say(line);
   gv.onDrain = (amount, reason) => {
@@ -38,7 +40,8 @@ async function startGame(): Promise<void> {
   const refresh = () => {
     hud.setStrength(strengthShare(state), 0);
     hud.setShell(state.shellOn, canRelease(state) && !busy);
-    hud.setTurn(busy ? (isOver(state) ? null : 'They move…') : turnText(state), busy && state.beat === 'fight');
+    const theirMove = busy && ending && !isOver(state);
+    hud.setTurn(theirMove ? 'They move…' : busy && isOver(state) ? null : turnText(state), theirMove && state.beat === 'fight');
     hud.setEndTurn(!busy && !isOver(state));
     gv.setPulses(state, busy ? [] : pulseTargets(state));
     gv.showWalkRange(busy || isOver(state) ? null : abel(state).pos, walkLeft(state));
@@ -51,9 +54,8 @@ async function startGame(): Promise<void> {
     casting = null;
     hud.showTip(0, 0, null);
     busy = true;
-    const ends = a.kind === 'strike' || a.kind === 'push' || a.kind === 'wait';
+    ending = a.kind === 'strike' || a.kind === 'push' || a.kind === 'wait';
     refresh();
-    if (ends && state.beat === 'fight') hud.setTurn('They move…', true);
     const r = act(state, a);
     const before = state;
     hud.setStrength(strengthShare(before), 0);

@@ -49,7 +49,7 @@ A short, turn-based story campaign about a young mage whose magic is paid for ou
 ### Missions
 
 1. **The Hollow** (planned): sneak across the farm past bandits and soldiers. Cornered, Abel conceals himself with magic by accident; holding the veil drains him.
-2. **The Riverbank** (built, playable now): the family is pinned against the river by three soldiers. Abel grabs a fallen branch; his magic wraps it in a ward on its own and the first blow kills. The voice teaches him to let the ward go, then, after his next branch hit, to push the air itself.
+2. **The Riverbank** (built, playable now): the family is pinned against the river by three soldiers. Abel grabs a fallen branch; his magic wraps it in a ward on its own and the first blow kills. The voice teaches him to turn the ward off (he keeps the branch), then, after his next branch hit, to push the air itself.
 3. **The road to town** (later).
 
 ## 2. Pillars
@@ -68,10 +68,10 @@ A short, turn-based story campaign about a young mage whose magic is paid for ou
 
 ## 4. Rules (The Riverbank)
 
-- **Turns.** Abel may walk up to 3 m, then act: strike or push (ends the turn), or end the turn. Picking up the branch, walking and letting the ward go don't end it.
+- **Turns.** Abel may walk up to 3 m, then act: strike or push (ends the turn), or end the turn. Picking up the branch, walking and turning the ward off don't end it.
 - **Soldiers telegraph.** Each soldier commits to a move before Abel's turn: a red ring where his sword will land, or an amber arrow where he will advance. Step out of the ring and the blow misses.
 - **Strength.** One bar. Sword hits, swings, spells and the ward all drain it. Zero is collapse (retry from the first fight turn).
-- **The warded branch.** The accidental ward costs a lot to form and keeps draining every turn until released. A warded blow drops a man; a bare blow only staggers him.
+- **The warded branch.** The accidental ward costs a lot to form and keeps draining every turn until turned off. Abel keeps the branch either way. A warded blow drops a man; a bare blow only staggers him.
 - **Push · air.** Range 7 m. The slider sets launch speed; cost is ½mv² × waste, through the body curve. Outcomes: shoved, knocked flat, slammed into a tree (dazed), thrown into the other soldier (both dazed), into the river (swept away), over the edge.
 - **Dazed.** Down for a round; any blow then knocks him out.
 - **Three ways to win:** the river, the oak, or the branch kept warded (costliest). See `src/data/routes.ts`.

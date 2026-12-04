@@ -29,7 +29,7 @@ export function menuFor(s: FightState, thing: string): { title: string; items: A
     if (s.shellOn && s.unlocked.includes('release')) {
       const a: Action = { kind: 'release' };
       const p = previewAction(s, a);
-      items.push({ id: 'release', verb: 'Let the ward go', line: `${p.line} Stops the drain.`, enabled: canRelease(s), action: a, isNew: !s.spoken.includes('released') });
+      items.push({ id: 'release', verb: 'Turn off the ward', line: `${p.line} Stops the drain.`, enabled: canRelease(s), action: a, isNew: !s.spoken.includes('released') });
     }
     items.push({ id: 'wait', verb: 'End turn', line: previewAction(s, { kind: 'wait' }).line, enabled: true, action: { kind: 'wait' } });
     return { title: held ? 'Abel, with the branch' : 'Abel', items };

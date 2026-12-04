@@ -55,7 +55,7 @@ export function previewAction(s: FightState, a: Action): Preview {
     case 'release':
       return {
         ...none,
-        line: 'Let the ward around the branch go.',
+        line: 'The ward fades. You keep the branch.',
         upkeepShare: -shareOfBody(s, TUNING.branch.shellUpkeep),
       };
     case 'strike': {

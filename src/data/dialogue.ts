@@ -16,16 +16,16 @@ export const LINES = {
   firstKill: { speaker: 'abel', text: 'I… I only meant to stop him.' },
   soldiersTurn: { speaker: 'soldier', text: 'Witch-blood! Get the boy!' },
 
-  gemRelease1: { speaker: 'gem', text: 'Breathe, boy. You have wrapped that branch in a ward, and it is drinking you.' },
-  gemRelease2: { speaker: 'gem', text: 'Let it go. Open your hand around it, in your mind. Click the branch.' },
-  released: { speaker: 'gem', text: 'Good. Feel that? You stopped bleeding.' },
+  gemRelease1: { speaker: 'gem', text: 'Breathe, boy. Keep the branch, but feel what you wrapped around it. A ward, and it is drinking you.' },
+  gemRelease2: { speaker: 'gem', text: 'You can turn it off. Find its thread in your chest and cut it. Click yourself.' },
+  released: { speaker: 'gem', text: 'Good. The branch is only wood again, and you have stopped bleeding.' },
 
   gemPush1: { speaker: 'gem', text: 'Now listen. Wood is slow. Do not let them close.' },
   gemPush2: { speaker: 'gem', text: 'Push the air itself at him. Pressure, not muscle. Click a soldier.' },
   firstPush: { speaker: 'gem', text: 'There. Spend only what the push needs.' },
 
   low: { speaker: 'gem', text: 'You are running dry. Careful, or you will fall where you stand.' },
-  shellLow: { speaker: 'gem', text: 'The ward is still drinking. Let it go!' },
+  shellLow: { speaker: 'gem', text: 'The ward is still drinking. Turn it off!' },
 
   won1: { speaker: 'family', text: 'Abel! Abel, you came back for us.' },
   won2: { speaker: 'abel', text: 'There is a voice in the stone, Mira. I will tell you on the road.' },

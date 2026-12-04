@@ -98,7 +98,7 @@ export class Hud {
     if (!on) return;
     this.chip.append(el('span', 'dot'), el('span', '', `Warded branch: −${pct(TUNING.branch.shellUpkeep / TUNING.body.abelMax)} each turn`));
     if (canRelease) {
-      const b = el('button', '', 'Let it go');
+      const b = el('button', '', 'Turn it off');
       b.addEventListener('click', () => this.onRelease());
       this.chip.append(b);
     }

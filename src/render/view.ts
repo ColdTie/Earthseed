@@ -455,6 +455,9 @@ export class GameView {
         return;
       }
       case 'shellReleased': {
+        // A spell turned off, not a branch dropped: the gem flares and the ward breaks up into teal motes.
+        this.flare = 0.8;
+        this.burst(this.branch.getWorldPosition(new THREE.Vector3()), PALETTE.ward, 10);
         await this.tween(0.4, (u) => {
           const k = 1 - u;
           this.shell.scale.set(0.11 * (1 + u), 0.11 * (1 + u), 0.42 * (1 + u * 0.3));

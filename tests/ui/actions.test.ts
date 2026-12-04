@@ -21,11 +21,16 @@ describe('what a click offers', () => {
     expect(strike.line).toMatch(/rear guard/);
   });
 
-  it('after the gem speaks, Abel pulses and offers to let the ward go', () => {
+  it('after the gem speaks, Abel pulses and offers to turn the ward off, keeping the branch', () => {
     const s = afterFirstKill();
     expect(pulseTargets(s)).toEqual(['abel']);
-    const items = menuFor(s, 'abel')!.items.map((i) => i.id);
+    const menu = menuFor(s, 'abel')!;
+    const items = menu.items.map((i) => i.id);
     expect(items).toEqual(['release', 'wait']);
+    const turnOff = menu.items[0]!;
+    expect(turnOff.verb).toBe('Turn off the ward');
+    expect(turnOff.line).toMatch(/keep the branch/);
+    expect(turnOff.line).not.toMatch(/let .* go|drop/i);
     // The held branch leads to the same menu.
     expect(menuFor(s, 'branch')!.items.map((i) => i.id)).toEqual(items);
   });

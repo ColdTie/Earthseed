@@ -64,7 +64,7 @@ describe('the first blow', () => {
     expect(strength(s)).toBeCloseTo(MAX - TUNING.branch.shellFormCost - TUNING.branch.shellUpkeep);
   });
 
-  it('turn 2 opens with the gem teaching him to let the ward go', () => {
+  it('turn 2 opens with the gem teaching him to turn the ward off', () => {
     const r = play(createFight(), [{ kind: 'pickUp' }, { kind: 'strike', target: 'rearguard' }]);
     expect(r.state.turn).toBe(2);
     expect(r.state.unlocked).toEqual(['release']);
@@ -90,10 +90,11 @@ describe('the warded branch', () => {
     expect(strength(s)).toBeCloseTo(after);
   });
 
-  it('releasing is free and does not end the turn', () => {
+  it('turning the ward off is free, keeps the branch in hand and does not end the turn', () => {
     const s = turnTwo();
     const r = act(s, { kind: 'release' });
     expect(r.state.turn).toBe(s.turn);
+    expect(r.state.hasBranch).toBe(true);
     expect(strength(r.state)).toBe(strength(s));
     expect(lines(r.events)).toContain('released');
     expect(canAct(r.state, { kind: 'release' })).toBe(false);
