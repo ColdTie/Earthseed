@@ -3,40 +3,40 @@ import type { Action } from '../engine/types';
 /**
  * Known ways through the riverbank, used by the engine tests and the browser playtest.
  * Walks name ground points; the browser test clicks them on screen.
+ *
+ * After the first blow the young soldier runs, the sergeant holds for a turn, then charges on
+ * turn 3 and the gem teaches the push. Every route below is a way to deal with that charge.
  */
 const opening: Action[] = [
   { kind: 'pickUp' },
   { kind: 'strike', target: 'rearguard' },
 ];
-/** Turn the ward off, let them come, then the first bare-branch hit that earns the push lesson. */
-const lesson: Action[] = [...opening, { kind: 'release' }, { kind: 'wait' }, { kind: 'strike', target: 'sergeant' }];
 
 export const ROUTES: Record<'river' | 'oak' | 'force' | 'branch' | 'collapse', Action[]> = {
-  /** Step out of the red rings, south of each man, and blast him into the river. */
+  /** Work round south of him, out of his charge, and blast him north into the river. */
   river: [
-    ...lesson,
-    { kind: 'walk', to: { x: -0.23, y: -2.3 } },
+    ...opening,
+    { kind: 'release' },
+    { kind: 'walk', to: { x: -0.64, y: -3.29 } },
+    { kind: 'wait' },
+    { kind: 'walk', to: { x: 0.36, y: -5.02 } },
     { kind: 'push', target: 'sergeant', force: 0.62 },
-    { kind: 'walk', to: { x: 0.4, y: -3.6 } },
-    { kind: 'push', target: 'spearman', force: 0.75 },
   ],
-  /** Slam the young soldier into the oak, finish him while he's dazed, then the staggered sergeant. */
+  /** Sidestep the charge, slam him into the oak, and finish him while he's dazed. */
   oak: [
-    ...lesson,
-    { kind: 'walk', to: { x: -0.09, y: -2.5 } },
-    { kind: 'push', target: 'spearman', force: 0.5 },
-    { kind: 'strike', target: 'spearman' },
+    ...opening,
+    { kind: 'release' },
+    { kind: 'walk', to: { x: -0.2, y: -0.3 } },
+    { kind: 'wait' },
+    { kind: 'walk', to: { x: 0.58, y: -1.47 } },
+    { kind: 'wait' },
+    { kind: 'push', target: 'sergeant', force: 0.5 },
     { kind: 'strike', target: 'sergeant' },
   ],
-  /** Step out of both rings, then blast each man hard enough that he stays down. */
-  force: [
-    ...lesson,
-    { kind: 'walk', to: { x: -3.7, y: -1.4 } },
-    { kind: 'push', target: 'sergeant', force: 0.75 },
-    { kind: 'push', target: 'spearman', force: 0.75 },
-  ],
-  /** Never turn the ward off: club them both while it drinks you. */
-  branch: [...opening, { kind: 'wait' }, { kind: 'strike', target: 'sergeant' }, { kind: 'strike', target: 'spearman' }],
-  /** Keep the ward and do nothing: it and the swords bleed you out. */
-  collapse: [...opening, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }],
+  /** Meet the charge with a blast hard enough that he stays down. */
+  force: [...opening, { kind: 'release' }, { kind: 'wait' }, { kind: 'push', target: 'sergeant', force: 0.75 }],
+  /** Never turn the ward off: club him when he comes, while it drinks you. */
+  branch: [...opening, { kind: 'walk', to: { x: -0.11, y: -0.36 } }, { kind: 'wait' }, { kind: 'strike', target: 'sergeant' }],
+  /** Keep the ward and do nothing: it and the sword bleed you out. */
+  collapse: [...opening, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }],
 };

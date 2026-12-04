@@ -11,9 +11,10 @@ export type ActorKind = 'abel' | 'soldier' | 'family';
 
 /**
  * up: fighting. dazed: knocked flat for a round: loses its next turn, and any blow now knocks it out.
- * out: knocked out. swept: carried off by the river. fled: fell off the bank. dead: killed.
+ * out: knocked out. swept: carried off by the river. fell: went over the bank. fled: ran off the
+ * tile and got away. dead: killed.
  */
-export type ActorState = 'up' | 'dazed' | 'out' | 'swept' | 'fled' | 'dead';
+export type ActorState = 'up' | 'dazed' | 'out' | 'swept' | 'fell' | 'fled' | 'dead';
 
 export interface Actor {
   id: string;
@@ -48,9 +49,12 @@ export interface Arena {
   branchPos: Vec2;
 }
 
+/** `rush`: a charge, covering up to `TUNING.soldier.rushStep` instead of a normal step. */
 export type Intent =
-  | { kind: 'advance'; actor: string; to: Vec2 }
-  | { kind: 'swing'; actor: string; at: Vec2 }
+  | { kind: 'advance'; actor: string; to: Vec2; rush?: boolean }
+  | { kind: 'swing'; actor: string; at: Vec2; rush?: boolean }
+  /** Runs for `to`, a point past the tile edge, and is gone. */
+  | { kind: 'flee'; actor: string; to: Vec2 }
   | { kind: 'dazed'; actor: string }
   | { kind: 'threaten'; actor: string };
 
@@ -75,8 +79,6 @@ export interface FightState {
   intents: Intent[];
   beat: Beat;
   unlocked: Lesson[];
-  /** Branch hits landed since the release lesson. */
-  hitsSinceRelease: number;
   /** One-time lines already said. */
   spoken: string[];
   rng: RngState;
@@ -95,7 +97,9 @@ export type ShoveOutcome = 'moved' | 'knockedDown' | 'tree' | 'collide' | 'river
 /** What happened, in order, for the renderer to play back. */
 export type FightEvent =
   | { type: 'pickUp' }
-  | { type: 'walk'; actor: string; from: Vec2; to: Vec2 }
+  | { type: 'walk'; actor: string; from: Vec2; to: Vec2; run?: boolean }
+  /** Runs from `from` toward `to`, past the tile edge, and leaves the scene. */
+  | { type: 'flee'; actor: string; from: Vec2; to: Vec2 }
   | { type: 'shellForms' }
   | { type: 'shellReleased' }
   | { type: 'strike'; actor: string; target: string; shelled: boolean; result: ActorState }

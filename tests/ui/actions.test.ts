@@ -45,9 +45,11 @@ describe('what a click offers', () => {
     expect(push.line).toMatch(/hard enough, it knocks him out/i);
   });
 
-  it('the dead, the family and the end of the fight offer nothing', () => {
+  it('the dead, the man who ran, the family and the end of the fight offer nothing', () => {
     const s = afterFirstKill();
     expect(menuFor(s, 'rearguard')).toBeNull();
+    expect(menuFor(s, 'spearman')).toBeNull();
+    expect(menuFor({ ...s, unlocked: ['release', 'push'] }, 'spearman')).toBeNull();
     expect(menuFor(s, 'mother')).toBeNull();
     expect(menuFor({ ...s, beat: 'won' }, 'sergeant')).toBeNull();
   });
@@ -55,6 +57,8 @@ describe('what a click offers', () => {
   it('tips name things and their state', () => {
     const s = afterFirstKill();
     expect(tipFor(s, 'rearguard')).toMatch(/dead/);
+    // The young soldier has run off the tile: nothing to point at.
+    expect(tipFor(s, 'spearman')).toBeNull();
     expect(tipFor(s, 'father')).toMatch(/Father/);
     expect(tipFor(setActor(s, 'sergeant', { state: 'dazed' }), 'sergeant')).toMatch(/dazed/);
   });
@@ -83,7 +87,8 @@ describe('preview lines', () => {
     s = place(s, 'abel', { x: -6, y: -4 });
     s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
     expect(previewAction(s, { kind: 'push', target: 'sergeant', force: 0 }).line).toMatch(/keeps his feet/);
-    expect(previewAction(s, { kind: 'strike', target: 'spearman' }).line).toMatch(/out of reach/);
+    const far = setActor(s, 'sergeant', { pos: { x: 4, y: -4 } });
+    expect(previewAction(far, { kind: 'strike', target: 'sergeant' }).line).toMatch(/out of reach/);
   });
 
   it('a hard push says he is out cold; a softer one warns that he will get up', () => {

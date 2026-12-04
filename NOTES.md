@@ -5,14 +5,9 @@ Ideas and loose ends kept out of the current slice. The old prototype's notes ar
 ## Next session: start here
 
 - **Branch:** all recent work is on `claude/peaceful-brown-5kxu4z` (it continues `claude/nifty-einstein-5cp3n6`), ahead of the default branch `claude/optimistic-volta-sgxeY` and not merged. Start from it.
-- **State:** The Riverbank plays start to finish. `npm test` (83 unit tests) and `npm run e2e` (9 browser checks) pass.
+- **State:** The Riverbank plays start to finish. `npm test` (94 unit tests) and `npm run e2e` (10 browser checks) pass.
 - **Published page:** a private artifact, slug `9c25104a-d877-4f4f-82ac-964740584953`. After each change, run `npm run build` and republish `dist/index.html` to that slug.
-
-### Asked for, not built yet (The Riverbank)
-
-1. **The soldiers take Abel for a Rider:** after the first warded blow they no longer shout "Witch-blood!" (`LINES.soldiersTurn`). One soldier flees off the tile and the other rushes Abel. The gem teaches the push at that moment, and a hard push knocks the rusher out.
-   - Needs: flee and rush moves in the engine; a fled soldier counts as gone for the win; a new trigger for the push lesson; new lines; new routes (`src/data/routes.ts`, the route tests and the browser playtest); and the mission text in `CLAUDE.md`.
-   - Settle first: which soldier runs (suggestion: the spearman panics and the sergeant rushes). Does the runner escape for good? Suggestion: yes, and he raises the alarm that starts the forest chapter.
+- **Next:** plan the forest chapter with the user (ideas below). Ask for their vision first.
 
 ## Story and missions
 
@@ -52,20 +47,22 @@ Deep in the old forest, Abel and his family are split up. They had agreed to mee
 
 ## The riverbank
 
-- **Balance:** strength was raised to 150 kJ after playtests ended near 14%; a run that follows the gem now wins near 45%. The branch route (never turning the ward off) is viable but the costliest. Watch playtests: if it feels too easy, raise `shellUpkeep`.
+- **The Rider beat:** after the first blow the young soldier (`RIVERBANK_RUNNER`) runs off the east edge and gets away; he is the forest chapter's alarm. The sergeant holds on turn 2 and charges on turn 3 (`TUNING.script.rushTurn`, up to `rushStep`), and the gem teaches the push as he commits to it.
+- **Balance:** with only the sergeant left after the first blow, the known wins end near 61–62% strength (force, river, oak) and the branch route (ward never off) near 59%. Ward upkeep went from 12 to 20 kJ a turn so the branch stays the costliest; at 12 kJ it was the cheapest. The fight is now short (force wins on the first push turn): watch playtests for "too easy".
+- **Thrown into another soldier** can no longer happen in the Riverbank, since only the sergeant is left to push. The rule and its tests stay for missions with more men.
 - **Push direction is always straight away from Abel.** Positioning is the puzzle. A "pull" or aimed push would be a new verb: ask first.
-- **Soldiers don't use the river or trees against Abel.** They only advance and swing.
+- **Soldiers don't use the river or trees against Abel.** They only advance, swing and charge.
 - **Clicks on figures win over the ground under them.** Q/E rotation solves hidden spots; a held key to force "walk here" might help.
 - **The camera fits the whole tile.** Figures are small on a laptop; consider a closer default zoom that follows Abel.
 - **From the two-run playtest, not fixed yet:**
   - A click menu can open over the thing you clicked.
   - Abel walks through fallen bodies; walks have no collision.
-  - Two soldiers who commit to the same spot stack their red rings into one.
+  - Two soldiers who commit to the same spot stack their red rings into one (no longer comes up in the Riverbank, where one soldier is left; matters for later missions).
   - Story lines that move on by themselves are easy to miss; consider a short log or a longer hold.
 
 ## Tech
 
 - **Bundle** is about 650 kB (three.js). Fine for now.
-- **Browser playtest** runs in software WebGL. After every step it fails if any two HUD boxes overlap or one runs off the screen, and on every story line if the click hint covers its words. The shortest win also runs on a phone-sized screen.
+- **Browser playtest** runs in software WebGL. After every step it fails if any two HUD boxes overlap or one runs off the screen, and on every story line if the click hint covers its words. The shortest win also runs on a phone-sized screen. One check follows the young soldier off the tile (gone from view, nothing left to click) and the sergeant's charge.
 - **The backdrop** (cloud sea, forest far below, waterfall) costs about a third of each frame in software WebGL, which slows the playtest; on a real GPU it is negligible.
 - **Start-up never leaves a blank page.** WebGL is tried with plainer settings if the first fail; if none open, a card gives the browser's reason and a Try again button. If the browser takes the view away mid-game, a card offers a reload and leaves by itself when the view returns. Shaders compile after the first paint, and large high-density screens draw within a pixel budget (`LOOK.render`). The browser playtest checks both cards.

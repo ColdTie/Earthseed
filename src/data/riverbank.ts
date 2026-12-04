@@ -1,4 +1,4 @@
-import type { Actor, Arena } from '../engine/types';
+import type { Actor, Arena, Vec2 } from '../engine/types';
 import { TUNING } from './tuning';
 
 /**
@@ -19,6 +19,15 @@ export const RIVERBANK_ARENA: Arena = {
     { id: 'birch', pos: { x: -2.6, y: 2.4 }, radius: 0.3 },
   ],
   branchPos: { x: -4.1, y: -2.6 },
+};
+
+/**
+ * The soldier who takes Abel for a Rider after the first blow and runs. He gets away and will
+ * raise the alarm. He leaves by the east edge, clear of the trees and the family.
+ */
+export const RIVERBANK_RUNNER: { id: string; exit: Vec2 } = {
+  id: 'spearman',
+  exit: { x: 9.6, y: -0.9 },
 };
 
 const soldier = (id: string, name: string, x: number, y: number, facing: number): Actor => ({

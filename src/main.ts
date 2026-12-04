@@ -99,7 +99,7 @@ async function startGame(): Promise<void> {
       sub: 'The Riverbank',
       body: [
         'Mother holds you too tightly. Father looks at the branch, then at the gem, and says nothing.',
-        'The town is eight kilometres east. You will have to reach it before more soldiers come.',
+        'Somewhere in the trees the young soldier is still running, and he saw everything. The town is eight kilometres east. Reach it before he brings the others.',
       ],
       stats: [
         ['strength left', pct(strengthShare(state))],

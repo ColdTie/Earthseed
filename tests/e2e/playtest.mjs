@@ -28,13 +28,12 @@ const URL = `http://localhost:${PORT}/?fast`;
 
 // The same routes as src/data/routes.ts, written as clicks.
 const opening = [['pickUp'], ['strike', 'rearguard']];
-const lesson = [...opening, ['release'], ['wait'], ['strike', 'sergeant']];
 const ROUTES = {
-  river: [...lesson, ['walk', -0.23, -2.3], ['push', 'sergeant', 0.62], ['walk', 0.4, -3.6], ['push', 'spearman', 0.75]],
-  oak: [...lesson, ['walk', -0.09, -2.5], ['push', 'spearman', 0.5], ['strike', 'spearman'], ['strike', 'sergeant']],
-  force: [...lesson, ['walk', -3.7, -1.4], ['push', 'sergeant', 0.75], ['push', 'spearman', 0.75]],
-  branch: [...opening, ['wait'], ['strike', 'sergeant'], ['strike', 'spearman']],
-  collapse: [...opening, ['wait'], ['wait'], ['wait'], ['wait'], ['wait']],
+  river: [...opening, ['release'], ['walk', -0.64, -3.29], ['wait'], ['walk', 0.36, -5.02], ['push', 'sergeant', 0.62]],
+  oak: [...opening, ['release'], ['walk', -0.2, -0.3], ['wait'], ['walk', 0.58, -1.47], ['wait'], ['push', 'sergeant', 0.5], ['strike', 'sergeant']],
+  force: [...opening, ['release'], ['wait'], ['push', 'sergeant', 0.75]],
+  branch: [...opening, ['walk', -0.11, -0.36], ['wait'], ['strike', 'sergeant']],
+  collapse: [...opening, ['wait'], ['wait'], ['wait'], ['wait']],
 };
 const EXPECT = { river: 'won', oak: 'won', force: 'won', branch: 'won', collapse: 'lost' };
 
@@ -208,6 +207,45 @@ async function playRoute(browser, name, viewport = { width: 1366, height: 800 },
   if (beat !== EXPECT[name]) throw new Error(`${name}: expected ${EXPECT[name]}, got ${beat}`);
 }
 
+/**
+ * After the first blow the young soldier runs off the tile: he can no longer be seen, pointed at
+ * or clicked. The sergeant holds for a turn, then telegraphs his charge, and the push is taught.
+ */
+async function checkRunner(browser) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(URL);
+  await page.locator('.card button').click();
+  await settle(page);
+  const stood = await game(page, 'screenOf', 'spearman');
+  const before = await game(page, 'thingAt', stood.x, stood.y);
+  if (before !== 'spearman') throw new Error(`before the fight the young soldier's spot shows ${before}`);
+  for (const s of opening) await step(page, s);
+  const runner = await game(page, 'actor', 'spearman');
+  if (runner.state !== 'fled') throw new Error(`the young soldier is ${runner.state}, not fled`);
+  const after = await game(page, 'thingAt', stood.x, stood.y);
+  if (after === 'spearman') throw new Error('the young soldier can still be clicked where he stood');
+  await page.mouse.move(stood.x, stood.y, { steps: 4 });
+  await page.waitForTimeout(200);
+  const tips = await page.locator('.tip').allTextContents();
+  if (tips.some((t) => /young soldier/i.test(t))) throw new Error(`hovering his old spot still says "${tips.join(' ')}"`);
+  const hold = await game(page, 'intents');
+  if (hold.length !== 1 || hold[0].actor !== 'sergeant' || hold[0].kind !== 'threaten') throw new Error(`turn 1 should be the sergeant holding, not ${JSON.stringify(hold)}`);
+  await page.screenshot({ path: join(shots, 'runner-gone.png') });
+  await step(page, ['release']);
+  await step(page, ['wait']);
+  const charge = await game(page, 'intents');
+  if (!(charge.length === 1 && charge[0].rush === true)) throw new Error(`turn 2 should open on the charge, not ${JSON.stringify(charge)}`);
+  await openMenu(page, 'sergeant');
+  if (!(await page.locator('.menu button[data-action="push"]').count())) throw new Error('the push is not offered against the charge');
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: join(shots, 'charge.png') });
+  await page.close();
+  if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
+}
+
 /** One mouse-wheel notch zooms by LOOK.camera.zoomStep (1.07) and the opposite notch undoes it. */
 async function checkZoom(browser) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
@@ -301,6 +339,7 @@ const CHECKS = {
   ...Object.fromEntries(Object.keys(ROUTES).map((name) => [name, () => playRoute(browser, name)])),
   // The shortest win again on a phone-sized screen, where the HUD stacks.
   'branch@phone': () => playRoute(browser, 'branch', { width: 390, height: 844 }, 'branch-phone'),
+  runner: () => checkRunner(browser),
   zoom: () => checkZoom(browser),
   'no-webgl': () => checkNoWebgl(browser),
   'lost-view': () => checkLostView(browser),

@@ -23,6 +23,13 @@ export const LOOK = {
   anim: {
     walkSpeed: 2.4, // m/s
     soldierWalkSpeed: 2.2,
+    /** The sergeant's charge and the young soldier's flight. */
+    runSpeed: 4.4, // m/s
+    /** Leg-cycle speed of a walk and of a run (radians per second of the cycle). */
+    walkCycle: 9,
+    runCycle: 14,
+    /** A man who runs away fades out over his last metres before the tile edge. */
+    fleeFadeMetres: 1.4,
     strikeSeconds: 0.55,
     swingSeconds: 0.6,
     castSeconds: 0.5,

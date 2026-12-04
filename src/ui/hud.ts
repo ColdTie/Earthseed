@@ -6,7 +6,8 @@ import './styles.css';
 const SPEAKER_NAME: Record<Speaker, string> = {
   abel: 'Abel',
   gem: 'A voice, from the stone',
-  soldier: 'Soldier',
+  sergeant: 'The sergeant',
+  youngSoldier: 'The young soldier',
   family: 'Mira',
   narrator: '',
 };

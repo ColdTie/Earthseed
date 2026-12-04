@@ -1,12 +1,12 @@
 import type { LineId } from '../data/dialogue';
-import { RIVERBANK_ARENA, riverbankActors } from '../data/riverbank';
+import { RIVERBANK_ARENA, RIVERBANK_RUNNER, riverbankActors } from '../data/riverbank';
 import { TUNING } from '../data/tuning';
 import { actor, clampWalk, fighting } from './arena';
 import { abel, collapsed, drainAbel, strengthShare } from './body';
 import { dist, heading } from './geometry';
 import { seedRng } from './rng';
 import { pushCost, tracePush } from './shove';
-import { chooseIntents, runIntent } from './soldiers';
+import { chooseIntents, isRush, runIntent } from './soldiers';
 import type { Action, ActResult, Actor, FightEvent, FightState, Intent, Lesson, ShoveOutcome, Vec2 } from './types';
 
 export function createFight(seed: number = TUNING.rng.seed): FightState {
@@ -23,7 +23,6 @@ export function createFight(seed: number = TUNING.rng.seed): FightState {
     intents: [],
     beat: 'intro',
     unlocked: [],
-    hitsSinceRelease: 0,
     spoken: [],
     rng: seedRng(seed),
   };
@@ -136,6 +135,16 @@ function teachPush(s: FightState, events: FightEvent[]): FightState {
   return unlock(s, 'push');
 }
 
+/**
+ * Right after the first blow the ward gives Abel away: the young soldier takes him for a Rider
+ * and runs, and the others only turn on him.
+ */
+function reactToFirstBlow(s: FightState, killed: string): Intent[] {
+  return s.intents
+    .filter((i) => i.actor !== killed)
+    .map((i): Intent => (i.actor === RIVERBANK_RUNNER.id ? { kind: 'flee', actor: i.actor, to: { ...RIVERBANK_RUNNER.exit } } : { kind: 'threaten', actor: i.actor }));
+}
+
 /** Check for the end of the fight after anything changes. */
 function settle(s: FightState, events: FightEvent[]): FightState {
   if (isOver(s)) return s;
@@ -156,12 +165,15 @@ function settle(s: FightState, events: FightEvent[]): FightState {
 /** The soldiers' turn, then the start of Abel's next turn. */
 function endTurn(s: FightState, events: FightEvent[]): FightState {
   if (isOver(s)) return s;
-  const reacting = s.beat === 'fight' && s.intents.every((i) => i.kind === 'threaten');
-  if (reacting) s = say(s, events, 'soldiersTurn', true);
   for (const intent of s.intents) {
+    if (intent.kind === 'flee') s = say(s, events, 'riderSeen', true);
     const r = runIntent(s, intent);
     s = r.state;
     events.push(...r.events);
+    if (intent.kind === 'flee') {
+      s = say(s, events, 'runnerGone', true);
+      s = say(s, events, 'sergeantCalls', true);
+    }
     s = settle(s, events);
     if (isOver(s)) return s;
   }
@@ -178,26 +190,25 @@ function startTurn(s: FightState, events: FightEvent[]): FightState {
     s = settle(s, events);
     if (isOver(s)) return s;
   }
+  const intents = chooseIntents(s);
   if (s.beat === 'fight') {
     if (!s.unlocked.includes('release') && s.shellOn) {
       s = say(s, events, 'gemRelease1');
       s = say(s, events, 'gemRelease2');
       s = unlock(s, 'release');
-    } else if (
-      !s.unlocked.includes('push') &&
-      (s.hitsSinceRelease > 0 || s.turn >= TUNING.script.pushFallbackTurn || strengthShare(s) < TUNING.script.pushFallbackShare)
-    ) {
-      // After his next branch hit, once the soldiers have answered it, so he can try it at once.
-      // It comes anyway if the fight drags on or he runs low.
+    }
+    if (!s.unlocked.includes('push') && intents.some(isRush)) {
+      // The sergeant is about to charge: the gem answers with the push, so Abel can try it at once.
+      s = say(s, events, 'rushCall');
       s = teachPush(s, events);
     }
-    if (s.shellOn && s.unlocked.includes('release') && strengthShare(s) < TUNING.script.pushFallbackShare) {
+    if (s.shellOn && s.unlocked.includes('release') && strengthShare(s) < TUNING.script.shellWarnShare) {
       s = say(s, events, 'shellLow', true);
     } else if (strengthShare(s) < TUNING.body.lowShare) {
       s = say(s, events, 'low', true);
     }
   }
-  return { ...s, intents: chooseIntents(s) };
+  return { ...s, intents };
 }
 
 // ---------- acting ----------
@@ -253,7 +264,7 @@ export function act(state: FightState, action: Action): ActResult {
         s = say(s, events, 'shellForms');
         s = say(s, events, 'firstKill');
         s = setBeat(s, 'fight', events);
-        s = { ...s, intents: s.intents.map((i) => ({ kind: 'threaten' as const, actor: i.actor })).filter((i) => i.actor !== target.id) };
+        s = { ...s, intents: reactToFirstBlow(s, target.id) };
       } else {
         s = drainAbel(s, TUNING.branch.swingCost);
         events.push({ type: 'drain', amount: TUNING.branch.swingCost, reason: 'strike' });
@@ -262,7 +273,6 @@ export function act(state: FightState, action: Action): ActResult {
         result = left <= 0 ? 'out' : target.state;
         s = update(s, target.id, (a) => ({ ...a, strength: left, state: result }));
         events.push({ type: 'strike', actor: me.id, target: target.id, shelled: s.shellOn, result });
-        if (s.unlocked.includes('release')) s = { ...s, hitsSinceRelease: s.hitsSinceRelease + 1 };
       }
       s = settle(s, events);
       s = endTurn(s, events);
@@ -316,7 +326,7 @@ function applyShove(s: FightState, id: string, to: Vec2, outcome: ShoveOutcome, 
     case 'river':
       return update(s, id, (a) => ({ ...a, state: 'swept', strength: 0 }));
     case 'edge':
-      return update(s, id, (a) => ({ ...a, state: 'fled', strength: 0 }));
+      return update(s, id, (a) => ({ ...a, state: 'fell', strength: 0 }));
   }
 }
 

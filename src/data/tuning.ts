@@ -38,8 +38,11 @@ export const TUNING = {
     swingCost: 2_000, // J
     /** The accidental ward that forms on the first blow: Abel pours far too much in. */
     shellFormCost: 20_000, // J
-    /** Holding the ward around the branch, every turn. */
-    shellUpkeep: 12_000, // J per turn
+    /**
+     * Holding the ward around the branch, every turn. Set so that keeping it on stays the
+     * costliest way to win, even with only the sergeant left to beat.
+     */
+    shellUpkeep: 20_000, // J per turn
     /** Hits dealt to a soldier: bare branch, warded branch. */
     bareHits: 1,
     shelledHits: 2,
@@ -73,13 +76,18 @@ export const TUNING = {
     harmRollMax: 1.15,
     /** Soldiers stop this far short of Abel when they advance. */
     advanceStop: 1.2, // m
+    /** How far the sergeant covers when he charges: twice a normal step. */
+    rushStep: 6, // m
   },
 
   script: {
-    /** If Abel never lands a branch hit, the push lesson still comes on this turn. */
-    pushFallbackTurn: 4,
-    /** …or once his strength falls below this share. */
-    pushFallbackShare: 0.4,
+    /**
+     * After the first blow the young soldier runs and the sergeant holds back. On this turn he
+     * charges, and the gem teaches the push.
+     */
+    rushTurn: 3,
+    /** With the ward still on below this share of strength, the gem tells him to turn it off. */
+    shellWarnShare: 0.4,
   },
 
   rng: {

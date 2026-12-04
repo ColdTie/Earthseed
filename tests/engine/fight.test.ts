@@ -1,16 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { abel, act, actor, canAct, createFight, knockoutForce, OPENING_LINES, planStrike, type FightState } from '../../src/engine';
+import {
+  abel,
+  act,
+  actor,
+  canAct,
+  createFight,
+  dist,
+  enterCircle,
+  knockoutForce,
+  onTile,
+  OPENING_LINES,
+  planStrike,
+  type FightEvent,
+  type FightState,
+} from '../../src/engine';
 import { TUNING } from '../../src/data/tuning';
 import { LINES } from '../../src/data/dialogue';
+import { RIVERBANK_RUNNER } from '../../src/data/riverbank';
 import { afterFirstKill, lines, place, play, setActor, strength } from './helpers';
 
 const MAX = TUNING.body.abelMax;
 
 /** Turn 2, after the soldiers have reacted to the first kill. */
 function turnTwo(): FightState {
-  // Nothing has happened between the kill and the start of turn 2 except the soldiers turning.
+  // Nothing has happened between the kill and the start of turn 2 except the soldiers reacting.
   return afterFirstKill();
 }
+
+/** Turn 3 with the ward off: the sergeant has just committed to his charge. */
+function turnThree(): { state: FightState; events: FightEvent[] } {
+  return play(turnTwo(), [{ kind: 'release' }, { kind: 'wait' }]);
+}
+
+const walks = (events: FightEvent[], id: string) => events.flatMap((e) => (e.type === 'walk' && e.actor === id ? [e] : []));
+const at = (events: FightEvent[], f: (e: FightEvent) => boolean): number => events.findIndex(f);
+const said = (line: string) => (e: FightEvent) => e.type === 'say' && e.line === line;
 
 describe('opening', () => {
   it('opens on the river scene with real lines', () => {
@@ -51,12 +75,28 @@ describe('the first blow', () => {
     expect(r.events.some((e) => e.type === 'shellForms')).toBe(true);
     expect(s.shellOn).toBe(true);
     expect(s.beat).toBe('fight');
-    expect(lines(r.events)).toEqual(expect.arrayContaining(['shellForms', 'firstKill', 'soldiersTurn']));
+    expect(lines(r.events)).toEqual(expect.arrayContaining(['shellForms', 'firstKill']));
   });
 
-  it('the soldiers only turn on him, they do not hit him that turn', () => {
+  it('nobody hits him that turn', () => {
     const r = play(createFight(), [{ kind: 'pickUp' }, { kind: 'strike', target: 'rearguard' }]);
     expect(r.events.some((e) => e.type === 'swing')).toBe(false);
+    expect(walks(r.events, 'sergeant')).toEqual([]);
+  });
+
+  it('the young soldier takes him for a Rider and runs off the tile', () => {
+    const r = play(createFight(), [{ kind: 'pickUp' }, { kind: 'strike', target: 'rearguard' }]);
+    const runner = actor(r.state, RIVERBANK_RUNNER.id);
+    expect(runner.state).toBe('fled');
+    expect(onTile(r.state.arena, runner.pos)).toBe(false);
+    const flee = r.events.find((e) => e.type === 'flee');
+    expect(flee).toEqual({ type: 'flee', actor: RIVERBANK_RUNNER.id, from: { x: 4.6, y: -0.6 }, to: RIVERBANK_RUNNER.exit });
+    // He shouts, he runs, he is gone, and the sergeant shouts after him, in that order.
+    const order = [at(r.events, said('riderSeen')), at(r.events, (e) => e.type === 'flee'), at(r.events, said('runnerGone')), at(r.events, said('sergeantCalls'))];
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // All of it before Abel's next turn begins.
+    expect(order[3]).toBeLessThan(at(r.events, (e) => e.type === 'turn'));
   });
 
   it('costs the shell plus the first turn of upkeep', () => {
@@ -77,8 +117,131 @@ describe('the first blow', () => {
     expect(r.state.turn).toBe(2);
     expect(r.state.unlocked).toEqual(['release']);
     expect(lines(r.events)).toEqual(expect.arrayContaining(['gemRelease1', 'gemRelease2']));
-    expect(r.state.intents.length).toBe(2);
-    expect(r.state.intents.every((i) => i.kind === 'advance' || i.kind === 'swing')).toBe(true);
+    // Only the sergeant is left, and he holds back for now.
+    expect(r.state.intents).toEqual([{ kind: 'threaten', actor: 'sergeant' }]);
+  });
+});
+
+describe('the runner', () => {
+  it('is gone for good: nothing reaches him and he never comes back', () => {
+    let s = { ...turnTwo(), unlocked: ['release', 'push'] as ('release' | 'push')[] };
+    expect(canAct(s, { kind: 'strike', target: RIVERBANK_RUNNER.id })).toBe(false);
+    expect(canAct(s, { kind: 'push', target: RIVERBANK_RUNNER.id, force: 0.5 })).toBe(false);
+    s = place(s, 'abel', { x: -7, y: -5 });
+    s = act(s, { kind: 'release' }).state;
+    for (let i = 0; i < 4; i++) {
+      s = act(s, { kind: 'wait' }).state;
+      expect(actor(s, RIVERBANK_RUNNER.id).state).toBe('fled');
+      expect(s.intents.some((x) => x.actor === RIVERBANK_RUNNER.id)).toBe(false);
+    }
+  });
+
+  it('runs a clear line past the trees and the family', () => {
+    const s = createFight();
+    const from = actor(s, RIVERBANK_RUNNER.id).pos;
+    const R = TUNING.move.personRadius;
+    for (const tree of s.arena.trees) expect(enterCircle(from, RIVERBANK_RUNNER.exit, tree.pos, tree.radius + R), tree.id).toBeNull();
+    for (const f of s.actors.filter((a) => a.kind === 'family')) expect(enterCircle(from, RIVERBANK_RUNNER.exit, f.pos, 2 * R), f.id).toBeNull();
+    // Off the tile on dry ground, never through the river.
+    expect(onTile(s.arena, RIVERBANK_RUNNER.exit)).toBe(false);
+    expect(RIVERBANK_RUNNER.exit.y).toBeLessThan(s.arena.riverBankY);
+  });
+});
+
+describe('the charge', () => {
+  it('on turn 2 the sergeant holds back and push is still locked', () => {
+    const s = turnTwo();
+    expect(s.turn).toBe(2);
+    expect(s.turn).toBeLessThan(TUNING.script.rushTurn);
+    expect(canAct(s, { kind: 'push', target: 'sergeant', force: 0.5 })).toBe(false);
+    // Holding is a real pause: he doesn't move or swing on it.
+    const r = act(act(s, { kind: 'release' }).state, { kind: 'wait' });
+    expect(walks(r.events, 'sergeant')).toEqual([]);
+    expect(r.events.some((e) => e.type === 'swing')).toBe(false);
+  });
+
+  it('on turn 3 he commits to a charge at Abel, and the gem answers with the push first', () => {
+    const { state: s, events } = turnThree();
+    expect(s.turn).toBe(TUNING.script.rushTurn);
+    expect(s.intents).toEqual([{ kind: 'swing', actor: 'sergeant', at: abel(s).pos, rush: true }]);
+    expect(s.unlocked).toContain('push');
+    expect(canAct(s, { kind: 'push', target: 'sergeant', force: 0.5 })).toBe(true);
+    const order = [at(events, (e) => e.type === 'turn'), at(events, said('rushCall')), at(events, said('gemPush1')), at(events, said('gemPush2'))];
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('the gem teaches the push on the charge even with the ward still on', () => {
+    const s = play(turnTwo(), [{ kind: 'wait' }]).state;
+    expect(s.shellOn).toBe(true);
+    expect(s.unlocked).toContain('push');
+  });
+
+  it('runs further than a normal step, and hits Abel if he stays put', () => {
+    const { state: s } = turnThree();
+    const r = act(s, { kind: 'wait' });
+    const [run] = walks(r.events, 'sergeant');
+    expect(run?.run).toBe(true);
+    const d = dist(run!.from, run!.to);
+    expect(d).toBeGreaterThan(TUNING.move.soldierStep);
+    expect(d).toBeLessThanOrEqual(TUNING.soldier.rushStep + 1e-9);
+    const swing = r.events.find((e) => e.type === 'swing');
+    expect(swing && swing.type === 'swing' && swing.hit).toBe(true);
+    expect(strength(r.state)).toBeLessThan(strength(s));
+  });
+
+  it('misses if Abel steps out of the ring', () => {
+    let s = turnThree().state;
+    const me = abel(s).pos;
+    s = act(s, { kind: 'walk', to: { x: me.x - 1, y: me.y - 3 } }).state;
+    expect(dist(abel(s).pos, me)).toBeGreaterThan(TUNING.soldier.swingZone);
+    const before = strength(s);
+    const r = act(s, { kind: 'wait' });
+    const swing = r.events.find((e) => e.type === 'swing');
+    expect(swing && swing.type === 'swing' && swing.hit).toBe(false);
+    expect(strength(r.state)).toBe(before);
+  });
+
+  it('from far off he charges only as far as a rush allows, then takes ordinary steps', () => {
+    let s = act(turnTwo(), { kind: 'release' }).state;
+    s = place(s, 'abel', { x: -8, y: -5 });
+    s = act(s, { kind: 'wait' }).state;
+    const [intent] = s.intents;
+    expect(intent?.kind).toBe('advance');
+    expect(intent && 'rush' in intent && intent.rush).toBe(true);
+    let r = act(s, { kind: 'wait' });
+    const [run] = walks(r.events, 'sergeant');
+    expect(run?.run).toBe(true);
+    expect(dist(run!.from, run!.to)).toBeCloseTo(TUNING.soldier.rushStep);
+    // The charge is spent: from now on he walks.
+    expect(r.state.intents.every((i) => !('rush' in i))).toBe(true);
+    r = act(r.state, { kind: 'wait' });
+    const [step] = walks(r.events, 'sergeant');
+    expect(step?.run).toBeUndefined();
+    expect(dist(step!.from, step!.to)).toBeLessThanOrEqual(TUNING.move.soldierStep + 1e-9);
+  });
+
+  it('a tree in his path stops the charge short, and the blow misses', () => {
+    const pine = createFight().arena.trees.find((t) => t.id === 'pineSouth')!;
+    let s = act(turnTwo(), { kind: 'release' }).state;
+    s = setActor(s, 'sergeant', { pos: { x: pine.pos.x, y: pine.pos.y + 3 } });
+    s = place(s, 'abel', { x: pine.pos.x, y: pine.pos.y - 1.4 });
+    s = act(s, { kind: 'wait' }).state;
+    expect(s.intents[0]?.kind).toBe('swing');
+    const r = act(s, { kind: 'wait' });
+    const sergeant = actor(r.state, 'sergeant').pos;
+    expect(sergeant.y).toBeGreaterThan(pine.pos.y);
+    expect(dist(sergeant, pine.pos)).toBeGreaterThanOrEqual(pine.radius + TUNING.move.personRadius - 1e-6);
+    const swing = r.events.find((e) => e.type === 'swing');
+    expect(swing && swing.type === 'swing' && swing.hit).toBe(false);
+  });
+
+  it('a hard push meets the charge and ends the fight', () => {
+    const r = act(turnThree().state, { kind: 'push', target: 'sergeant', force: knockoutForce() });
+    expect(actor(r.state, 'sergeant').state).toBe('out');
+    expect(r.state.beat).toBe('won');
+    expect(lines(r.events)).toEqual(expect.arrayContaining(['won1', 'won2']));
+    expect(r.events.some((e) => e.type === 'swing')).toBe(false);
   });
 });
 
@@ -87,7 +250,6 @@ describe('the warded branch', () => {
     let s = turnTwo();
     s = place(s, 'abel', { x: -7, y: -5 }); // far away, so nobody reaches him
     s = setActor(s, 'sergeant', { pos: { x: 8, y: -5 } });
-    s = setActor(s, 'spearman', { pos: { x: 8, y: -3 } });
     const before = strength(s);
     s = act(s, { kind: 'wait' }).state;
     expect(strength(s)).toBeCloseTo(before - TUNING.branch.shellUpkeep);
@@ -113,7 +275,6 @@ describe('the warded branch', () => {
     s = place(s, 'abel', { x: -7, y: -5 });
     s = setActor(s, 'abel', { strength: TUNING.branch.shellUpkeep * 0.5 });
     s = setActor(s, 'sergeant', { pos: { x: 8, y: -5 } });
-    s = setActor(s, 'spearman', { pos: { x: 8, y: -3 } });
     const r = act(s, { kind: 'wait' });
     expect(r.state.beat).toBe('lost');
     expect(strength(r.state)).toBe(0);
@@ -133,41 +294,6 @@ describe('the warded branch', () => {
   });
 });
 
-describe('the pressure lesson', () => {
-  it('push is locked until he lands a branch hit after the first lesson', () => {
-    let s = turnTwo();
-    expect(canAct(s, { kind: 'push', target: 'sergeant', force: 0.5 })).toBe(false);
-    s = place(s, 'abel', { x: 0, y: -3 });
-    s = setActor(s, 'sergeant', { pos: { x: 1.2, y: -3 } });
-    s = act(s, { kind: 'release' }).state;
-    const r = act(s, { kind: 'strike', target: 'sergeant' });
-    expect(r.state.unlocked).toContain('push');
-    expect(lines(r.events)).toEqual(expect.arrayContaining(['gemPush1', 'gemPush2']));
-  });
-
-  it('is taught on his next turn, after the soldiers answer the hit', () => {
-    let s = turnTwo();
-    s = place(s, 'abel', { x: 0, y: -3 });
-    s = setActor(s, 'sergeant', { pos: { x: 1.2, y: -3 } });
-    s = act(s, { kind: 'release' }).state;
-    const r = act(s, { kind: 'strike', target: 'sergeant' });
-    const turnAt = r.events.findIndex((e) => e.type === 'turn');
-    const lessonAt = r.events.findIndex((e) => e.type === 'say' && e.line === 'gemPush1');
-    expect(turnAt).toBeGreaterThan(r.events.findIndex((e) => e.type === 'strike'));
-    expect(lessonAt).toBeGreaterThan(turnAt);
-  });
-
-  it('comes anyway by turn 4 if he never hits anyone', () => {
-    let s = turnTwo();
-    s = place(s, 'abel', { x: -7, y: -5 });
-    s = act(s, { kind: 'release' }).state;
-    s = setActor(s, 'sergeant', { pos: { x: 8, y: -5 } });
-    s = setActor(s, 'spearman', { pos: { x: 8, y: 0 } });
-    while (s.turn < TUNING.script.pushFallbackTurn) s = act(s, { kind: 'wait' }).state;
-    expect(s.unlocked).toContain('push');
-  });
-});
-
 describe('pushing', () => {
   function armed(): FightState {
     let s = turnTwo();
@@ -184,14 +310,24 @@ describe('pushing', () => {
     expect(strength(r.state)).toBeLessThan(strength(s));
   });
 
-  /** Abel south of the sergeant, the spearman far off: a push sends the sergeant straight toward the oak. */
+  /** Abel south of the sergeant: a push sends him straight toward the oak. */
   function atTheOak(): FightState {
     let s = armed();
     const oak = s.arena.trees.find((t) => t.id === 'oak')!;
     s = place(s, 'abel', { x: oak.pos.x, y: oak.pos.y - 3.5 });
-    s = setActor(s, 'sergeant', { pos: { x: oak.pos.x, y: oak.pos.y - 1.5 } });
-    return setActor(s, 'spearman', { pos: { x: -7, y: -5 } });
+    return setActor(s, 'sergeant', { pos: { x: oak.pos.x, y: oak.pos.y - 1.5 } });
   }
+
+  it('a blast past the south edge sends him over the bank, and he is gone', () => {
+    let s = armed();
+    s = place(s, 'abel', { x: 0, y: -2 });
+    s = setActor(s, 'sergeant', { pos: { x: 0, y: -4.5 } });
+    const r = act(s, { kind: 'push', target: 'sergeant', force: 0.8 });
+    const push = r.events.find((e) => e.type === 'push');
+    expect(push && push.type === 'push' && push.outcome).toBe('edge');
+    expect(actor(r.state, 'sergeant').state).toBe('fell');
+    expect(r.state.beat).toBe('won');
+  });
 
   it('a gentle push into the oak dazes him; the next blow knocks him out', () => {
     let s = act(atTheOak(), { kind: 'push', target: 'sergeant', force: 0.5 }).state;
@@ -211,12 +347,15 @@ describe('pushing', () => {
   });
 
   describe('on open ground', () => {
-    /** Abel west of the sergeant with nothing behind him for metres. */
+    /**
+     * Abel west of the sergeant with nothing behind him for metres. A second man stands far off
+     * (the young soldier, brought back for the test) so the fight goes on after the push.
+     */
     function openGround(): FightState {
       let s = armed();
       s = place(s, 'abel', { x: -6, y: -4 });
       s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
-      return setActor(s, 'spearman', { pos: { x: 7, y: -5 } });
+      return setActor(s, 'spearman', { pos: { x: 7, y: -5 }, state: 'up' });
     }
 
     it('a hard enough push knocks him out cold', () => {
@@ -249,7 +388,6 @@ describe('pushing', () => {
   it('a dazed soldier left alone gets up after a round', () => {
     let s = armed();
     s = place(s, 'abel', { x: -7, y: -5 });
-    s = setActor(s, 'spearman', { pos: { x: 8, y: -5 } });
     s = setActor(s, 'sergeant', { pos: { x: 4, y: -4 }, state: 'dazed', stun: TUNING.soldier.dazedTurns });
     s = act(s, { kind: 'wait' }).state;
     expect(actor(s, 'sergeant').state).toBe('dazed');
@@ -266,12 +404,15 @@ describe('pushing', () => {
     expect(actor(r.state, 'sergeant').state).toBe('out');
   });
 
-  /** The sergeant between Abel and the spearman, in a line. */
+  /**
+   * The sergeant between Abel and a second soldier, in a line. The young soldier is brought back
+   * for this: in the Riverbank he has already run, but the rule holds wherever two men stand.
+   */
   function inALine(): FightState {
     let s = armed();
     s = place(s, 'abel', { x: -4, y: -3 });
     s = setActor(s, 'sergeant', { pos: { x: -2, y: -3 } });
-    return setActor(s, 'spearman', { pos: { x: 0, y: -3 } });
+    return setActor(s, 'spearman', { pos: { x: 0, y: -3 }, state: 'up' });
   }
 
   it('throwing one soldier into the other floors both', () => {
@@ -290,15 +431,11 @@ describe('pushing', () => {
     expect(actor(r.state, 'spearman').state).toBe('dazed');
   });
 
-  it('pushing both into the river wins the fight', () => {
+  it('sweeping the last soldier into the river wins the fight', () => {
     let s = armed();
     s = place(s, 'abel', { x: 4, y: -2 });
     s = setActor(s, 'sergeant', { pos: { x: 4, y: 1.5 } });
-    s = setActor(s, 'spearman', { pos: { x: 6, y: -5.5 } });
-    s = act(s, { kind: 'push', target: 'sergeant', force: 0.6 }).state;
-    s = setActor(s, 'spearman', { pos: { x: 4.5, y: 1.8 } });
-    s = place(s, 'abel', { x: 4.5, y: -1.5 });
-    const r = act(s, { kind: 'push', target: 'spearman', force: 0.6 });
+    const r = act(s, { kind: 'push', target: 'sergeant', force: 0.6 });
     expect(r.state.beat).toBe('won');
     expect(lines(r.events)).toEqual(expect.arrayContaining(['won1', 'won2']));
   });
@@ -309,15 +446,12 @@ describe('soldiers', () => {
     let s = turnTwo();
     s = act(s, { kind: 'release' }).state;
     s = place(s, 'abel', { x: -2, y: -3 });
-    s = setActor(s, 'sergeant', { pos: { x: 0.5, y: -3 } });
-    s = setActor(s, 'spearman', { pos: { x: 7, y: -5 } });
-    // Re-plan from these positions, as the start of a turn would.
-    return play({ ...s, intents: [] }, []).state;
+    return setActor(s, 'sergeant', { pos: { x: 0.5, y: -3 } });
   }
 
   it('commit to swinging at where Abel stands, and do it', () => {
     let s = closeFight();
-    s = { ...s, intents: [{ kind: 'swing', actor: 'sergeant', at: { x: -2, y: -3 } }, { kind: 'advance', actor: 'spearman', to: { x: 6, y: -4 } }] };
+    s = { ...s, intents: [{ kind: 'swing', actor: 'sergeant', at: { x: -2, y: -3 } }] };
     const r = act(s, { kind: 'wait' });
     const swing = r.events.find((e) => e.type === 'swing');
     expect(swing && swing.type === 'swing' && swing.hit).toBe(true);
@@ -361,7 +495,6 @@ describe('walking past someone', () => {
     s = place(s, 'abel', { x: 0, y: -2 });
     // Exactly in contact, a hair outside the touching distance.
     s = setActor(s, 'sergeant', { pos: { x: 2 * TUNING.move.personRadius + 0.001, y: -2 } });
-    s = setActor(s, 'spearman', { pos: { x: 8, y: -5 } });
     const r = act(s, { kind: 'walk', to: { x: 1, y: -4 } });
     expect(abel(r.state).pos.y).toBeLessThan(-3.5);
   });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LOOK } from '../data/look';
 import { PALETTE } from '../data/palette';
 import { TUNING } from '../data/tuning';
+import { onTile } from '../engine/arena';
 import { strengthShare } from '../engine/body';
 import { dist } from '../engine/geometry';
 import type { Actor, FightEvent, FightState, Intent, ShoveOutcome, Vec2 } from '../engine/types';
@@ -17,7 +18,7 @@ import { createRenderer, fitRenderer } from './renderer';
 
 type Mode =
   | { kind: 'idle' }
-  | { kind: 'walk' }
+  | { kind: 'walk'; run?: boolean }
   | { kind: 'clip'; pose: (u: number) => Pose; u: number }
   | { kind: 'fallen'; stir: boolean }
   | { kind: 'flung' }
@@ -211,7 +212,7 @@ export class GameView {
           pose = idle(v.stance, this.time + v.id.length);
           break;
         case 'walk':
-          pose = walk(v.stance, this.time * 9);
+          pose = walk(v.stance, this.time * (v.mode.run ? LOOK.anim.runCycle : LOOK.anim.walkCycle));
           break;
         case 'clip':
           pose = v.mode.pose(v.mode.u);
@@ -280,9 +281,11 @@ export class GameView {
       v.pos.copy(toScene(a.pos.x, a.pos.y, groundHeight(s.arena, a.pos.x, a.pos.y)));
       v.yaw = yawOf(a.facing);
       const lying = a.state === 'dazed' || a.state === 'out' || a.state === 'dead';
-      const gone = a.state === 'swept' || a.state === 'fled';
+      const gone = a.state === 'swept' || a.state === 'fell' || a.state === 'fled';
       v.rig.root.visible = !gone;
       v.proxy.visible = !gone;
+      // A man who faded out as he ran may be back after a restart.
+      if (!gone) unfade(v.rig.root);
       if (a.kind === 'abel') {
         v.stance = s.hasBranch ? 'abelArmed' : 'abel';
         if (s.beat === 'lost') v.mode = { kind: 'collapse' };
@@ -322,18 +325,19 @@ export class GameView {
   private intentMarker(s: FightState, intent: Intent): THREE.Object3D {
     const g = new THREE.Group();
     const who = s.actors.find((a) => a.id === intent.actor)!;
+    // A charge draws its path as a solid line, so it reads apart from an ordinary step.
     if (intent.kind === 'swing') {
       // Where the blow will land: stand outside this ring.
       const disc = flatDisc(TUNING.soldier.swingZone, PALETTE.danger, 0.22);
       disc.position.copy(toScene(intent.at.x, intent.at.y, 0.04));
       const ring = flatRing(TUNING.soldier.swingZone - 0.06, TUNING.soldier.swingZone, PALETTE.danger, 0.85);
       ring.position.copy(disc.position).add(new THREE.Vector3(0, 0.005, 0));
-      g.add(disc, ring, groundLine(who.pos, intent.at, PALETTE.danger, 0.7));
+      g.add(disc, ring, intent.rush ? chargeLine(who.pos, intent.at, PALETTE.danger, 0.9) : groundLine(who.pos, intent.at, PALETTE.danger, 0.7));
       const sword = swordIcon();
       sword.position.copy(toScene(intent.at.x, intent.at.y, 0.06));
       g.add(sword);
     } else if (intent.kind === 'advance') {
-      g.add(groundLine(who.pos, intent.to, PALETTE.advance, 0.75));
+      g.add(intent.rush ? chargeLine(who.pos, intent.to, PALETTE.advance, 0.9) : groundLine(who.pos, intent.to, PALETTE.advance, 0.75));
       const end = flatRing(0.18, 0.26, PALETTE.advance, 0.8);
       end.position.copy(toScene(intent.to.x, intent.to.y, 0.05));
       g.add(end);
@@ -476,9 +480,28 @@ export class GameView {
         const from = toScene(e.from.x, e.from.y, groundHeight(after.arena, e.from.x, e.from.y));
         const to = toScene(e.to.x, e.to.y, groundHeight(after.arena, e.to.x, e.to.y));
         v.yaw = yawToward(e.from, e.to);
-        v.mode = { kind: 'walk' };
-        const speed = v.kind === 'abel' ? A.walkSpeed : A.soldierWalkSpeed;
+        v.mode = { kind: 'walk', run: !!e.run };
+        const speed = e.run ? A.runSpeed : v.kind === 'abel' ? A.walkSpeed : A.soldierWalkSpeed;
         await this.tween(dist(e.from, e.to) / speed, (u) => v.pos.lerpVectors(from, to, u));
+        v.mode = { kind: 'idle' };
+        return;
+      }
+      case 'flee': {
+        // He runs for the edge and fades out over his last metres on the tile: gone, not fallen.
+        const v = this.view(e.actor);
+        const edge = tileExit(after.arena, e.from, e.to);
+        const from = toScene(e.from.x, e.from.y, groundHeight(after.arena, e.from.x, e.from.y));
+        const to = toScene(edge.x, edge.y, groundHeight(after.arena, edge.x, edge.y));
+        const d = dist(e.from, edge);
+        const fadeFrom = Math.max(0, 1 - A.fleeFadeMetres / Math.max(d, 1e-6));
+        v.yaw = yawToward(e.from, edge);
+        v.mode = { kind: 'walk', run: true };
+        await this.tween(d / A.runSpeed, (u) => {
+          v.pos.lerpVectors(from, to, u);
+          if (u > fadeFrom) fadeTo(v.rig.root, 1 - (u - fadeFrom) / (1 - fadeFrom));
+        });
+        v.rig.root.visible = false;
+        v.proxy.visible = false;
         v.mode = { kind: 'idle' };
         return;
       }
@@ -694,6 +717,49 @@ function clear(g: THREE.Group): void {
   for (const c of [...g.children]) g.remove(c);
 }
 
+/** The last point still on the tile along a straight run from `from` toward `to`. */
+function tileExit(a: FightState['arena'], from: Vec2, to: Vec2): Vec2 {
+  const steps = Math.max(1, Math.ceil(dist(from, to) / 0.05));
+  let last = { ...from };
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const p = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+    if (!onTile(a, p)) break;
+    last = p;
+  }
+  return last;
+}
+
+/**
+ * Fade a figure toward clear. Figures share their materials, so each mesh gets its own copy;
+ * `unfade` puts the shared ones back.
+ */
+function fadeTo(root: THREE.Object3D, opacity: number): void {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    if (!o.userData.ownMaterial) {
+      o.userData.ownMaterial = o.material;
+      o.userData.ownShadow = o.castShadow;
+      const m = (o.material as THREE.Material).clone();
+      m.transparent = true;
+      o.material = m;
+      o.castShadow = false;
+    }
+    (o.material as THREE.Material).opacity = Math.max(0, Math.min(1, opacity));
+  });
+}
+
+function unfade(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.userData.ownMaterial) return;
+    (o.material as THREE.Material).dispose();
+    o.material = o.userData.ownMaterial as THREE.Material;
+    o.castShadow = o.userData.ownShadow as boolean;
+    delete o.userData.ownMaterial;
+    delete o.userData.ownShadow;
+  });
+}
+
 function proxyMesh(r: number, h: number): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), new THREE.MeshBasicMaterial({ visible: false }));
   return m;
@@ -724,7 +790,8 @@ function groundLine(a: Vec2, b: Vec2, color: string, opacity: number, solid = fa
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
   const step = solid ? 0.2 : 0.3;
   const n = Math.floor(d / step);
-  const ang = Math.atan2(-(b.y - a.y), b.x - a.x);
+  // Laid flat, a plane's own x axis points along ground (cos, sin): toScene flips y into -z.
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
   for (let k = 0; k < n; k++) {
     const t = (k + 0.5) / n;
     const dash = new THREE.Mesh(new THREE.PlaneGeometry(step * 0.6, 0.07), mat);
@@ -734,6 +801,21 @@ function groundLine(a: Vec2, b: Vec2, color: string, opacity: number, solid = fa
     dash.renderOrder = 3;
     g.add(dash);
   }
+  return g;
+}
+
+/** One unbroken stripe along the ground: a charge, unlike the dashes of an ordinary step. */
+function chargeLine(a: Vec2, b: Vec2, color: string, opacity: number): THREE.Object3D {
+  const g = new THREE.Group();
+  const d = dist(a, b);
+  if (d < 0.05) return g;
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(d, 0.09), mat);
+  strip.rotation.x = -Math.PI / 2;
+  strip.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
+  strip.position.copy(toScene((a.x + b.x) / 2, (a.y + b.y) / 2, 0.05));
+  strip.renderOrder = 3;
+  g.add(strip);
   return g;
 }
 
