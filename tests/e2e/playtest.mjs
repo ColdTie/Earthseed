@@ -32,10 +32,11 @@ const lesson = [...opening, ['release'], ['wait'], ['strike', 'sergeant']];
 const ROUTES = {
   river: [...lesson, ['walk', -0.23, -2.3], ['push', 'sergeant', 0.62], ['walk', 0.4, -3.6], ['push', 'spearman', 0.75]],
   oak: [...lesson, ['walk', -0.09, -2.5], ['push', 'spearman', 0.5], ['strike', 'spearman'], ['strike', 'sergeant']],
+  force: [...lesson, ['walk', -3.7, -1.4], ['push', 'sergeant', 0.75], ['push', 'spearman', 0.75]],
   branch: [...opening, ['wait'], ['strike', 'sergeant'], ['strike', 'spearman']],
   collapse: [...opening, ['wait'], ['wait'], ['wait'], ['wait'], ['wait']],
 };
-const EXPECT = { river: 'won', oak: 'won', branch: 'won', collapse: 'lost' };
+const EXPECT = { river: 'won', oak: 'won', force: 'won', branch: 'won', collapse: 'lost' };
 
 const game = (page, fn, ...args) => page.evaluate(([f, a]) => window.__game[f](...a), [fn, args]);
 

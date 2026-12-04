@@ -58,7 +58,11 @@
 .cast .head .cost { margin-left: auto; color: #1f6f69; font-size: 15px; font-variant-numeric: tabular-nums; }
 .cast .line { margin: 6px 0 10px; font-size: 15.5px; min-height: 1.4em; }
 .cast .slider { display: flex; align-items: center; gap: 10px; font-size: 12.5px; opacity: 0.85; }
-.cast input[type=range] { flex: 1; accent-color: #1f8f88; height: 22px; }
+.cast .track { position: relative; flex: 1; display: flex; }
+.cast input[type=range] { flex: 1; margin: 0; accent-color: #1f8f88; height: 22px; }
+.cast .slider.marked { padding-bottom: 16px; }
+.cast .mark { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: #a8473b; border-radius: 1px; pointer-events: none; }
+.cast .mark span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; white-space: nowrap; font-size: 11.5px; color: #8a3a30; }
 .cast .buttons { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
 .cast .buttons button { border-radius: 9px; padding: 8px 18px; font-size: 15px; border: 1px solid #cdbf9f; background: #f3ead6; color: inherit; }
 .cast .buttons .go { background: #2f5a5c; color: #f3fbf9; border-color: #244446; }

@@ -21,7 +21,7 @@ export const LINES = {
   released: { speaker: 'gem', text: 'Good. The branch is only wood again, and you have stopped bleeding.' },
 
   gemPush1: { speaker: 'gem', text: 'Now listen. Wood is slow. Do not let them close.' },
-  gemPush2: { speaker: 'gem', text: 'Push the air itself at him. Pressure, not muscle. Click a soldier.' },
+  gemPush2: { speaker: 'gem', text: 'Push the air itself at him. Pressure, not muscle. Hard enough, and he stays down. Click a soldier.' },
   firstPush: { speaker: 'gem', text: 'There. Spend only what the push needs.' },
 
   low: { speaker: 'gem', text: 'You are running dry. Careful, or you will fall where you stand.' },

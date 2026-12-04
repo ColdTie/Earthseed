@@ -54,7 +54,7 @@ export function menuFor(s: FightState, thing: string): { title: string; items: A
     items.push({
       id: 'push',
       verb: 'Push · air',
-      line: pp.ok ? 'A blast of pressure. You choose how hard.' : pp.line,
+      line: pp.ok ? 'A blast of pressure. Hard enough, it knocks him out.' : pp.line,
       cost: pp.ok ? pp.share : undefined,
       enabled: canAct(s, push),
       action: { kind: 'pushSetup', target: t.id },

@@ -99,7 +99,7 @@ export type FightEvent =
   | { type: 'shellForms' }
   | { type: 'shellReleased' }
   | { type: 'strike'; actor: string; target: string; shelled: boolean; result: ActorState }
-  | { type: 'push'; target: string; from: Vec2; to: Vec2; outcome: ShoveOutcome; other?: string }
+  | { type: 'push'; target: string; from: Vec2; to: Vec2; outcome: ShoveOutcome; other?: string; knockout: boolean }
   | { type: 'swing'; actor: string; at: Vec2; hit: boolean; harm: number }
   | { type: 'drain'; amount: number; reason: 'shell' | 'cast' | 'strike' | 'harm' }
   | { type: 'say'; line: string }

@@ -521,13 +521,14 @@ export class GameView {
           const start = t.pos.clone();
           await this.tween(0.6, (u) => t.pos.set(start.x, -u * u * 4, start.z));
           t.rig.root.visible = false;
-        } else if (e.outcome === 'moved') {
+        } else if (e.outcome === 'moved' && !e.knockout) {
           t.mode = { kind: 'idle' };
         } else {
-          this.shake = 0.5;
+          // Knocked out cold he lies still; only knocked flat, he stirs.
+          this.shake = e.knockout ? 0.8 : 0.5;
           if (e.outcome === 'tree' && e.other) this.shakeTree(e.other);
-          this.burst(t.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), '#ffe9b0', 8);
-          t.mode = { kind: 'fallen', stir: true };
+          this.burst(t.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), '#ffe9b0', e.knockout ? 14 : 8);
+          t.mode = { kind: 'fallen', stir: !e.knockout };
           if (e.outcome === 'collide' && e.other) {
             const o = this.actors.get(e.other);
             if (o && o.kind === 'soldier') o.mode = { kind: 'fallen', stir: true };

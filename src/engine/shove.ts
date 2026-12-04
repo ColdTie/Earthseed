@@ -1,6 +1,6 @@
 import { TUNING } from '../data/tuning';
-import { inRiver, isObstacle, onTile } from './arena';
-import { bodyCost, launchRaw } from './body';
+import { actor, inRiver, isObstacle, onTile } from './arena';
+import { abel, bodyCost, launchRaw } from './body';
 import { add, dist, enterCircle, norm, scale, sub } from './geometry';
 import type { FightState, ShoveOutcome, Vec2 } from './types';
 
@@ -77,4 +77,27 @@ export function traceShove(state: FightState, targetId: string, from: Vec2, dir:
 /** Direction of a pressure blast: straight away from Abel. */
 export function pushDirection(abelPos: Vec2, targetPos: Vec2): Vec2 {
   return norm(sub(targetPos, abelPos));
+}
+
+/** Whether a blast at `force` is hard enough to knock a man out cold. */
+export function knocksOut(force: number): boolean {
+  return pushSpeed(force) >= TUNING.push.knockoutSpeed - 1e-9;
+}
+
+/** The least force, in [0, 1], that knocks a man out: the mark on the slider. */
+export function knockoutForce(): number {
+  const P = TUNING.push;
+  return Math.min(1, Math.max(0, (P.knockoutSpeed - P.minSpeed) / (P.maxSpeed - P.minSpeed)));
+}
+
+export interface PushTrace extends ShoveTrace {
+  /** Hard enough to knock him out where he lands. The river and the bank take him either way. */
+  knockout: boolean;
+}
+
+/** Where a pressure blast from Abel at `force` sends a body, and whether it knocks him out. */
+export function tracePush(state: FightState, targetId: string, force: number): PushTrace {
+  const target = actor(state, targetId);
+  const tr = traceShove(state, targetId, target.pos, pushDirection(abel(state).pos, target.pos), slideDistance(pushSpeed(force)));
+  return { ...tr, knockout: knocksOut(force) && tr.outcome !== 'river' && tr.outcome !== 'edge' };
 }

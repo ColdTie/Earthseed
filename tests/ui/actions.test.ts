@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, createFight, previewAction } from '../../src/engine';
+import { act, createFight, knockoutForce, previewAction } from '../../src/engine';
 import { menuFor, pulseTargets, tipFor, turnText } from '../../src/ui/actions';
 import { afterFirstKill, place, setActor } from '../engine/helpers';
 
@@ -42,6 +42,7 @@ describe('what a click offers', () => {
     const push = menuFor(s, 'sergeant')!.items.find((i) => i.id === 'push')!;
     expect(push.action.kind).toBe('pushSetup');
     expect(push.isNew).toBe(true);
+    expect(push.line).toMatch(/hard enough, it knocks him out/i);
   });
 
   it('the dead, the family and the end of the fight offer nothing', () => {
@@ -83,5 +84,15 @@ describe('preview lines', () => {
     s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
     expect(previewAction(s, { kind: 'push', target: 'sergeant', force: 0 }).line).toMatch(/keeps his feet/);
     expect(previewAction(s, { kind: 'strike', target: 'spearman' }).line).toMatch(/out of reach/);
+  });
+
+  it('a hard push says he is out cold; a softer one warns that he will get up', () => {
+    let s = { ...afterFirstKill(), unlocked: ['release', 'push'] as ('release' | 'push')[] };
+    s = place(s, 'abel', { x: -6, y: -4 });
+    s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
+    expect(previewAction(s, { kind: 'push', target: 'sergeant', force: knockoutForce() }).line).toMatch(/out cold/);
+    const soft = previewAction(s, { kind: 'push', target: 'sergeant', force: knockoutForce() - 0.05 }).line;
+    expect(soft).toMatch(/flat/);
+    expect(soft).toMatch(/get up/);
   });
 });

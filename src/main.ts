@@ -2,6 +2,7 @@ import { TUNING } from './data/tuning';
 import { abel, shareOfBody, strengthShare } from './engine/body';
 import { act, canAct, canRelease, createFight, isOver, OPENING_LINES, walkLeft, walkTarget } from './engine/fight';
 import { previewAction } from './engine/preview';
+import { knockoutForce } from './engine/shove';
 import type { Action, FightState } from './engine/types';
 import { GameView } from './render/view';
 import { startViewer } from './render/viewer';
@@ -238,6 +239,7 @@ async function startGame(): Promise<void> {
       },
       () => casting && void run({ kind: 'push', target: casting.target, force: casting.force }),
       cancelCast,
+      { at: knockoutForce(), label: 'knocks out' },
     );
     updateCast();
   };

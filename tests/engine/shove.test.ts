@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createFight, pushSpeed, slideDistance, traceShove } from '../../src/engine';
+import { createFight, knockoutForce, knocksOut, pushSpeed, slideDistance, tracePush, traceShove } from '../../src/engine';
 import { TUNING } from '../../src/data/tuning';
-import { place } from './helpers';
+import { place, setActor } from './helpers';
 
 describe('shoves', () => {
   it('more force means more speed and a longer slide', () => {
@@ -46,5 +46,30 @@ describe('shoves', () => {
     const s = createFight();
     const tr = traceShove(s, 'sergeant', { x: 0, y: -5 }, { x: 0, y: -1 }, 3);
     expect(tr.outcome).toBe('edge');
+  });
+
+  it('the slider mark sits exactly where a blast starts to knock a man out', () => {
+    const at = knockoutForce();
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThan(1);
+    expect(pushSpeed(at)).toBeCloseTo(TUNING.push.knockoutSpeed);
+    expect(knocksOut(at)).toBe(true);
+    expect(knocksOut(at - 0.01)).toBe(false);
+    expect(knocksOut(1)).toBe(true);
+    expect(knocksOut(0)).toBe(false);
+  });
+
+  it('a full-force blast is a knockout on land, but the river and the bank take a man either way', () => {
+    let s = createFight();
+    s = place(s, 'abel', { x: -6, y: -4 });
+    s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
+    expect(tracePush(s, 'sergeant', 1).knockout).toBe(true);
+    expect(tracePush(s, 'sergeant', 0).knockout).toBe(false);
+    // Toward the river.
+    s = place(s, 'abel', { x: 4, y: -2 });
+    s = setActor(s, 'sergeant', { pos: { x: 4, y: 1.5 } });
+    const river = tracePush(s, 'sergeant', 1);
+    expect(river.outcome).toBe('river');
+    expect(river.knockout).toBe(false);
   });
 });

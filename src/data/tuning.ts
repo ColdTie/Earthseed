@@ -53,6 +53,8 @@ export const TUNING = {
     maxSpeed: 9, // m/s
     /** A shove this long knocks a man off his feet. */
     knockdownDistance: 2, // m
+    /** A blast that launches a man at least this fast knocks him out cold, wherever he lands. */
+    knockoutSpeed: 7, // m/s
   },
 
   soldier: {

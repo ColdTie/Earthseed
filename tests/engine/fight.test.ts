@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abel, act, actor, canAct, createFight, OPENING_LINES, planStrike, type FightState } from '../../src/engine';
+import { abel, act, actor, canAct, createFight, knockoutForce, OPENING_LINES, planStrike, type FightState } from '../../src/engine';
 import { TUNING } from '../../src/data/tuning';
 import { LINES } from '../../src/data/dialogue';
 import { afterFirstKill, lines, place, play, setActor, strength } from './helpers';
@@ -164,18 +164,66 @@ describe('pushing', () => {
     expect(strength(r.state)).toBeLessThan(strength(s));
   });
 
-  it('into the oak dazes him; the next blow knocks him out', () => {
+  /** Abel south of the sergeant, the spearman far off: a push sends the sergeant straight toward the oak. */
+  function atTheOak(): FightState {
     let s = armed();
     const oak = s.arena.trees.find((t) => t.id === 'oak')!;
     s = place(s, 'abel', { x: oak.pos.x, y: oak.pos.y - 3.5 });
     s = setActor(s, 'sergeant', { pos: { x: oak.pos.x, y: oak.pos.y - 1.5 } });
-    s = setActor(s, 'spearman', { pos: { x: -7, y: -5 } });
-    s = act(s, { kind: 'push', target: 'sergeant', force: 0.8 }).state;
+    return setActor(s, 'spearman', { pos: { x: -7, y: -5 } });
+  }
+
+  it('a gentle push into the oak dazes him; the next blow knocks him out', () => {
+    let s = act(atTheOak(), { kind: 'push', target: 'sergeant', force: 0.5 }).state;
     // Still down through the soldiers' turn, and shown as dazed for the next one.
     expect(actor(s, 'sergeant').state).toBe('dazed');
     expect(s.intents.find((i) => i.actor === 'sergeant')?.kind).toBe('dazed');
     const finished = act(s, { kind: 'strike', target: 'sergeant' }).state;
     expect(actor(finished, 'sergeant').state).toBe('out');
+  });
+
+  it('a hard push into the oak knocks him out cold', () => {
+    const r = act(atTheOak(), { kind: 'push', target: 'sergeant', force: 0.8 });
+    const push = r.events.find((e) => e.type === 'push');
+    expect(push && push.type === 'push' && push.outcome).toBe('tree');
+    expect(push && push.type === 'push' && push.knockout).toBe(true);
+    expect(actor(r.state, 'sergeant').state).toBe('out');
+  });
+
+  describe('on open ground', () => {
+    /** Abel west of the sergeant with nothing behind him for metres. */
+    function openGround(): FightState {
+      let s = armed();
+      s = place(s, 'abel', { x: -6, y: -4 });
+      s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
+      return setActor(s, 'spearman', { pos: { x: 7, y: -5 } });
+    }
+
+    it('a hard enough push knocks him out cold', () => {
+      const s = openGround();
+      const r = act(s, { kind: 'push', target: 'sergeant', force: knockoutForce() });
+      const push = r.events.find((e) => e.type === 'push');
+      expect(push && push.type === 'push' && push.outcome).toBe('knockedDown');
+      expect(actor(r.state, 'sergeant').state).toBe('out');
+      // He stays down for good.
+      const later = act(act(r.state, { kind: 'wait' }).state, { kind: 'wait' }).state;
+      expect(actor(later, 'sergeant').state).toBe('out');
+    });
+
+    it('just short of that he is only knocked flat, and gets back up', () => {
+      const s = openGround();
+      let r = act(s, { kind: 'push', target: 'sergeant', force: knockoutForce() - 0.02 });
+      expect(actor(r.state, 'sergeant').state).toBe('dazed');
+      r = act(r.state, { kind: 'wait' });
+      expect(actor(r.state, 'sergeant').state).toBe('up');
+    });
+
+    it('costs more the harder he pushes', () => {
+      const s = openGround();
+      const soft = strength(act(s, { kind: 'push', target: 'sergeant', force: 0.3 }).state);
+      const hard = strength(act(s, { kind: 'push', target: 'sergeant', force: 1 }).state);
+      expect(hard).toBeLessThan(soft);
+    });
   });
 
   it('a dazed soldier left alone gets up after a round', () => {
@@ -198,16 +246,28 @@ describe('pushing', () => {
     expect(actor(r.state, 'sergeant').state).toBe('out');
   });
 
-  it('throwing one soldier into the other floors both', () => {
+  /** The sergeant between Abel and the spearman, in a line. */
+  function inALine(): FightState {
     let s = armed();
     s = place(s, 'abel', { x: -4, y: -3 });
     s = setActor(s, 'sergeant', { pos: { x: -2, y: -3 } });
-    s = setActor(s, 'spearman', { pos: { x: 0, y: -3 } });
-    const r = act(s, { kind: 'push', target: 'sergeant', force: 0.7 });
+    return setActor(s, 'spearman', { pos: { x: 0, y: -3 } });
+  }
+
+  it('throwing one soldier into the other floors both', () => {
+    const r = act(inALine(), { kind: 'push', target: 'sergeant', force: 0.5 });
     const push = r.events.find((e) => e.type === 'push');
     expect(push && push.type === 'push' && push.outcome).toBe('collide');
+    expect(actor(r.state, 'sergeant').state).toBe('dazed');
+    expect(actor(r.state, 'spearman').state).toBe('dazed');
     // Both were dazed, so both spent the soldiers' turn getting up and nobody swung.
     expect(r.events.some((e) => e.type === 'swing')).toBe(false);
+  });
+
+  it('thrown hard into the other, the thrown man is out cold and the other goes down', () => {
+    const r = act(inALine(), { kind: 'push', target: 'sergeant', force: 0.9 });
+    expect(actor(r.state, 'sergeant').state).toBe('out');
+    expect(actor(r.state, 'spearman').state).toBe('dazed');
   });
 
   it('pushing both into the river wins the fight', () => {

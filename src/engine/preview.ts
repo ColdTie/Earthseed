@@ -3,7 +3,7 @@ import { actor } from './arena';
 import { abel, shareOfBody } from './body';
 import { canAct, planStrike, walkTarget } from './fight';
 import { dist } from './geometry';
-import { pushCost, pushDirection, pushSpeed, slideDistance, traceShove, type ShoveTrace } from './shove';
+import { pushCost, tracePush, type PushTrace } from './shove';
 import type { Action, FightState, Vec2 } from './types';
 
 export interface Preview {
@@ -19,7 +19,7 @@ export interface Preview {
   /** Where Abel walks first. */
   walkTo?: Vec2;
   /** Where the target ends up. */
-  shove?: ShoveTrace;
+  shove?: PushTrace;
 }
 
 const TREE_NAMES: Record<string, string> = {
@@ -78,7 +78,8 @@ export function previewAction(s: FightState, a: Action): Preview {
       const t = actor(s, a.target);
       const me = abel(s);
       const cost = pushCost(t.massKg, a.force);
-      const tr = traceShove(s, t.id, t.pos, pushDirection(me.pos, t.pos), slideDistance(pushSpeed(a.force)));
+      const tr = tracePush(s, t.id, a.force);
+      const ko = tr.knockout;
       let line: string;
       switch (tr.outcome) {
         case 'river':
@@ -88,18 +89,19 @@ export function previewAction(s: FightState, a: Action): Preview {
           line = `Sends ${t.name} over the bank.`;
           break;
         case 'tree':
-          line = `Slams ${t.name} into ${nameOf(s, tr.other!)}: he’s dazed.`;
+          line = ko ? `Slams ${t.name} into ${nameOf(s, tr.other!)}: out cold.` : `Slams ${t.name} into ${nameOf(s, tr.other!)}: he’s dazed.`;
           break;
         case 'collide': {
           const o = actor(s, tr.other!);
-          line = o.kind === 'soldier' ? `Throws ${t.name} into ${o.name}: both go down.` : `Shoves ${t.name} into ${o.name}!`;
+          if (o.kind !== 'soldier') line = ko ? `Shoves ${t.name} into ${o.name}! He’s out cold.` : `Shoves ${t.name} into ${o.name}!`;
+          else line = ko ? `Throws ${t.name} into ${o.name}: he’s out cold, and ${o.name} goes down.` : `Throws ${t.name} into ${o.name}: both go down.`;
           break;
         }
         case 'knockedDown':
-          line = `Knocks ${t.name} flat, ${m(tr.distance)} back.`;
+          line = ko ? `Knocks ${t.name} out cold, ${m(tr.distance)} back.` : `Knocks ${t.name} flat, ${m(tr.distance)} back. He’ll get up.`;
           break;
         case 'moved':
-          line = `Shoves ${t.name} ${m(tr.distance)} back. He keeps his feet.`;
+          line = ko ? `Knocks ${t.name} out cold, ${m(tr.distance)} back.` : `Shoves ${t.name} ${m(tr.distance)} back. He keeps his feet.`;
           break;
       }
       if (!ok) line = dist(me.pos, t.pos) > TUNING.push.range ? `${cap(t.name)} is too far for a push.` : line;

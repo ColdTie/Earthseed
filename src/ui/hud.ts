@@ -223,7 +223,8 @@ export class Hud {
 
   // ---------- cast panel ----------
 
-  openCast(title: string, force: number, onForce: (f: number) => void, onCast: () => void, onCancel: () => void): void {
+  /** The force slider. `mark` notes a point on it, such as where a push starts to knock a man out. */
+  openCast(title: string, force: number, onForce: (f: number) => void, onCast: () => void, onCancel: () => void, mark?: { at: number; label: string }): void {
     this.closeCast();
     const c = el('div', 'cast');
     const head = el('div', 'head');
@@ -237,7 +238,16 @@ export class Hud {
     input.value = String(Math.round(force * 100));
     input.setAttribute('aria-label', 'Force');
     input.addEventListener('input', () => onForce(Number(input.value) / 100));
-    slider.append(el('span', '', 'gentle'), input, el('span', '', 'hard'));
+    const track = el('div', 'track');
+    track.append(input);
+    if (mark) {
+      const tick = el('div', 'mark');
+      tick.style.left = `calc(8px + (100% - 16px) * ${mark.at})`;
+      tick.append(el('span', '', mark.label));
+      track.append(tick);
+      slider.classList.add('marked');
+    }
+    slider.append(el('span', '', 'gentle'), track, el('span', '', 'hard'));
     const buttons = el('div', 'buttons');
     const cancel = el('button', '', 'Cancel');
     cancel.addEventListener('click', onCancel);

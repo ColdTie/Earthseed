@@ -12,7 +12,7 @@ function playRoute(name: keyof typeof ROUTES): FightState {
   return s;
 }
 
-describe('three ways to win the riverbank', () => {
+describe('ways to win the riverbank', () => {
   it('the river: both soldiers swept away', () => {
     const s = playRoute('river');
     expect(s.beat).toBe('won');
@@ -28,6 +28,14 @@ describe('three ways to win the riverbank', () => {
     expect(actor(s, 'sergeant').state).toBe('out');
   });
 
+  it('force: both blasted hard enough on open ground to stay down', () => {
+    const s = playRoute('force');
+    expect(s.beat).toBe('won');
+    expect(actor(s, 'sergeant').state).toBe('out');
+    expect(actor(s, 'spearman').state).toBe('out');
+    expect(s.shellOn).toBe(false);
+  });
+
   it('the branch: the ward kept up the whole fight, at a price', () => {
     const s = playRoute('branch');
     expect(s.beat).toBe('won');
@@ -37,7 +45,7 @@ describe('three ways to win the riverbank', () => {
   });
 
   it('every winning route leaves Abel standing with something left', () => {
-    for (const r of ['river', 'oak', 'branch'] as const) expect(abel(playRoute(r)).strength).toBeGreaterThan(20_000);
+    for (const r of ['river', 'oak', 'force', 'branch'] as const) expect(abel(playRoute(r)).strength).toBeGreaterThan(20_000);
   });
 
   it('doing nothing with the ward up ends in collapse', () => {

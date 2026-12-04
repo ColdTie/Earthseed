@@ -5,7 +5,7 @@ import { actor, clampWalk, fighting } from './arena';
 import { abel, collapsed, drainAbel, strengthShare } from './body';
 import { dist, heading } from './geometry';
 import { seedRng } from './rng';
-import { pushCost, pushDirection, pushSpeed, slideDistance, traceShove } from './shove';
+import { pushCost, tracePush } from './shove';
 import { chooseIntents, runIntent } from './soldiers';
 import type { Action, ActResult, Actor, FightEvent, FightState, Intent, Lesson, ShoveOutcome, Vec2 } from './types';
 
@@ -275,11 +275,10 @@ export function act(state: FightState, action: Action): ActResult {
       s = drainAbel(s, cost);
       events.push({ type: 'drain', amount: cost, reason: 'cast' });
       s = update(s, me.id, (a) => ({ ...a, facing: heading(me.pos, target.pos) }));
-      const tr = traceShove(s, target.id, target.pos, pushDirection(me.pos, target.pos), slideDistance(pushSpeed(action.force)));
-      s = applyShove(s, target.id, tr.to, tr.outcome, tr.other);
-      events.push(tr.other === undefined
-        ? { type: 'push', target: target.id, from: tr.from, to: tr.to, outcome: tr.outcome }
-        : { type: 'push', target: target.id, from: tr.from, to: tr.to, outcome: tr.outcome, other: tr.other });
+      const tr = tracePush(s, target.id, action.force);
+      s = applyShove(s, target.id, tr.to, tr.outcome, tr.knockout, tr.other);
+      const shove = { type: 'push' as const, target: target.id, from: tr.from, to: tr.to, outcome: tr.outcome, knockout: tr.knockout };
+      events.push(tr.other === undefined ? shove : { ...shove, other: tr.other });
       s = say(s, events, 'firstPush', true);
       s = settle(s, events);
       s = endTurn(s, events);
@@ -297,17 +296,22 @@ function daze(s: FightState, id: string): FightState {
   return { ...update(s, id, (x) => ({ ...x, state: 'dazed', stun: TUNING.soldier.dazedTurns })), intents: s.intents.map((i): Intent => (i.actor === id ? { kind: 'dazed', actor: id } : i)) };
 }
 
-function applyShove(s: FightState, id: string, to: Vec2, outcome: ShoveOutcome, other?: string): FightState {
+function knockOut(s: FightState, id: string): FightState {
+  return actor(s, id).kind === 'soldier' ? update(s, id, (x) => ({ ...x, state: 'out', strength: 0 })) : s;
+}
+
+/** Set a shoved man down. A hard enough blast knocks him out cold wherever he lands. */
+function applyShove(s: FightState, id: string, to: Vec2, outcome: ShoveOutcome, knockout: boolean, other?: string): FightState {
   const me = abel(s);
   s = update(s, id, (a) => ({ ...a, pos: to, facing: heading(to, me.pos) }));
   switch (outcome) {
     case 'moved':
-      return s;
+      return knockout ? knockOut(s, id) : s;
     case 'knockedDown':
     case 'tree':
-      return daze(s, id);
+      return knockout ? knockOut(s, id) : daze(s, id);
     case 'collide':
-      s = daze(s, id);
+      s = knockout ? knockOut(s, id) : daze(s, id);
       return other ? daze(s, other) : s;
     case 'river':
       return update(s, id, (a) => ({ ...a, state: 'swept', strength: 0 }));
