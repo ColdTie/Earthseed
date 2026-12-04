@@ -80,6 +80,9 @@ async function checkHud(page, when) {
       }),
     );
     for (const b of boxes) if (b.r.left < -1 || b.r.top < -1 || b.r.right > innerWidth + 1 || b.r.bottom > innerHeight + 1) out.push(`${b.s} runs off the screen`);
+    // A drain's cost shows beside the percentage for a moment, then must fade out completely.
+    const d = document.querySelector('.strength .delta');
+    if (d && !d.classList.contains('show') && !d.getAnimations().length && parseFloat(getComputedStyle(d).opacity) > 0.05) out.push(`the cost "${d.textContent}" stays beside the strength`);
     return out;
   }, HUD_BOXES);
   if (problems.length) throw new Error(`HUD after ${when}: ${problems.join('; ')}`);
