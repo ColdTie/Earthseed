@@ -1,5 +1,5 @@
 {
-  "name": "magic-engine",
+  "name": "earthseed",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,7 +7,8 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "node tests/e2e/playtest.mjs"
   },
   "devDependencies": {
     "@types/three": "0.187.0",
@@ -16,7 +17,6 @@
     "vitest": "5.1.0"
   },
   "dependencies": {
-    "@dimforge/rapier3d-compat": "0.21.0",
     "three": "0.187.0"
   }
 }

@@ -3,21 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Magic Engine</title>
+    <title>Earthseed: The Riverbank</title>
     <style>
       :root { --bg: #f3ecdc; --edge: #e4d9c1; --ink: #4a4136; }
       html, body { margin: 0; height: 100%; overflow: hidden; }
-      body { background: radial-gradient(ellipse at 50% 42%, var(--bg) 0%, var(--bg) 45%, var(--edge) 100%); color: var(--ink); font: 14px/1.4 Georgia, serif; }
+      body { background: radial-gradient(ellipse at 50% 42%, var(--bg) 0%, var(--bg) 45%, var(--edge) 100%); color: var(--ink); font: 15px/1.45 Georgia, 'Iowan Old Style', serif; }
       #stage { position: fixed; inset: 0; }
       #stage canvas { display: block; }
-      .caption { position: fixed; left: 16px; top: 14px; opacity: 0.75; pointer-events: none; }
-      .caption b { font-weight: 600; }
-      @media (max-width: 860px) { .caption { display: none; } #stage { bottom: 352px; top: 64px; } }
     </style>
   </head>
   <body>
     <div id="stage"></div>
-    <div class="caption"><b>Prototype</b> · click a thing to act on it · [ ] power · W ends turn · Q / E rotate</div>
+    <div id="hud"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

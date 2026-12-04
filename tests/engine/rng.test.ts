@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { int, next, roll, seedRng, type RngState } from '../../src/engine';
+import { int, next, roll, seedRng } from '../../src/engine/rng';
+import type { RngState } from '../../src/engine/types';
 
 function seq(state: RngState, n: number): number[] {
   const out: number[] = [];

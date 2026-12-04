@@ -1,0 +1,705 @@
+import * as THREE from 'three';
+import { LOOK } from '../data/look';
+import { PALETTE } from '../data/palette';
+import { TUNING } from '../data/tuning';
+import { strengthShare } from '../engine/body';
+import { dist } from '../engine/geometry';
+import type { Actor, FightEvent, FightState, Intent, ShoveOutcome, Vec2 } from '../engine/types';
+import { castPush, collapse, embrace, fallen, flinch, flung, idle, pickUp, strike, walk, type Stance } from './anim';
+import { CameraRig } from './camera';
+import { buildLights } from './lights';
+import { buildAbel, setGemGlow, type AbelModel } from './models/abel';
+import { buildBranch, buildFamily, buildShell, buildSoldier, type SoldierStyle } from './models/people';
+import { blendToward, setPose, type Pose, type Rig } from './models/rig';
+import { animateWater, buildScenery, groundHeight, toScene, type Scenery } from './models/scenery';
+import { createRenderer } from './renderer';
+
+type Mode =
+  | { kind: 'idle' }
+  | { kind: 'walk' }
+  | { kind: 'clip'; pose: (u: number) => Pose; u: number }
+  | { kind: 'fallen'; stir: boolean }
+  | { kind: 'flung' }
+  | { kind: 'collapse' }
+  | { kind: 'embrace' };
+
+interface ActorView {
+  id: string;
+  kind: Actor['kind'];
+  rig: Rig;
+  stance: Stance;
+  mode: Mode;
+  pos: THREE.Vector3;
+  yaw: number;
+  sink: number;
+  proxy: THREE.Mesh;
+}
+
+/** Engine facing (radians in the ground plane) to a scene yaw for a figure that faces +z. */
+const yawOf = (theta: number) => Math.atan2(Math.cos(theta), -Math.sin(theta));
+const yawToward = (from: Vec2, to: Vec2) => yawOf(Math.atan2(to.y - from.y, to.x - from.x));
+
+interface Tween {
+  dur: number;
+  t: number;
+  update: (u: number) => void;
+  done: () => void;
+}
+
+export interface PickHit {
+  /** An actor id, 'branch', or 'ground'. */
+  thing: string;
+  ground: Vec2;
+}
+
+const OUTCOME_COLOR: Record<ShoveOutcome, string> = {
+  river: '#6fc7e6',
+  edge: '#e07b5a',
+  tree: '#e0b24a',
+  collide: '#e0b24a',
+  knockedDown: '#f3e2a6',
+  moved: '#f7f1e1',
+};
+
+export class GameView {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly rig: CameraRig;
+  private readonly scenery: Scenery;
+  private readonly actors = new Map<string, ActorView>();
+  private readonly abel: AbelModel;
+  private readonly branch: THREE.Group;
+  private readonly shell: THREE.Mesh;
+  private readonly branchProxy: THREE.Mesh;
+  private readonly markers = new THREE.Group();
+  private readonly ghost = new THREE.Group();
+  private readonly hover = new THREE.Group();
+  private readonly pulses = new THREE.Group();
+  private readonly fx = new THREE.Group();
+  private tweens: Tween[] = [];
+  private time = 0;
+  private flare = 0;
+  private share = 1;
+  private shake = 0;
+  speed = 1;
+  /** Called for each line the story says; resolves when the player has read it. */
+  onSay: (line: string) => Promise<void> = async () => {};
+  onBeat: (beat: FightState['beat']) => void = () => {};
+  onDrain: (amount: number, reason: string) => void = () => {};
+
+  constructor(private readonly container: HTMLElement, state: FightState) {
+    this.renderer = createRenderer(container);
+    const a = state.arena;
+    const bounds = [a.minX, a.maxX].flatMap((x) => [a.minY, a.maxY].flatMap((y) => [-1.6, 2.4].map((h) => ({ x, y: h, z: -y }))));
+    this.rig = new CameraRig(bounds);
+    for (const l of buildLights(14)) this.scene.add(l);
+    this.scenery = buildScenery(a);
+    this.scene.add(this.scenery.group, this.markers, this.ghost, this.hover, this.pulses, this.fx);
+
+    this.abel = buildAbel();
+    this.branch = buildBranch();
+    this.shell = buildShell();
+    this.shell.visible = false;
+    this.branch.add(this.shell);
+    this.branchProxy = proxyMesh(0.5, 0.4);
+    this.branchProxy.userData.thing = 'branch';
+    this.scene.add(this.branchProxy);
+
+    for (const actor of state.actors) {
+      let rig: Rig;
+      let stance: Stance;
+      if (actor.kind === 'abel') {
+        rig = this.abel.rig;
+        stance = 'abel';
+      } else if (actor.kind === 'soldier') {
+        const style = actor.id as SoldierStyle;
+        rig = buildSoldier(style).rig;
+        stance = style === 'spearman' ? 'soldierSpear' : 'soldierSword';
+      } else {
+        rig = buildFamily(actor.id as 'father' | 'mother' | 'sister');
+        stance = actor.id as Stance;
+      }
+      const proxy = proxyMesh(0.36, 1.75);
+      proxy.userData.thing = actor.id;
+      this.scene.add(rig.root, proxy);
+      const v: ActorView = { id: actor.id, kind: actor.kind, rig, stance, mode: { kind: 'idle' }, pos: toScene(actor.pos.x, actor.pos.y), yaw: yawOf(actor.facing), sink: 0, proxy };
+      this.actors.set(actor.id, v);
+      setPose(rig, idle(stance, 0));
+    }
+    this.sync(state);
+    this.resize();
+    addEventListener('resize', () => this.resize());
+    let last = performance.now();
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      this.tick(dt);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  private resize(): void {
+    this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+  }
+
+  // ---------- frame ----------
+
+  private tick(rawDt: number): void {
+    const dt = rawDt * this.speed;
+    this.time += dt;
+    for (const tw of [...this.tweens]) {
+      tw.t += dt;
+      const u = Math.min(1, tw.t / tw.dur);
+      tw.update(u);
+      if (u >= 1) {
+        this.tweens = this.tweens.filter((x) => x !== tw);
+        tw.done();
+      }
+    }
+    for (const v of this.actors.values()) {
+      let pose: Pose;
+      switch (v.mode.kind) {
+        case 'idle':
+          pose = idle(v.stance, this.time + v.id.length);
+          break;
+        case 'walk':
+          pose = walk(v.stance, this.time * 9);
+          break;
+        case 'clip':
+          pose = v.mode.pose(v.mode.u);
+          break;
+        case 'fallen':
+          pose = fallen(this.time, v.mode.stir);
+          break;
+        case 'flung':
+          pose = flung();
+          break;
+        case 'collapse':
+          pose = collapse();
+          break;
+        case 'embrace':
+          pose = embrace(this.time);
+          break;
+      }
+      blendToward(v.rig, pose, rawDt * this.speed, v.mode.kind === 'clip' ? 22 : 10);
+      v.rig.root.position.set(v.pos.x, v.pos.y - v.sink, v.pos.z);
+      v.rig.root.rotation.y = v.yaw;
+      v.proxy.position.set(v.pos.x, v.pos.y + 0.9, v.pos.z);
+    }
+    setGemGlow(this.abel, this.share, this.time, this.flare);
+    this.flare = Math.max(0, this.flare - rawDt * 1.2);
+    (this.shell.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7 + 0.35 * Math.sin(this.time * 6);
+    animateWater(this.scenery.water, this.time);
+    for (const p of this.pulses.children) {
+      const s = 1 + 0.12 * Math.sin(this.time * 4);
+      p.scale.set(s, s, s);
+      ((p as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.25 * Math.sin(this.time * 4);
+    }
+    for (const m of this.markers.children) {
+      if (m.userData.spin) m.rotation.y += rawDt * 1.5;
+    }
+    this.rig.update(rawDt, this.container.clientWidth / this.container.clientHeight);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - rawDt * 3);
+      const s = this.shake * 0.08;
+      this.rig.camera.position.x += (Math.random() - 0.5) * s;
+      this.rig.camera.position.y += (Math.random() - 0.5) * s;
+    }
+    this.renderer.render(this.scene, this.rig.camera);
+  }
+
+  private tween(dur: number, update: (u: number) => void): Promise<void> {
+    return new Promise((done) => this.tweens.push({ dur: Math.max(0.001, dur), t: 0, update, done }));
+  }
+
+  private view(id: string): ActorView {
+    const v = this.actors.get(id);
+    if (!v) throw new Error(`no view ${id}`);
+    return v;
+  }
+
+  // ---------- state ----------
+
+  /** Put every figure where the engine says, in the pose its state calls for. */
+  sync(s: FightState): void {
+    this.share = strengthShare(s);
+    for (const a of s.actors) {
+      const v = this.view(a.id);
+      v.pos.copy(toScene(a.pos.x, a.pos.y, groundHeight(s.arena, a.pos.x, a.pos.y)));
+      v.yaw = yawOf(a.facing);
+      const lying = a.state === 'dazed' || a.state === 'out' || a.state === 'dead';
+      const gone = a.state === 'swept' || a.state === 'fled';
+      v.rig.root.visible = !gone;
+      v.proxy.visible = !gone;
+      if (a.kind === 'abel') {
+        v.stance = s.hasBranch ? 'abelArmed' : 'abel';
+        if (s.beat === 'lost') v.mode = { kind: 'collapse' };
+        else v.mode = { kind: 'idle' };
+      } else if (lying) v.mode = { kind: 'fallen', stir: a.state === 'dazed' };
+      else if (s.beat === 'won' && a.kind === 'family') v.mode = { kind: 'embrace' };
+      else v.mode = { kind: 'idle' };
+      v.sink = 0;
+    }
+    // The branch: on the ground, or in Abel's hand.
+    if (s.hasBranch) {
+      if (this.branch.parent !== this.abel.grip) this.abel.grip.add(this.branch);
+      this.branch.position.set(0, 0, 0);
+      this.branch.rotation.set(0, 0, 0);
+      this.branchProxy.position.copy(this.view('abel').pos).add(new THREE.Vector3(0, 0.9, 0));
+    } else {
+      if (this.branch.parent !== this.scene) this.scene.add(this.branch);
+      const b = s.arena.branchPos;
+      this.branch.position.copy(toScene(b.x, b.y, 0.04));
+      this.branch.rotation.set(0, 2.2, 0);
+      this.branchProxy.position.copy(toScene(b.x, b.y, 0.2));
+      // Point the ground branch along +z rotated, centred on its spot.
+      this.branch.position.add(new THREE.Vector3(-Math.sin(2.2) * 0.4, 0, -Math.cos(2.2) * 0.4));
+    }
+    this.shell.visible = s.shellOn;
+    this.showIntents(s);
+  }
+
+  // ---------- intents ----------
+
+  private showIntents(s: FightState): void {
+    clear(this.markers);
+    if (s.beat !== 'fight') return;
+    for (const intent of s.intents) this.markers.add(this.intentMarker(s, intent));
+  }
+
+  private intentMarker(s: FightState, intent: Intent): THREE.Object3D {
+    const g = new THREE.Group();
+    const who = s.actors.find((a) => a.id === intent.actor)!;
+    if (intent.kind === 'swing') {
+      // Where the blow will land: stand outside this ring.
+      const disc = flatDisc(TUNING.soldier.swingZone, PALETTE.danger, 0.22);
+      disc.position.copy(toScene(intent.at.x, intent.at.y, 0.04));
+      const ring = flatRing(TUNING.soldier.swingZone - 0.06, TUNING.soldier.swingZone, PALETTE.danger, 0.85);
+      ring.position.copy(disc.position).add(new THREE.Vector3(0, 0.005, 0));
+      g.add(disc, ring, groundLine(who.pos, intent.at, PALETTE.danger, 0.7));
+      const sword = swordIcon();
+      sword.position.copy(toScene(intent.at.x, intent.at.y, 0.06));
+      g.add(sword);
+    } else if (intent.kind === 'advance') {
+      g.add(groundLine(who.pos, intent.to, PALETTE.advance, 0.75));
+      const end = flatRing(0.18, 0.26, PALETTE.advance, 0.8);
+      end.position.copy(toScene(intent.to.x, intent.to.y, 0.05));
+      g.add(end);
+    } else if (intent.kind === 'dazed') {
+      const stars = new THREE.Group();
+      for (let k = 0; k < 3; k++) {
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: '#ffe28a' }));
+        st.position.set(Math.cos((k * Math.PI * 2) / 3) * 0.3, 0, Math.sin((k * Math.PI * 2) / 3) * 0.3);
+        stars.add(st);
+      }
+      stars.position.copy(toScene(who.pos.x, who.pos.y, 0.55));
+      stars.userData.spin = true;
+      g.add(stars);
+    }
+    g.userData.intent = intent;
+    return g;
+  }
+
+  // ---------- hover, pulses, ghosts ----------
+
+  /** Soft pulsing rings under things that can be clicked right now. */
+  setPulses(s: FightState, ids: string[]): void {
+    clear(this.pulses);
+    for (const id of ids) {
+      const p = id === 'branch' ? (s.hasBranch ? null : s.arena.branchPos) : s.actors.find((a) => a.id === id)?.pos;
+      if (!p) continue;
+      const ring = flatRing(0.5, 0.58, PALETTE.ward, 0.5);
+      ring.position.copy(toScene(p.x, p.y, 0.05));
+      this.pulses.add(ring);
+    }
+  }
+
+  setHover(s: FightState, thing: string | null): void {
+    clear(this.hover);
+    if (!thing || thing === 'ground') return;
+    const p = thing === 'branch' ? (s.hasBranch ? s.actors.find((a) => a.kind === 'abel')!.pos : s.arena.branchPos) : s.actors.find((a) => a.id === thing)?.pos;
+    if (!p) return;
+    const ring = flatRing(0.48, 0.6, '#fff7e0', 0.95);
+    ring.position.copy(toScene(p.x, p.y, 0.06));
+    this.hover.add(ring);
+  }
+
+  /** Show how far Abel can still walk. */
+  showWalkRange(center: Vec2 | null, radius: number): void {
+    const old = this.hover.getObjectByName('walkRange');
+    if (old) this.hover.remove(old);
+    if (!center || radius < 0.05) return;
+    const r = flatRing(radius - 0.03, radius, PALETTE.walk, 0.55);
+    r.name = 'walkRange';
+    r.position.copy(toScene(center.x, center.y, 0.03));
+    this.hover.add(r);
+  }
+
+  clearGhost(): void {
+    clear(this.ghost);
+  }
+
+  /** A walk path, a shove path, and where everyone ends up. */
+  showGhost(opts: { walkFrom?: Vec2; walkTo?: Vec2; shove?: { from: Vec2; to: Vec2; outcome: ShoveOutcome }; bad?: boolean }): void {
+    clear(this.ghost);
+    if (opts.walkFrom && opts.walkTo && dist(opts.walkFrom, opts.walkTo) > 0.05) {
+      this.ghost.add(groundLine(opts.walkFrom, opts.walkTo, opts.bad ? PALETTE.dangerSoft : PALETTE.walk, 0.9, true));
+      const end = ghostFigure(PALETTE.walk);
+      end.position.copy(toScene(opts.walkTo.x, opts.walkTo.y, 0));
+      this.ghost.add(end);
+    }
+    if (opts.shove) {
+      const c = OUTCOME_COLOR[opts.shove.outcome];
+      this.ghost.add(groundLine(opts.shove.from, opts.shove.to, c, 0.95, true));
+      const end = ghostFigure(c);
+      end.position.copy(toScene(opts.shove.to.x, opts.shove.to.y, opts.shove.outcome === 'river' ? -0.2 : 0));
+      if (opts.shove.outcome !== 'moved') end.rotation.x = -1.2;
+      this.ghost.add(end);
+    }
+  }
+
+  // ---------- picking ----------
+
+  private readonly ray = new THREE.Raycaster();
+
+  pick(clientX: number, clientY: number): PickHit | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.rig.camera);
+    const proxies = [...[...this.actors.values()].map((v) => v.proxy).filter((p) => p.visible), this.branchProxy];
+    const hits = this.ray.intersectObjects(proxies, false);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const pt = new THREE.Vector3();
+    const onGround = this.ray.ray.intersectPlane(plane, pt);
+    const ground = onGround ? { x: pt.x, y: -pt.z } : { x: 0, y: 0 };
+    if (hits.length) {
+      // Overlapping figures: take the one whose body is nearest the cursor on screen.
+      let best = hits[0]!.object;
+      let bestD = Infinity;
+      for (const h of hits) {
+        const c = h.object.position.clone().project(this.rig.camera);
+        const d = Math.hypot(c.x - ndc.x, (c.y - ndc.y) * 0.5);
+        if (d < bestD) {
+          bestD = d;
+          best = h.object;
+        }
+      }
+      return { thing: String(best.userData.thing), ground };
+    }
+    return onGround ? { thing: 'ground', ground } : null;
+  }
+
+  /** Screen position of a thing, for placing the action menu. */
+  screenOf(s: FightState, thing: string): { x: number; y: number } {
+    const p = thing === 'branch' && !s.hasBranch ? s.arena.branchPos : s.actors.find((a) => a.id === (thing === 'branch' ? 'abel' : thing))!.pos;
+    const v = toScene(p.x, p.y, thing === 'branch' && !s.hasBranch ? 0.15 : 1.1).project(this.rig.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  /** Screen position of a ground point. */
+  screenOfGround(x: number, y: number): { x: number; y: number } {
+    const v = toScene(x, y, 0).project(this.rig.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  // ---------- playback ----------
+
+  /** Play the events of one action, then settle on the final state. */
+  async play(events: FightEvent[], after: FightState): Promise<void> {
+    clear(this.markers);
+    this.clearGhost();
+    clear(this.hover);
+    clear(this.pulses);
+    for (const e of events) await this.playOne(e, after);
+    this.sync(after);
+  }
+
+  private async playOne(e: FightEvent, after: FightState): Promise<void> {
+    const A = LOOK.anim;
+    switch (e.type) {
+      case 'walk': {
+        const v = this.view(e.actor);
+        const from = toScene(e.from.x, e.from.y, groundHeight(after.arena, e.from.x, e.from.y));
+        const to = toScene(e.to.x, e.to.y, groundHeight(after.arena, e.to.x, e.to.y));
+        v.yaw = yawToward(e.from, e.to);
+        v.mode = { kind: 'walk' };
+        const speed = v.kind === 'abel' ? A.walkSpeed : A.soldierWalkSpeed;
+        await this.tween(dist(e.from, e.to) / speed, (u) => v.pos.lerpVectors(from, to, u));
+        v.mode = { kind: 'idle' };
+        return;
+      }
+      case 'pickUp': {
+        const v = this.view('abel');
+        let grabbed = false;
+        await this.tween(A.pickUpSeconds, (u) => {
+          v.mode = { kind: 'clip', pose: pickUp, u };
+          if (u > 0.5 && !grabbed) {
+            grabbed = true;
+            this.abel.grip.add(this.branch);
+            this.branch.position.set(0, 0, 0);
+            this.branch.rotation.set(0, 0, 0);
+            v.stance = 'abelArmed';
+          }
+        });
+        v.mode = { kind: 'idle' };
+        return;
+      }
+      case 'shellForms': {
+        this.shell.visible = true;
+        this.flare = 1.5;
+        this.shake = 1;
+        await this.tween(0.25, (u) => this.shell.scale.set(0.11 * (0.3 + u), 0.11 * (0.3 + u), 0.42 * (0.3 + u)));
+        return;
+      }
+      case 'shellReleased': {
+        await this.tween(0.4, (u) => {
+          const k = 1 - u;
+          this.shell.scale.set(0.11 * (1 + u), 0.11 * (1 + u), 0.42 * (1 + u * 0.3));
+          (this.shell.material as THREE.MeshStandardMaterial).opacity = 0.38 * k;
+        });
+        this.shell.visible = false;
+        this.shell.scale.set(0.11, 0.11, 0.42);
+        (this.shell.material as THREE.MeshStandardMaterial).opacity = 0.38;
+        return;
+      }
+      case 'strike': {
+        const v = this.view(e.actor);
+        const t = this.view(e.target);
+        const tAfter = after.actors.find((a) => a.id === e.target)!;
+        v.yaw = Math.atan2(t.pos.x - v.pos.x, t.pos.z - v.pos.z);
+        let hitDone = false;
+        await this.tween(A.strikeSeconds, (u) => {
+          v.mode = { kind: 'clip', pose: (x) => strike(x, 'branch'), u };
+          if (u > 0.62 && !hitDone) {
+            hitDone = true;
+            this.shake = e.shelled ? 0.8 : 0.3;
+            this.burst(t.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), e.shelled ? PALETTE.ward : '#fff3d6', e.shelled ? 14 : 6);
+            t.yaw = Math.atan2(v.pos.x - t.pos.x, v.pos.z - t.pos.z);
+            t.mode = e.result === 'up' ? { kind: 'clip', pose: flinch, u: 0 } : { kind: 'fallen', stir: false };
+          }
+          if (hitDone && t.mode.kind === 'clip') t.mode.u = Math.min(1, (u - 0.62) / 0.38);
+        });
+        v.mode = { kind: 'idle' };
+        if (tAfter.state === 'up') t.mode = { kind: 'idle' };
+        return;
+      }
+      case 'push': {
+        const me = this.view('abel');
+        const t = this.view(e.target);
+        me.yaw = Math.atan2(t.pos.x - me.pos.x, t.pos.z - me.pos.z);
+        await this.tween(A.castSeconds * 0.5, (u) => (me.mode = { kind: 'clip', pose: castPush, u: u * 0.4 }));
+        this.wave(me.pos, t.pos);
+        this.flare = 0.6;
+        const from = toScene(e.from.x, e.from.y, 0);
+        const to = toScene(e.to.x, e.to.y, 0);
+        const d = dist(e.from, e.to);
+        t.yaw = yawToward(e.to, e.from);
+        t.mode = { kind: 'flung' };
+        await this.tween(Math.max(0.25, d / A.shoveSpeed), (u) => {
+          me.mode = { kind: 'clip', pose: castPush, u: 0.4 + u * 0.6 };
+          t.pos.lerpVectors(from, to, u);
+          t.pos.y = Math.sin(u * Math.PI) * Math.min(0.8, d * 0.12);
+        });
+        me.mode = { kind: 'idle' };
+        if (e.outcome === 'river') {
+          this.splash(t.pos);
+          t.mode = { kind: 'fallen', stir: true };
+          // Carried downstream and under.
+          const start = t.pos.clone();
+          await this.tween(1.4, (u) => {
+            t.pos.set(start.x + u * 3.5, -0.25 - u * 0.2, start.z - u * 0.4);
+            t.sink = u * 0.4;
+          });
+          t.rig.root.visible = false;
+        } else if (e.outcome === 'edge') {
+          const start = t.pos.clone();
+          await this.tween(0.6, (u) => t.pos.set(start.x, -u * u * 4, start.z));
+          t.rig.root.visible = false;
+        } else if (e.outcome === 'moved') {
+          t.mode = { kind: 'idle' };
+        } else {
+          this.shake = 0.5;
+          if (e.outcome === 'tree' && e.other) this.shakeTree(e.other);
+          this.burst(t.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), '#ffe9b0', 8);
+          t.mode = { kind: 'fallen', stir: true };
+          if (e.outcome === 'collide' && e.other) {
+            const o = this.actors.get(e.other);
+            if (o && o.kind === 'soldier') o.mode = { kind: 'fallen', stir: true };
+          }
+        }
+        await this.tween(0.25, () => {});
+        return;
+      }
+      case 'swing': {
+        const v = this.view(e.actor);
+        const me = this.view('abel');
+        const at = toScene(e.at.x, e.at.y, 0);
+        v.yaw = Math.atan2(at.x - v.pos.x, at.z - v.pos.z);
+        let landed = false;
+        await this.tween(A.swingSeconds, (u) => {
+          v.mode = { kind: 'clip', pose: (x) => strike(x, 'sword'), u };
+          if (u > 0.62 && !landed) {
+            landed = true;
+            if (e.hit) {
+              this.shake = 0.6;
+              this.burst(me.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), PALETTE.danger, 8);
+              me.mode = { kind: 'clip', pose: flinch, u: 0 };
+            } else {
+              this.burst(at.clone().add(new THREE.Vector3(0, 0.1, 0)), '#d8cbb0', 5);
+            }
+          }
+          if (landed && e.hit && me.mode.kind === 'clip') me.mode.u = Math.min(1, (u - 0.62) / 0.38);
+        });
+        v.mode = { kind: 'idle' };
+        if (e.hit) me.mode = { kind: 'idle' };
+        return;
+      }
+      case 'drain': {
+        this.share = Math.max(0, this.share - e.amount / after.actors.find((a) => a.kind === 'abel')!.maxStrength);
+        this.onDrain(e.amount, e.reason);
+        if (e.reason === 'shell') this.flare = 0.5;
+        return;
+      }
+      case 'say':
+        await this.onSay(e.line);
+        return;
+      case 'beat':
+        if (e.beat === 'lost') this.view('abel').mode = { kind: 'collapse' };
+        this.onBeat(e.beat);
+        return;
+    }
+  }
+
+  // ---------- effects ----------
+
+  private burst(at: THREE.Vector3, color: string, n: number): void {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true });
+    const bits: { m: THREE.Mesh; v: THREE.Vector3 }[] = [];
+    for (let k = 0; k < n; k++) {
+      const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.05, 0), mat);
+      m.position.copy(at);
+      this.fx.add(m);
+      bits.push({ m, v: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.2, Math.random() - 0.5).multiplyScalar(2.5) });
+    }
+    void this.tween(0.5, (u) => {
+      for (const b of bits) {
+        b.m.position.addScaledVector(b.v, 0.016);
+        b.v.y -= 0.12;
+        b.m.rotation.x += 0.2;
+      }
+      mat.opacity = 1 - u;
+    }).then(() => bits.forEach((b) => this.fx.remove(b.m)));
+  }
+
+  private wave(from: THREE.Vector3, to: THREE.Vector3): void {
+    const dir = to.clone().sub(from).setY(0);
+    const len = dir.length();
+    const ringMat = new THREE.MeshBasicMaterial({ color: PALETTE.pressure, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+    for (let k = 0; k < 3; k++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.03, 4, 18), ringMat);
+      ring.lookAt(dir);
+      this.fx.add(ring);
+      void this.tween(0.35 + k * 0.08, (u) => {
+        ring.position.copy(from).addScaledVector(dir.clone().normalize(), 0.4 + u * len).setY(1.1 - u * 0.2);
+        const s = 1 + u * 1.6;
+        ring.scale.set(s, s, s);
+        ringMat.opacity = 0.8 * (1 - u);
+      }).then(() => this.fx.remove(ring));
+    }
+  }
+
+  private splash(at: THREE.Vector3): void {
+    this.burst(at.clone().setY(-0.1), PALETTE.foam, 18);
+    const ring = flatRing(0.2, 0.3, PALETTE.foam, 0.9);
+    ring.position.copy(at).setY(-0.15);
+    this.fx.add(ring);
+    void this.tween(0.8, (u) => {
+      ring.scale.setScalar(1 + u * 4);
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - u);
+    }).then(() => this.fx.remove(ring));
+  }
+
+  private shakeTree(id: string): void {
+    const tree = this.scenery.trees.get(id);
+    if (!tree) return;
+    const base = tree.rotation.z;
+    void this.tween(0.6, (u) => (tree.rotation.z = base + Math.sin(u * 20) * 0.04 * (1 - u)));
+  }
+}
+
+// ---------- small builders ----------
+
+function clear(g: THREE.Group): void {
+  for (const c of [...g.children]) g.remove(c);
+}
+
+function proxyMesh(r: number, h: number): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  return m;
+}
+
+function flatRing(inner: number, outer: number, color: string, opacity: number): THREE.Mesh {
+  const m = new THREE.Mesh(
+    new THREE.RingGeometry(inner, outer, 40),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  return m;
+}
+
+function flatDisc(r: number, color: string, opacity: number): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 1;
+  return m;
+}
+
+/** A line of dashes along the ground. */
+function groundLine(a: Vec2, b: Vec2, color: string, opacity: number, solid = false): THREE.Object3D {
+  const g = new THREE.Group();
+  const d = dist(a, b);
+  if (d < 0.05) return g;
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+  const step = solid ? 0.2 : 0.3;
+  const n = Math.floor(d / step);
+  const ang = Math.atan2(-(b.y - a.y), b.x - a.x);
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n;
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(step * 0.6, 0.07), mat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.rotation.z = ang;
+    dash.position.copy(toScene(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 0.05));
+    dash.renderOrder = 3;
+    g.add(dash);
+  }
+  return g;
+}
+
+/** A translucent stand-in body showing where someone ends up. */
+function ghostFigure(color: string): THREE.Object3D {
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false });
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.0, 3, 8), mat);
+  body.position.y = 0.7;
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), mat);
+  head.position.y = 1.45;
+  g.add(body, head, flatRing(0.3, 0.42, color, 0.8));
+  return g;
+}
+
+function swordIcon(): THREE.Object3D {
+  const mat = new THREE.MeshBasicMaterial({ color: PALETTE.danger, transparent: true, opacity: 0.9, depthWrite: false });
+  const g = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.5), mat);
+  const guard = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.06), mat);
+  guard.position.y = -0.18;
+  g.add(blade, guard);
+  g.rotation.x = -Math.PI / 2;
+  g.rotation.z = Math.PI / 4;
+  g.renderOrder = 4;
+  return g;
+}

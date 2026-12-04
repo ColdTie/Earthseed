@@ -1,0 +1,183 @@
+// Browser playtest: plays the riverbank with real mouse clicks and key presses in a laptop-sized window.
+// It reads where things are on screen from window.__game, but every move is a click, never an engine call.
+// Run with: npm run e2e   (builds, then serves the build itself)
+import { spawn, execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const shots = join(root, 'playtest-shots');
+mkdirSync(shots, { recursive: true });
+
+function loadPlaywright() {
+  const local = createRequire(join(root, 'package.json'));
+  try {
+    return local('playwright');
+  } catch {
+    const globalRoot = execSync('npm root -g').toString().trim();
+    return createRequire(join(globalRoot, 'noop.js'))('playwright');
+  }
+}
+const { chromium } = loadPlaywright();
+
+const PORT = 5199;
+const URL = `http://localhost:${PORT}/?fast`;
+
+// The same routes as src/data/routes.ts, written as clicks.
+const opening = [['pickUp'], ['strike', 'rearguard']];
+const lesson = [...opening, ['release'], ['wait'], ['strike', 'sergeant']];
+const ROUTES = {
+  river: [...lesson, ['walk', -0.23, -2.3], ['push', 'sergeant', 0.62], ['walk', 0.4, -3.6], ['push', 'spearman', 0.75]],
+  oak: [...lesson, ['walk', -0.09, -2.5], ['push', 'spearman', 0.5], ['strike', 'spearman'], ['strike', 'sergeant']],
+  branch: [...opening, ['wait'], ['strike', 'sergeant'], ['strike', 'spearman']],
+  collapse: [...opening, ['wait'], ['wait'], ['wait'], ['wait'], ['wait']],
+};
+const EXPECT = { river: 'won', oak: 'won', branch: 'won', collapse: 'lost' };
+
+const game = (page, fn, ...args) => page.evaluate(([f, a]) => window.__game[f](...a), [fn, args]);
+
+async function clickAt(page, p) {
+  await page.mouse.move(p.x, p.y, { steps: 4 });
+  await page.mouse.click(p.x, p.y);
+}
+
+/** Click through story lines until the game is waiting for the player. */
+async function settle(page) {
+  for (let i = 0; i < 400; i++) {
+    if (await page.locator('.card-wrap').count()) return;
+    const busy = await game(page, 'busy');
+    const voice = page.locator('.voice');
+    if (await voice.count()) await page.keyboard.press('Enter');
+    else if (!busy) return;
+    await page.waitForTimeout(80);
+  }
+  throw new Error('game never settled');
+}
+
+async function openMenu(page, thing) {
+  const p = await game(page, 'screenOf', thing);
+  await clickAt(page, p);
+  try {
+    await page.locator('.menu').waitFor({ timeout: 10000 });
+  } catch (e) {
+    await page.evaluate(([x, y]) => document.querySelector('canvas').dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true, button: 0 })), [p.x, p.y]);
+    await page.waitForTimeout(300);
+    const info = await page.evaluate(([x, y]) => ({ menuAfterSynthetic: document.querySelectorAll('.menu').length, log: window.__log.slice(-12), abel: window.__game.actor('abel'), busy: window.__game.busy(), top: document.elementFromPoint(x, y)?.className, tag: document.elementFromPoint(x, y)?.tagName }), [p.x, p.y]);
+    throw new Error(`no menu for ${thing} at ${p.x | 0},${p.y | 0}: ${JSON.stringify(info)}`);
+  }
+}
+
+async function step(page, s) {
+  const [kind, a, b] = s;
+  switch (kind) {
+    case 'pickUp':
+      await openMenu(page, 'branch');
+      await page.click('.menu button[data-action="pickUp"]');
+      break;
+    case 'strike':
+      await openMenu(page, a);
+      await page.click('.menu button[data-action="strike"]');
+      break;
+    case 'release':
+      await openMenu(page, 'abel');
+      await page.click('.menu button[data-action="release"]');
+      break;
+    case 'wait':
+      await page.click('.endturn');
+      break;
+    case 'walk': {
+      // If a figure hides the spot, turn the camera the way a player would.
+      let at = await game(page, 'groundAt', a, b);
+      for (let k = 0; k < 3 && (await game(page, 'thingAt', at.x, at.y)) !== 'ground'; k++) {
+        await page.keyboard.press('e');
+        await page.waitForTimeout(900);
+        at = await game(page, 'groundAt', a, b);
+      }
+      await clickAt(page, at);
+      await settle(page);
+      const me = await game(page, 'actor', 'abel');
+      if (Math.hypot(me.x - a, me.y - b) > 0.15) {
+        const dbg = await page.evaluate(([x, y]) => ({ log: window.__log.slice(-6), thing: window.__game.thingAt(x, y), menu: document.querySelectorAll('.menu').length, busy: window.__game.busy() }), [at.x, at.y]);
+        throw new Error(`walked to ${me.x.toFixed(2)},${me.y.toFixed(2)}, not ${a},${b} ${JSON.stringify(dbg)} at ${JSON.stringify(at)}`);
+      }
+      break;
+    }
+    case 'push': {
+      await openMenu(page, a);
+      await page.click('.menu button[data-action="push"]');
+      const slider = page.locator('.cast input[type=range]');
+      await slider.click();
+      await page.keyboard.press('Home');
+      for (let k = 0; k < Math.round(b * 100); k++) await page.keyboard.press('ArrowRight');
+      await page.screenshot({ path: join(shots, `push-${a}.png`) });
+      await page.keyboard.press('Space');
+      break;
+    }
+  }
+  await page.waitForTimeout(60);
+  await settle(page);
+}
+
+async function playRoute(browser, name) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.addInitScript(() => {
+    window.__log = [];
+    for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'])
+      addEventListener(t, (e) => window.__log.push(`${t}:${e.target.tagName}.${e.target.className}:${e.button}:${e.buttons}`), true);
+  });
+  await page.goto(URL);
+  await page.locator('.card button').click();
+  await settle(page);
+  for (const [i, s] of ROUTES[name].entries()) {
+    if (await page.locator('.card-wrap').count()) break;
+    try {
+      await step(page, s);
+    } catch (e) {
+      await page.screenshot({ path: join(shots, `${name}-fail.png`) });
+      throw new Error(`step ${i} ${JSON.stringify(s)}: ${e.message.split('\n')[0]}${errors.length ? '\n' + errors.join('\n') : ''}`);
+    }
+  }
+  await page.locator('.card-wrap').waitFor({ timeout: 5000 });
+  const beat = await game(page, 'beat');
+  await page.screenshot({ path: join(shots, `${name}-end.png`) });
+  await page.close();
+  if (errors.length) throw new Error(`${name}: page errors:\n${errors.join('\n')}`);
+  if (beat !== EXPECT[name]) throw new Error(`${name}: expected ${EXPECT[name]}, got ${beat}`);
+}
+
+// Test the production build, served as it would be.
+execSync(`${join(root, 'node_modules', '.bin', 'vite')} build --logLevel error`, { cwd: root, stdio: 'inherit' });
+const server = spawn(join(root, 'node_modules', '.bin', 'vite'), ['preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
+await new Promise((resolve, reject) => {
+  server.stdout.on('data', (d) => String(d).includes('Local') && resolve());
+  server.on('exit', () => reject(new Error('dev server exited')));
+});
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+let failed = 0;
+const only = process.argv[2];
+for (const name of Object.keys(ROUTES)) {
+  if (only && name !== only) continue;
+  const t0 = Date.now();
+  try {
+    await playRoute(browser, name);
+    console.log(`✓ ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  } catch (e) {
+    failed++;
+    console.log(`✗ ${name}: ${e.message}`);
+  }
+}
+// A look at Abel for the record.
+const page = await browser.newPage({ viewport: { width: 700, height: 900 }, deviceScaleFactor: 2 });
+await page.goto(`http://localhost:${PORT}/?view=abel&yaw=0.45&shell=0`);
+await page.waitForTimeout(1500);
+await page.screenshot({ path: join(shots, 'abel.png') });
+await browser.close();
+server.kill();
+process.exit(failed ? 1 : 0);

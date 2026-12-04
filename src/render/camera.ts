@@ -1,6 +1,11 @@
 import * as THREE from 'three';
-import { TUNING } from '../data/tuning';
-import type { Vec3 } from '../world/layout';
+import { LOOK } from '../data/look';
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
 
 const DEG = Math.PI / 180;
 
@@ -63,7 +68,7 @@ export function smoothstep(t: number): number {
 
 /** Yaw for rotation step `k` (any integer): 45° + k·90°. */
 export function yawForStep(k: number): number {
-  return (TUNING.scene.cameraYawDeg + k * 90) * DEG;
+  return (LOOK.camera.yawDeg + k * 90) * DEG;
 }
 
 /** Isometric camera rig: zoom, 90° rotation steps with easing, and fitting the tile. */
@@ -73,7 +78,7 @@ export class CameraRig {
   private fromYaw = yawForStep(0);
   private yaw = yawForStep(0);
   private t = 1;
-  private zoomLevel = 1;
+  private zoomLevel: number = LOOK.camera.zoomStart;
 
   constructor(private readonly bounds: Vec3[]) {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
@@ -91,7 +96,7 @@ export class CameraRig {
   }
 
   zoomBy(factor: number): void {
-    const { zoomMin, zoomMax } = TUNING.scene;
+    const { zoomMin, zoomMax } = LOOK.camera;
     this.zoomLevel = Math.min(zoomMax, Math.max(zoomMin, this.zoomLevel * factor));
   }
 
@@ -101,12 +106,12 @@ export class CameraRig {
 
   update(dt: number, aspect: number): void {
     if (this.t < 1) {
-      this.t = Math.min(1, this.t + dt / TUNING.scene.rotateEaseSeconds);
+      this.t = Math.min(1, this.t + dt / LOOK.camera.rotateEaseSeconds);
       const to = yawForStep(this.step);
       this.yaw = this.fromYaw + (to - this.fromYaw) * smoothstep(this.t);
     }
-    const pitch = TUNING.scene.cameraPitchDeg * DEG;
-    const f = fitFrustum(this.bounds, this.yaw, pitch, aspect, TUNING.scene.fitMargin);
+    const pitch = LOOK.camera.pitchDeg * DEG;
+    const f = fitFrustum(this.bounds, this.yaw, pitch, aspect, LOOK.camera.fitMargin);
     const b = viewBasis(this.yaw, pitch);
     const cam = this.camera;
     cam.left = -f.halfWidth;
@@ -115,8 +120,8 @@ export class CameraRig {
     cam.bottom = -f.halfHeight;
     cam.zoom = this.zoomLevel;
     const dist = 60;
-    // Look a little below the tile's centre, so the tile sits higher on screen, above the spell circle.
-    const lift = f.halfHeight * TUNING.scene.viewLift * 2;
+    // Look a little below the tile's centre, so the tile clears the voice box.
+    const lift = f.halfHeight * LOOK.camera.viewLift * 2;
     const t = { x: f.target.x - b.up.x * lift, y: f.target.y - b.up.y * lift, z: f.target.z - b.up.z * lift };
     cam.position.set(t.x + b.forward.x * dist, t.y + b.forward.y * dist, t.z + b.forward.z * dist);
     cam.up.set(0, 1, 0);

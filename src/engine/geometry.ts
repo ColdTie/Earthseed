@@ -1,40 +1,36 @@
-/** Small pure 2D geometry helpers shared by the engine and the arena layout. */
-export interface P2 {
-  x: number;
-  y: number;
+import type { Vec2 } from './types';
+
+export const v2 = (x: number, y: number): Vec2 => ({ x, y });
+export const add = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x + b.x, y: a.y + b.y });
+export const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
+export const scale = (a: Vec2, k: number): Vec2 => ({ x: a.x * k, y: a.y * k });
+export const len = (a: Vec2): number => Math.hypot(a.x, a.y);
+export const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
+export const lerp = (a: Vec2, b: Vec2, t: number): Vec2 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/** Unit vector, or +x for a zero vector. */
+export function norm(a: Vec2): Vec2 {
+  const l = len(a);
+  return l < 1e-9 ? { x: 1, y: 0 } : { x: a.x / l, y: a.y / l };
 }
 
-export function distanceToSegment(p: P2, a: P2, b: P2): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
+/** Heading in radians from `a` toward `b`. */
+export const heading = (a: Vec2, b: Vec2): number => Math.atan2(b.y - a.y, b.x - a.x);
 
-export function distanceToPolyline(p: P2, points: readonly P2[]): number {
-  let best = Infinity;
-  for (let i = 0; i < points.length - 1; i++) best = Math.min(best, distanceToSegment(p, points[i]!, points[i + 1]!));
-  return best;
-}
-
-/** Point inside an axis-aligned rectangle centred on `center`. */
-export function inRect(p: P2, center: P2, halfX: number, halfY: number): boolean {
-  return Math.abs(p.x - center.x) <= halfX && Math.abs(p.y - center.y) <= halfY;
-}
-
-/** Point inside a rectangle rotated by `rotation` (counter-clockwise), grown by `margin`. */
-export function inRotatedRect(p: P2, center: P2, halfX: number, halfY: number, rotation: number, margin = 0): boolean {
-  const dx = p.x - center.x;
-  const dy = p.y - center.y;
-  const c = Math.cos(-rotation);
-  const s = Math.sin(-rotation);
-  const lx = dx * c - dy * s;
-  const ly = dx * s + dy * c;
-  return Math.abs(lx) <= halfX + margin && Math.abs(ly) <= halfY + margin;
-}
-
-export function unit(dx: number, dy: number): P2 {
-  const len = Math.hypot(dx, dy) || 1;
-  return { x: dx / len, y: dy / len };
+/**
+ * Where a point moving from `a` to `b` first touches the circle (c, r), as a fraction of the way.
+ * Null if it never does, or if it starts inside (it is already touching and may move away).
+ */
+export function enterCircle(a: Vec2, b: Vec2, c: Vec2, r: number): number | null {
+  const d = sub(b, a);
+  const f = sub(a, c);
+  const A = d.x * d.x + d.y * d.y;
+  const C = f.x * f.x + f.y * f.y - r * r;
+  if (C <= 0) return null;
+  if (A < 1e-12) return null;
+  const B = 2 * (f.x * d.x + f.y * d.y);
+  const disc = B * B - 4 * A * C;
+  if (disc < 0) return null;
+  const t = (-B - Math.sqrt(disc)) / (2 * A);
+  return t >= 0 && t <= 1 ? t : null;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOOK } from '../data/look';
 
 /** WebGL renderer with soft shadows on a transparent canvas (the page supplies the cream backdrop). */
 export function createRenderer(container: HTMLElement): THREE.WebGLRenderer {
@@ -9,6 +10,8 @@ export function createRenderer(container: HTMLElement): THREE.WebGLRenderer {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = LOOK.light.exposure;
   container.append(renderer.domElement);
   return renderer;
 }
