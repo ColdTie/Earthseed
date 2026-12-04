@@ -7,6 +7,8 @@ export const LOOK = {
     zoomStart: 1.12,
     zoomMin: 0.8,
     zoomMax: 2.6,
+    /** Zoom factor per mouse-wheel notch. */
+    zoomStep: 1.07,
     rotateEaseSeconds: 0.45,
     /** Shift the view down by this share of its height so the tile sits above the voice box. */
     viewLift: -0.04,

@@ -287,7 +287,8 @@ async function startGame(): Promise<void> {
   });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    gv.rig.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+    const step = LOOK.camera.zoomStep;
+    gv.rig.zoomBy(e.deltaY < 0 ? step : 1 / step);
   }, { passive: false });
 
   // Read-only hook for browser checks: where things are on screen. It cannot change the game.
@@ -296,6 +297,7 @@ async function startGame(): Promise<void> {
     turn: () => state.turn,
     busy: () => busy,
     strength: () => strengthShare(state),
+    zoom: () => gv.rig.zoom,
     screenOf: (thing: string) => gv.screenOf(state, thing),
     groundAt: (x: number, y: number) => gv.screenOfGround(x, y),
     thingAt: (x: number, y: number) => gv.pick(x, y)?.thing ?? null,

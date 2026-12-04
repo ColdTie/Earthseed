@@ -208,6 +208,29 @@ async function playRoute(browser, name, viewport = { width: 1366, height: 800 },
   if (beat !== EXPECT[name]) throw new Error(`${name}: expected ${EXPECT[name]}, got ${beat}`);
 }
 
+/** One mouse-wheel notch zooms by LOOK.camera.zoomStep (1.07) and the opposite notch undoes it. */
+async function checkZoom(browser) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(URL);
+  await page.locator('.card button').click();
+  await settle(page);
+  await page.mouse.move(683, 380);
+  const start = await game(page, 'zoom');
+  await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(100);
+  const zoomedIn = await game(page, 'zoom');
+  await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(100);
+  const back = await game(page, 'zoom');
+  await page.close();
+  const step = zoomedIn / start;
+  if (Math.abs(step - 1.07) > 1e-6) throw new Error(`one wheel notch zoomed by ${step.toFixed(4)}, not 1.07`);
+  if (Math.abs(back - start) > 1e-9) throw new Error(`the opposite notch left the zoom at ${back}, not ${start}`);
+  if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
+}
+
 /** With no WebGL at all, the page says so and offers a retry: it is never blank. */
 async function checkNoWebgl(browser) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
@@ -278,6 +301,7 @@ const CHECKS = {
   ...Object.fromEntries(Object.keys(ROUTES).map((name) => [name, () => playRoute(browser, name)])),
   // The shortest win again on a phone-sized screen, where the HUD stacks.
   'branch@phone': () => playRoute(browser, 'branch', { width: 390, height: 844 }, 'branch-phone'),
+  zoom: () => checkZoom(browser),
   'no-webgl': () => checkNoWebgl(browser),
   'lost-view': () => checkLostView(browser),
 };
