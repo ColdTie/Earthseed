@@ -1,3 +1,4 @@
+import { LOOK } from './data/look';
 import { TUNING } from './data/tuning';
 import { abel, shareOfBody, strengthShare } from './engine/body';
 import { act, canAct, canRelease, createFight, isOver, OPENING_LINES, walkLeft, walkTarget } from './engine/fight';
@@ -7,11 +8,13 @@ import type { Action, FightState } from './engine/types';
 import { GameView } from './render/view';
 import { startViewer } from './render/viewer';
 import { DEFAULT_FORCE, menuFor, pulseTargets, tipFor, turnLabel, turnText } from './ui/actions';
+import { reasonOf, showFault } from './ui/fault';
 import { Hud, pct } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
 const view = params.get('view');
 const stage = document.getElementById('stage')!;
+const hudRoot = document.getElementById('hud')!;
 
 if (view === 'models' || view === 'abel') startViewer(stage, view === 'abel');
 else void startGame();
@@ -21,8 +24,10 @@ async function startGame(): Promise<void> {
   let state: FightState = createFight();
   /** Where a retry starts: the first turn after the first blow. */
   let checkpoint: FightState | null = null;
-  const gv = new GameView(stage, state);
-  const hud = new Hud(document.getElementById('hud')!);
+  const gv = openView(state);
+  if (!gv) return;
+  watchContext(gv.renderer.domElement);
+  const hud = new Hud(hudRoot);
   if (fast) {
     gv.speed = 4;
     hud.autoLineScale = 0.25;
@@ -299,6 +304,8 @@ async function startGame(): Promise<void> {
       return { x: a.pos.x, y: a.pos.y, state: a.state };
     },
     intents: () => state.intents,
+    /** Frames drawn since the view (re)started. */
+    frames: () => gv.renderer.info.render.frame,
   };
 
   // ---------- opening ----------
@@ -323,4 +330,48 @@ async function startGame(): Promise<void> {
     button: 'Begin',
   });
   await opening();
+}
+
+/** The 3D view, or null after a card that says why it could not start: never a blank page. */
+function openView(state: FightState): GameView | null {
+  try {
+    return new GameView(stage, state);
+  } catch (err) {
+    console.error(err);
+    stage.replaceChildren();
+    showFault(hudRoot, {
+      title: 'The view could not start',
+      body: [
+        'Your browser would not open 3D graphics (WebGL) for this page.',
+        'Close other tabs that use 3D, check that hardware acceleration is on, then try again.',
+      ],
+      why: reasonOf(err),
+      button: 'Try again',
+    });
+    return null;
+  }
+}
+
+/**
+ * If the browser takes the 3D view away (to save memory, or after a graphics fault), say so once it
+ * has been gone a moment, and offer a reload. The card goes away by itself if the view comes back.
+ */
+function watchContext(canvas: HTMLCanvasElement): void {
+  let timer = 0;
+  let card: HTMLElement | null = null;
+  canvas.addEventListener('webglcontextlost', () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      card ??= showFault(hudRoot, {
+        title: 'The view stopped',
+        body: ['Your browser paused the 3D graphics. It may come back by itself; if not, reload to start the scene again.'],
+        button: 'Reload',
+      });
+    }, LOOK.render.lostGraceSeconds * 1000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(timer);
+    card?.remove();
+    card = null;
+  });
 }

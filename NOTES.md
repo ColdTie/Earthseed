@@ -26,5 +26,6 @@ Ideas and loose ends kept out of the current slice. The old prototype's notes ar
 ## Tech
 
 - **Bundle** is about 650 kB (three.js). Fine for now.
-- **Browser playtest** runs in software WebGL. After every step it fails if any two HUD boxes overlap or one runs off the screen.
+- **Browser playtest** runs in software WebGL. After every step it fails if any two HUD boxes overlap or one runs off the screen, and on every story line if the click hint covers its words. The shortest win also runs on a phone-sized screen.
 - **The backdrop** (cloud sea, forest far below, waterfall) costs about a third of each frame in software WebGL, which slows the playtest; on a real GPU it is negligible.
+- **Start-up never leaves a blank page.** WebGL is tried with plainer settings if the first fail; if none open, a card gives the browser's reason and a Try again button. If the browser takes the view away mid-game, a card offers a reload and leaves by itself when the view returns. Shaders compile after the first paint, and large high-density screens draw within a pixel budget (`LOOK.render`). The browser playtest checks both cards.

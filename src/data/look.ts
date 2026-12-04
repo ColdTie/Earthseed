@@ -66,4 +66,14 @@ export const LOOK = {
     /** Gap under the force slider panel when it sits at the bottom (matches .cast in styles.css). */
     castBottom: 26, // px
   },
+  render: {
+    /** Sharpest pixel ratio drawn. */
+    maxPixelRatio: 2,
+    /** Most device pixels drawn per frame: large high-density screens draw a little softer instead of straining the GPU. */
+    pixelBudget: 4_200_000,
+    /** Longest wait for shaders to compile in the background before drawing anyway. */
+    compileWaitSeconds: 4,
+    /** How long a lost 3D view may take to come back before the page offers a reload. */
+    lostGraceSeconds: 2.5,
+  },
 } as const;

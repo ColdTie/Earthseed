@@ -13,7 +13,7 @@ import { buildBackdrop, type Backdrop } from './models/backdrop';
 import { buildBranch, buildFamily, buildShell, buildSoldier, type SoldierStyle } from './models/people';
 import { blendToward, setPose, type Pose, type Rig } from './models/rig';
 import { animateWater, buildScenery, groundHeight, toScene, type Scenery } from './models/scenery';
-import { createRenderer } from './renderer';
+import { createRenderer, fitRenderer } from './renderer';
 
 type Mode =
   | { kind: 'idle' }
@@ -82,6 +82,10 @@ export class GameView {
   private time = 0;
   /** Real seconds, for the backdrop (not sped up by ?fast). */
   private bgTime = 0;
+  /** Off until the shaders have compiled in the background, so the page shows at once. */
+  private drawing = false;
+  /** Frame errors already reported: a bad frame is logged once and never stops the game. */
+  private readonly frameErrors = new Set<string>();
   private flare = 0;
   private share = 1;
   private shake = 0;
@@ -101,7 +105,7 @@ export class GameView {
     for (const l of buildLights(14)) this.scene.add(l);
     this.scenery = buildScenery(a);
     this.scene.add(this.scenery.group, this.markers, this.ghost, this.hover, this.pulses, this.fx);
-    this.backdrop = buildBackdrop(a);
+    this.backdrop = safeBackdrop(a);
     this.scene.add(this.backdrop.group);
     this.scene.fog = new THREE.Fog(PALETTE.haze, LOOK.backdrop.fogNear, LOOK.backdrop.fogFar);
 
@@ -138,18 +142,52 @@ export class GameView {
     this.sync(state);
     this.resize();
     addEventListener('resize', () => this.resize());
+    // An embedded page can change size without a window resize.
+    if ('ResizeObserver' in window) new ResizeObserver(() => this.resize()).observe(container);
     let last = performance.now();
     const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      this.tick(dt);
       requestAnimationFrame(frame);
+      const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
+      last = now;
+      try {
+        this.tick(dt);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!this.frameErrors.has(msg)) {
+          this.frameErrors.add(msg);
+          console.error(err);
+        }
+      }
     };
     requestAnimationFrame(frame);
+    // Let the page paint first, then compile the shaders off the main thread where the browser can.
+    requestAnimationFrame(() => setTimeout(() => this.compileThenDraw(), 0));
+  }
+
+  private compileThenDraw(): void {
+    const draw = () => {
+      this.drawing = true;
+    };
+    // Without parallel compiling, the shaders compile on the first draw either way; the page has painted by now.
+    if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return draw();
+    setTimeout(draw, LOOK.render.compileWaitSeconds * 1000);
+    try {
+      this.rig.update(0, this.aspect() ?? 1);
+      this.renderer.compileAsync(this.scene, this.rig.camera).then(draw, draw);
+    } catch {
+      draw();
+    }
+  }
+
+  /** Width over height of the view, or null while it has no size (hidden, or not laid out yet). */
+  private aspect(): number | null {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    return w > 0 && h > 0 ? w / h : null;
   }
 
   private resize(): void {
-    this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+    fitRenderer(this.renderer, this.container);
   }
 
   // ---------- frame ----------
@@ -210,14 +248,16 @@ export class GameView {
     for (const m of this.markers.children) {
       if (m.userData.spin) m.rotation.y += rawDt * 1.5;
     }
-    this.rig.update(rawDt, this.container.clientWidth / this.container.clientHeight);
+    const aspect = this.aspect();
+    if (aspect === null) return;
+    this.rig.update(rawDt, aspect);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - rawDt * 3);
       const s = this.shake * 0.08;
       this.rig.camera.position.x += (Math.random() - 0.5) * s;
       this.rig.camera.position.y += (Math.random() - 0.5) * s;
     }
-    this.renderer.render(this.scene, this.rig.camera);
+    if (this.drawing) this.renderer.render(this.scene, this.rig.camera);
   }
 
   private tween(dur: number, update: (u: number) => void): Promise<void> {
@@ -720,4 +760,14 @@ function swordIcon(): THREE.Object3D {
   g.rotation.z = Math.PI / 4;
   g.renderOrder = 4;
   return g;
+}
+
+/** The world around the tile is scenery: if it cannot be built, the game goes on without it. */
+function safeBackdrop(a: FightState['arena']): Backdrop {
+  try {
+    return buildBackdrop(a);
+  } catch (err) {
+    console.warn('Backdrop skipped:', err);
+    return { group: new THREE.Group(), animate: () => {} };
+  }
 }

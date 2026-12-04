@@ -45,14 +45,35 @@ async function clickAt(page, p) {
   await page.mouse.click(p.x, p.y);
 }
 
+/** The "click" hint under a story line must never sit on its words. */
+async function checkVoice(page) {
+  const covered = await page.evaluate(() => {
+    const text = document.querySelector('.voice .text');
+    const next = document.querySelector('.voice .next');
+    if (!text || !next) return null;
+    const n = next.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(text);
+    for (const r of words.getClientRects()) {
+      const w = Math.min(r.right, n.right) - Math.max(r.left, n.left);
+      const h = Math.min(r.bottom, n.bottom) - Math.max(r.top, n.top);
+      if (w > 1 && h > 1) return text.textContent;
+    }
+    return null;
+  });
+  if (covered) throw new Error(`the click hint covers the line "${covered.slice(0, 60)}"`);
+}
+
 /** Click through story lines until the game is waiting for the player. */
 async function settle(page) {
   for (let i = 0; i < 400; i++) {
     if (await page.locator('.card-wrap').count()) return;
     const busy = await game(page, 'busy');
     const voice = page.locator('.voice');
-    if (await voice.count()) await page.keyboard.press('Enter');
-    else if (!busy) return;
+    if (await voice.count()) {
+      await checkVoice(page);
+      await page.keyboard.press('Enter');
+    } else if (!busy) return;
     await page.waitForTimeout(80);
   }
   throw new Error('game never settled');
@@ -157,8 +178,8 @@ async function step(page, s) {
   await checkHud(page, kind);
 }
 
-async function playRoute(browser, name) {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+async function playRoute(browser, name, viewport = { width: 1366, height: 800 }, label = name) {
+  const page = await browser.newPage({ viewport });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -175,16 +196,71 @@ async function playRoute(browser, name) {
     try {
       await step(page, s);
     } catch (e) {
-      await page.screenshot({ path: join(shots, `${name}-fail.png`) });
+      await page.screenshot({ path: join(shots, `${label}-fail.png`) });
       throw new Error(`step ${i} ${JSON.stringify(s)}: ${e.message.split('\n')[0]}${errors.length ? '\n' + errors.join('\n') : ''}`);
     }
   }
   await page.locator('.card-wrap').waitFor({ timeout: 5000 });
   const beat = await game(page, 'beat');
-  await page.screenshot({ path: join(shots, `${name}-end.png`) });
+  await page.screenshot({ path: join(shots, `${label}-end.png`) });
   await page.close();
   if (errors.length) throw new Error(`${name}: page errors:\n${errors.join('\n')}`);
   if (beat !== EXPECT[name]) throw new Error(`${name}: expected ${EXPECT[name]}, got ${beat}`);
+}
+
+/** With no WebGL at all, the page says so and offers a retry: it is never blank. */
+async function checkNoWebgl(browser) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return /webgl/i.test(type) ? null : get.call(this, type, ...rest);
+    };
+  });
+  await page.goto(URL);
+  const card = page.locator('.card-wrap.fault');
+  await card.waitFor({ timeout: 5000 });
+  const title = await card.locator('h1').textContent();
+  if (title !== 'The view could not start') throw new Error(`the card says "${title}"`);
+  if (await page.locator('.strength').count()) throw new Error('the HUD shows behind the card');
+  await page.waitForTimeout(500); // let the card finish fading in, for a clear record
+  await page.screenshot({ path: join(shots, 'no-webgl.png') });
+  // Try again reloads the page, which says the same again.
+  await Promise.all([page.waitForEvent('load'), card.locator('button', { hasText: 'Try again' }).click()]);
+  await page.locator('.card-wrap.fault').waitFor({ timeout: 5000 });
+  await page.close();
+  if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
+}
+
+/** If the browser takes the 3D view away mid-game, a card says so; once the view is back, the card goes and play goes on. */
+async function checkLostView(browser) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(URL);
+  await page.locator('.card button').click();
+  await settle(page);
+  if (!((await game(page, 'frames')) > 0)) throw new Error('the view never drew');
+  await page.evaluate(() => {
+    window.__lose = document.querySelector('#stage canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+    window.__lose.loseContext();
+  });
+  const card = page.locator('.card-wrap.fault');
+  await card.waitFor({ timeout: 6000 });
+  const title = await card.locator('h1').textContent();
+  if (title !== 'The view stopped') throw new Error(`the card says "${title}"`);
+  await page.screenshot({ path: join(shots, 'lost-view.png') });
+  await page.evaluate(() => window.__lose.restoreContext());
+  await card.waitFor({ state: 'detached', timeout: 5000 });
+  const drawn = await game(page, 'frames');
+  await page.waitForTimeout(600);
+  if (!((await game(page, 'frames')) > drawn)) throw new Error('the view did not draw again once it was back');
+  await step(page, ['pickUp']);
+  await page.close();
+  if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
 }
 
 // Test the production build, served as it would be.
@@ -198,11 +274,18 @@ await new Promise((resolve, reject) => {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let failed = 0;
 const only = process.argv[2];
-for (const name of Object.keys(ROUTES)) {
+const CHECKS = {
+  ...Object.fromEntries(Object.keys(ROUTES).map((name) => [name, () => playRoute(browser, name)])),
+  // The shortest win again on a phone-sized screen, where the HUD stacks.
+  'branch@phone': () => playRoute(browser, 'branch', { width: 390, height: 844 }, 'branch-phone'),
+  'no-webgl': () => checkNoWebgl(browser),
+  'lost-view': () => checkLostView(browser),
+};
+for (const [name, check] of Object.entries(CHECKS)) {
   if (only && name !== only) continue;
   const t0 = Date.now();
   try {
-    await playRoute(browser, name);
+    await check();
     console.log(`✓ ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   } catch (e) {
     failed++;

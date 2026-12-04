@@ -4,7 +4,7 @@ import { castPush, idle, strike, walk, type Stance } from './anim';
 import { buildAbel, setGemGlow } from './models/abel';
 import { buildBranch, buildFamily, buildShell, buildSoldier } from './models/people';
 import { blendToward, type Rig } from './models/rig';
-import { createRenderer } from './renderer';
+import { createRenderer, fitRenderer } from './renderer';
 
 /**
  * ?view=models: every figure on a slow turntable, for judging the look.
@@ -87,7 +87,7 @@ export function startViewer(container: HTMLElement, solo: boolean): void {
     requestAnimationFrame(frame);
   };
   addEventListener('resize', () => {
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    fitRenderer(renderer, container);
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
   });
