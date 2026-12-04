@@ -6,7 +6,7 @@ import { knockoutForce } from './engine/shove';
 import type { Action, FightState } from './engine/types';
 import { GameView } from './render/view';
 import { startViewer } from './render/viewer';
-import { DEFAULT_FORCE, menuFor, pulseTargets, tipFor, turnText } from './ui/actions';
+import { DEFAULT_FORCE, menuFor, pulseTargets, tipFor, turnLabel, turnText } from './ui/actions';
 import { Hud, pct } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
@@ -34,9 +34,14 @@ async function startGame(): Promise<void> {
 
   gv.onSay = (line) => hud.say(line);
   gv.onDrain = (amount, reason) => {
-    hud.floatDrain(amount / TUNING.body.abelMax, reason === 'harm' ? 'harm' : reason);
+    hud.floatDrain(amount / TUNING.body.abelMax, reason);
   };
   gv.onBeat = () => {};
+  // Once the soldiers have moved, whatever the gem says next is said on Abel's turn.
+  gv.onTurn = (turn, fight) => {
+    ending = false;
+    hud.setTurn(fight ? turnLabel(turn) : null);
+  };
 
   const refresh = () => {
     hud.setStrength(strengthShare(state), 0);
@@ -225,6 +230,13 @@ async function startGame(): Promise<void> {
     if (!casting) return;
     const p = previewFor({ kind: 'push', target: casting.target, force: casting.force });
     hud.updateCast(p.line, p.share, p.ok);
+    // The target, the path and the landing spot must stay in sight while the slider is open.
+    const points = [gv.screenOf(state, casting.target)];
+    if (p.shove) {
+      const { from, to } = p.shove;
+      for (const u of [0.5, 1]) points.push(gv.screenOfGround(from.x + (to.x - from.x) * u, from.y + (to.y - from.y) * u));
+    }
+    hud.avoidWithCast(points);
   };
   const openCast = (target: string) => {
     hud.closeMenu();

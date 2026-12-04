@@ -89,6 +89,18 @@ export const PALETTE = {
   sisterDress: '#5c86a0',
   sisterHair: '#a8673a',
 
+  // Backdrop: the cloud sea and the forest far below, fading into the haze
+  haze: '#ece4d2',
+  cloud: '#fbf7ee',
+  glade: '#a5af80',
+  gladeDark: '#939f72',
+  forestFloor: '#55664b',
+  forest: '#4d6650',
+  forestLight: '#5f7a5c',
+  forestOlive: '#6f7f5a',
+  valleyRiver: '#b3d3db',
+  waterfall: '#d3eaf0',
+
   // Lighting
   sky: '#fff1d6',
   groundBounce: '#6b6a3e',

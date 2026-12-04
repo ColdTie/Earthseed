@@ -8,7 +8,7 @@ export const TUNING = {
 
   body: {
     /** Abel's whole strength. */
-    abelMax: 100_000, // J
+    abelMax: 150_000, // J
     /** Below this share the voice warns him. */
     lowShare: 0.25,
     /**

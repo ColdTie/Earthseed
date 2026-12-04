@@ -21,11 +21,11 @@ describe('body curve', () => {
   it('a launch costs ½mv² times the waste', () => {
     expect(launchRaw(100, 2)).toBeCloseTo(0.5 * 100 * 4 * TUNING.body.waste);
   });
-  it('a pressure push on a soldier costs a felt 5–35% of the body across the whole slider', () => {
+  it('a pressure push on a soldier costs a felt 4–25% of the body across the whole slider', () => {
     for (const f of [0, 0.25, 0.5, 0.75, 1]) {
       const share = pushCost(TUNING.soldier.massKg, f) / TUNING.body.abelMax;
-      expect(share).toBeGreaterThanOrEqual(0.05);
-      expect(share).toBeLessThanOrEqual(0.35);
+      expect(share).toBeGreaterThanOrEqual(0.04);
+      expect(share).toBeLessThanOrEqual(0.25);
     }
   });
 });

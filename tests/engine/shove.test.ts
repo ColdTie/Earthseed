@@ -72,4 +72,15 @@ describe('shoves', () => {
     expect(river.outcome).toBe('river');
     expect(river.knockout).toBe(false);
   });
+
+  it('a body flung toward the family comes down short of them: they are never a weapon', () => {
+    let s = createFight();
+    const mira = s.actors.find((a) => a.id === 'sister')!;
+    // The sergeant two metres west of Mira, blasted east straight at her.
+    s = setActor(s, 'sergeant', { pos: { x: mira.pos.x - 2, y: mira.pos.y } });
+    const tr = traceShove(s, 'sergeant', { x: mira.pos.x - 2, y: mira.pos.y }, { x: 1, y: 0 }, 5);
+    expect(tr.outcome).not.toBe('collide');
+    expect(tr.other).toBeUndefined();
+    expect(Math.hypot(tr.to.x - mira.pos.x, tr.to.y - mira.pos.y)).toBeGreaterThanOrEqual(2 * TUNING.move.personRadius - 1e-6);
+  });
 });

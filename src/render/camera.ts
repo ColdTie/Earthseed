@@ -35,6 +35,16 @@ export interface Frustum {
   halfHeight: number;
   /** World point at the centre of the view. */
   target: Vec3;
+  /** How much wider the view is than the points need (1 when the width is what limits the fit). */
+  spareWidth: number;
+}
+
+/**
+ * Scale on the starting zoom so a narrow window shows the whole tile: the default zoom crops the
+ * sides only where the window has width to spare.
+ */
+export function narrowScale(spareWidth: number, zoomStart: number): number {
+  return Math.min(1, Math.max(1, spareWidth) / zoomStart);
 }
 
 /** Smallest orthographic frustum (at the given aspect) that holds every point, plus a margin. */
@@ -47,7 +57,8 @@ export function fitFrustum(points: Vec3[], yaw: number, pitch: number, aspect: n
     minU = Math.min(minU, u); maxU = Math.max(maxU, u);
     minV = Math.min(minV, v); maxV = Math.max(maxV, v);
   }
-  let hw = ((maxU - minU) / 2) * margin;
+  const needW = ((maxU - minU) / 2) * margin;
+  let hw = needW;
   let hh = ((maxV - minV) / 2) * margin;
   if (hw / hh < aspect) hw = hh * aspect;
   else hh = hw / aspect;
@@ -56,6 +67,7 @@ export function fitFrustum(points: Vec3[], yaw: number, pitch: number, aspect: n
   return {
     halfWidth: hw,
     halfHeight: hh,
+    spareWidth: hw / needW,
     target: { x: b.right.x * cu + b.up.x * cv, y: b.right.y * cu + b.up.y * cv, z: b.right.z * cu + b.up.z * cv },
   };
 }
@@ -118,7 +130,7 @@ export class CameraRig {
     cam.right = f.halfWidth;
     cam.top = f.halfHeight;
     cam.bottom = -f.halfHeight;
-    cam.zoom = this.zoomLevel;
+    cam.zoom = this.zoomLevel * narrowScale(f.spareWidth, LOOK.camera.zoomStart);
     const dist = 60;
     // Look a little below the tile's centre, so the tile clears the voice box.
     const lift = f.halfHeight * LOOK.camera.viewLift * 2;

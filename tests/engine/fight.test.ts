@@ -64,6 +64,14 @@ describe('the first blow', () => {
     expect(strength(s)).toBeCloseTo(MAX - TUNING.branch.shellFormCost - TUNING.branch.shellUpkeep);
   });
 
+  it('the new turn is announced before the gem speaks on it', () => {
+    const r = play(createFight(), [{ kind: 'pickUp' }, { kind: 'strike', target: 'rearguard' }]);
+    const turnAt = r.events.findIndex((e) => e.type === 'turn');
+    const lessonAt = r.events.findIndex((e) => e.type === 'say' && e.line === 'gemRelease1');
+    expect(r.events[turnAt]).toEqual({ type: 'turn', turn: 2, fight: true });
+    expect(turnAt).toBeLessThan(lessonAt);
+  });
+
   it('turn 2 opens with the gem teaching him to turn the ward off', () => {
     const r = play(createFight(), [{ kind: 'pickUp' }, { kind: 'strike', target: 'rearguard' }]);
     expect(r.state.turn).toBe(2);
@@ -135,6 +143,18 @@ describe('the pressure lesson', () => {
     const r = act(s, { kind: 'strike', target: 'sergeant' });
     expect(r.state.unlocked).toContain('push');
     expect(lines(r.events)).toEqual(expect.arrayContaining(['gemPush1', 'gemPush2']));
+  });
+
+  it('is taught on his next turn, after the soldiers answer the hit', () => {
+    let s = turnTwo();
+    s = place(s, 'abel', { x: 0, y: -3 });
+    s = setActor(s, 'sergeant', { pos: { x: 1.2, y: -3 } });
+    s = act(s, { kind: 'release' }).state;
+    const r = act(s, { kind: 'strike', target: 'sergeant' });
+    const turnAt = r.events.findIndex((e) => e.type === 'turn');
+    const lessonAt = r.events.findIndex((e) => e.type === 'say' && e.line === 'gemPush1');
+    expect(turnAt).toBeGreaterThan(r.events.findIndex((e) => e.type === 'strike'));
+    expect(lessonAt).toBeGreaterThan(turnAt);
   });
 
   it('comes anyway by turn 4 if he never hits anyone', () => {

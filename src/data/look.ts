@@ -29,5 +29,41 @@ export const LOOK = {
     pickUpSeconds: 0.6,
     lineBaseSeconds: 2.2,
     lineSecondsPerChar: 0.045,
+    /** How long the cost of a drain stays beside the strength percentage. */
+    drainShowSeconds: 1.8,
+  },
+  backdrop: {
+    /** Aerial haze: anything farther from the camera than fogNear fades toward the haze colour by fogFar. The tile ends at about 70. */
+    fogNear: 74,
+    fogFar: 150,
+    valleyY: -30,
+    valleyRadius: 95,
+    valleyCell: 3,
+    valleyHills: 4,
+    valleyHaze: 0.3,
+    /** The valley river runs this way from under the falls (scene x, z). */
+    riverDir: { x: -1, z: -1 },
+    riverHalfWidth: 0.9,
+    forestThreshold: -0.15,
+    forestInner: 20,
+    forestOuter: 80,
+    trees: 9000,
+    /** Tree radius range: far smaller than the tile's trees, so the forest reads as far below. */
+    treeSize: [0.22, 0.42],
+    treeHaze: 0.22,
+    clouds: 80,
+    /** Cloud cluster size range. */
+    cloudSize: [1.0, 2.3],
+    cloudRadius: 50,
+    cloudHaze: 0.14,
+    cloudDrift: 0.012, // rad/s
+    fallTop: -0.18,
+    fallBottom: -7.5,
+    fallBulge: 0.9,
+    fallSpeed: 0.9, // texture lengths per second
+  },
+  hud: {
+    /** Gap under the force slider panel when it sits at the bottom (matches .cast in styles.css). */
+    castBottom: 26, // px
   },
 } as const;

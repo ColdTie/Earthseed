@@ -33,20 +33,22 @@ export interface ShoveTrace {
 
 /**
  * Trace a body shoved from `from` in direction `dir` for `distance` metres.
- * It stops at the first tree or standing person, drops into the river, or goes over the tile edge.
+ * It stops at the first tree or standing soldier, drops into the river, or goes over the tile edge.
+ * Abel's family are never a weapon: a body flung toward them comes down at their feet instead.
  */
 export function traceShove(state: FightState, targetId: string, from: Vec2, dir: Vec2, distance: number): ShoveTrace {
   const R = TUNING.move.personRadius;
   const d = norm(dir);
   const end = add(from, scale(d, distance));
-  let best: { t: number; outcome: ShoveOutcome; other?: string } | null = null;
-  const consider = (t: number | null, outcome: ShoveOutcome, other?: string) => {
+  type Stop = ShoveOutcome | 'family';
+  let best: { t: number; outcome: Stop; other?: string } | null = null;
+  const consider = (t: number | null, outcome: Stop, other?: string) => {
     if (t !== null && (!best || t < best.t)) best = other === undefined ? { t, outcome } : { t, outcome, other };
   };
   for (const tree of state.arena.trees) consider(enterCircle(from, end, tree.pos, tree.radius + R), 'tree', tree.id);
   for (const a of state.actors) {
     if (a.id === targetId || a.kind === 'abel' || !isObstacle(a)) continue;
-    consider(enterCircle(from, end, a.pos, 2 * R), 'collide', a.id);
+    consider(enterCircle(from, end, a.pos, 2 * R), a.kind === 'family' ? 'family' : 'collide', a.id);
   }
   // River and edge: march along the line.
   const steps = Math.ceil(distance / 0.05);
@@ -62,8 +64,14 @@ export function traceShove(state: FightState, targetId: string, from: Vec2, dir:
       break;
     }
   }
-  const hit = best as { t: number; outcome: ShoveOutcome; other?: string } | null;
+  const hit = best as { t: number; outcome: Stop; other?: string } | null;
   if (hit) {
+    if (hit.outcome === 'family') {
+      // He lands short of them, as if the ground ran out: no collision, nobody else hurt.
+      const travelled = distance * hit.t;
+      const outcome: ShoveOutcome = travelled >= TUNING.push.knockdownDistance ? 'knockedDown' : 'moved';
+      return { from, to: add(from, scale(d, travelled)), outcome, distance: travelled };
+    }
     // Into the river or over the edge the body keeps going a little, out of reach.
     const extra = hit.outcome === 'river' || hit.outcome === 'edge' ? 0.6 : 0;
     const to = add(from, scale(d, distance * hit.t + extra));

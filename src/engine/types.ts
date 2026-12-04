@@ -103,7 +103,9 @@ export type FightEvent =
   | { type: 'swing'; actor: string; at: Vec2; hit: boolean; harm: number }
   | { type: 'drain'; amount: number; reason: 'shell' | 'cast' | 'strike' | 'harm' }
   | { type: 'say'; line: string }
-  | { type: 'beat'; beat: Beat };
+  | { type: 'beat'; beat: Beat }
+  /** Abel's turn begins: `turn` is the new turn number; `fight` whether the fight has started. */
+  | { type: 'turn'; turn: number; fight: boolean };
 
 export interface ActResult {
   state: FightState;

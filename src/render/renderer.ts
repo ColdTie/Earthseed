@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LOOK } from '../data/look';
 
-/** WebGL renderer with soft shadows on a transparent canvas (the page supplies the cream backdrop). */
+/** WebGL renderer with soft shadows on a transparent canvas (the page's cream shows until the backdrop draws). */
 export function createRenderer(container: HTMLElement): THREE.WebGLRenderer {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));

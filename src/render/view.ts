@@ -9,6 +9,7 @@ import { castPush, collapse, embrace, fallen, flinch, flung, idle, pickUp, strik
 import { CameraRig } from './camera';
 import { buildLights } from './lights';
 import { buildAbel, setGemGlow, type AbelModel } from './models/abel';
+import { buildBackdrop, type Backdrop } from './models/backdrop';
 import { buildBranch, buildFamily, buildShell, buildSoldier, type SoldierStyle } from './models/people';
 import { blendToward, setPose, type Pose, type Rig } from './models/rig';
 import { animateWater, buildScenery, groundHeight, toScene, type Scenery } from './models/scenery';
@@ -66,6 +67,7 @@ export class GameView {
   readonly scene = new THREE.Scene();
   readonly rig: CameraRig;
   private readonly scenery: Scenery;
+  private readonly backdrop: Backdrop;
   private readonly actors = new Map<string, ActorView>();
   private readonly abel: AbelModel;
   private readonly branch: THREE.Group;
@@ -78,6 +80,8 @@ export class GameView {
   private readonly fx = new THREE.Group();
   private tweens: Tween[] = [];
   private time = 0;
+  /** Real seconds, for the backdrop (not sped up by ?fast). */
+  private bgTime = 0;
   private flare = 0;
   private share = 1;
   private shake = 0;
@@ -85,6 +89,8 @@ export class GameView {
   /** Called for each line the story says; resolves when the player has read it. */
   onSay: (line: string) => Promise<void> = async () => {};
   onBeat: (beat: FightState['beat']) => void = () => {};
+  /** Abel's turn begins partway through the events (the soldiers have moved). */
+  onTurn: (turn: number, fight: boolean) => void = () => {};
   onDrain: (amount: number, reason: string) => void = () => {};
 
   constructor(private readonly container: HTMLElement, state: FightState) {
@@ -95,6 +101,9 @@ export class GameView {
     for (const l of buildLights(14)) this.scene.add(l);
     this.scenery = buildScenery(a);
     this.scene.add(this.scenery.group, this.markers, this.ghost, this.hover, this.pulses, this.fx);
+    this.backdrop = buildBackdrop(a);
+    this.scene.add(this.backdrop.group);
+    this.scene.fog = new THREE.Fog(PALETTE.haze, LOOK.backdrop.fogNear, LOOK.backdrop.fogFar);
 
     this.abel = buildAbel();
     this.branch = buildBranch();
@@ -191,6 +200,8 @@ export class GameView {
     this.flare = Math.max(0, this.flare - rawDt * 1.2);
     (this.shell.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7 + 0.35 * Math.sin(this.time * 6);
     animateWater(this.scenery.water, this.time);
+    this.bgTime += rawDt;
+    this.backdrop.animate(this.bgTime);
     for (const p of this.pulses.children) {
       const s = 1 + 0.12 * Math.sin(this.time * 4);
       p.scale.set(s, s, s);
@@ -573,6 +584,9 @@ export class GameView {
       case 'beat':
         if (e.beat === 'lost') this.view('abel').mode = { kind: 'collapse' };
         this.onBeat(e.beat);
+        return;
+      case 'turn':
+        this.onTurn(e.turn, e.fight);
         return;
     }
   }

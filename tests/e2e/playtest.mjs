@@ -58,6 +58,33 @@ async function settle(page) {
   throw new Error('game never settled');
 }
 
+/** HUD boxes that must never sit on one another or run off the screen. */
+const HUD_BOXES = ['.strength', '.turn', '.helpkeys', '.endturn', '.voice', '.menu', '.cast', '.tip'];
+
+/** Fail if any two visible HUD boxes overlap (text over text), or one runs off the screen. */
+async function checkHud(page, when) {
+  const problems = await page.evaluate((sels) => {
+    const shown = (el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.05 && r.width > 0 && r.height > 0;
+    };
+    const boxes = sels.flatMap((s) => [...document.querySelectorAll(s)].filter(shown).map((el) => ({ s, el, r: el.getBoundingClientRect() })));
+    const out = [];
+    boxes.forEach((a, i) =>
+      boxes.slice(i + 1).forEach((b) => {
+        if (a.el.contains(b.el) || b.el.contains(a.el)) return;
+        const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+        const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        if (w > 2 && h > 2) out.push(`${a.s} overlaps ${b.s}`);
+      }),
+    );
+    for (const b of boxes) if (b.r.left < -1 || b.r.top < -1 || b.r.right > innerWidth + 1 || b.r.bottom > innerHeight + 1) out.push(`${b.s} runs off the screen`);
+    return out;
+  }, HUD_BOXES);
+  if (problems.length) throw new Error(`HUD after ${when}: ${problems.join('; ')}`);
+}
+
 async function openMenu(page, thing) {
   const p = await game(page, 'screenOf', thing);
   await clickAt(page, p);
@@ -114,12 +141,17 @@ async function step(page, s) {
       await page.keyboard.press('Home');
       for (let k = 0; k < Math.round(b * 100); k++) await page.keyboard.press('ArrowRight');
       await page.screenshot({ path: join(shots, `push-${a}.png`) });
+      await checkHud(page, `aiming a push at ${a}`);
       await page.keyboard.press('Space');
+      // While its cost shows beside the strength.
+      await page.waitForTimeout(250);
+      await checkHud(page, `pushing ${a}`);
       break;
     }
   }
   await page.waitForTimeout(60);
   await settle(page);
+  await checkHud(page, kind);
 }
 
 async function playRoute(browser, name) {

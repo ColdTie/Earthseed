@@ -35,6 +35,12 @@ export class Hud {
   private readonly fill: HTMLElement;
   private readonly costBar: HTMLElement;
   private readonly pctLabel: HTMLElement;
+  /** What the last drains cost, summed, shown beside the percentage for a moment. */
+  private readonly delta: HTMLElement;
+  private deltaSum = 0;
+  private deltaTimer = 0;
+  /** The top row: strength, turn banner and key help, laid out so they never overlap. */
+  private readonly topBar: HTMLElement;
   private readonly strengthBox: HTMLElement;
   private readonly chip: HTMLElement;
   private readonly turnLabel: HTMLElement;
@@ -54,8 +60,9 @@ export class Hud {
     this.strengthBox = el('div', 'strength');
     const who = el('div', 'who');
     who.append(el('b', '', 'Abel'), el('span', '', 'strength'));
+    this.delta = el('span', 'delta');
     this.pctLabel = el('span', 'pct', '100%');
-    who.append(this.pctLabel);
+    who.append(this.delta, this.pctLabel);
     const bar = el('div', 'bar');
     this.fill = el('div', 'fill');
     this.costBar = el('div', 'cost');
@@ -75,7 +82,9 @@ export class Hud {
     this.tip.style.display = 'none';
     const keys = el('div', 'helpkeys');
     keys.innerHTML = 'Q / E rotate · wheel zoom';
-    root.append(this.strengthBox, this.turnLabel, this.endTurn, this.tip, keys);
+    this.topBar = el('div', 'top');
+    this.topBar.append(this.strengthBox, this.turnLabel, keys);
+    root.append(this.topBar, this.endTurn, this.tip);
     this.setStrength(1, 0);
   }
 
@@ -104,18 +113,23 @@ export class Hud {
     }
   }
 
-  floatAt(x: number, y: number, text: string, kind: string): void {
-    const f = el('div', `float ${kind}`, text);
-    f.style.left = `${x}px`;
-    f.style.top = `${y}px`;
-    this.root.append(f);
-    setTimeout(() => f.remove(), 1500);
-  }
-
-  /** A floating number beside the strength bar. */
+  /**
+   * Show what a drain cost beside the percentage. Drains that land close together add up in the
+   * same spot, so numbers never pile on top of each other or the percentage.
+   */
   floatDrain(amountShare: number, kind: string): void {
-    const r = this.fill.getBoundingClientRect();
-    this.floatAt(r.left + r.width + 6, r.top - 4, `−${pct(amountShare)}`, kind);
+    this.deltaSum += amountShare;
+    this.delta.textContent = `−${pct(this.deltaSum)}`;
+    this.delta.className = 'delta';
+    void this.delta.offsetWidth; // restart the pop
+    // Prefixed, so a reason such as 'cast' never picks up another element's styles.
+    this.delta.className = `delta show from-${kind}`;
+    clearTimeout(this.deltaTimer);
+    this.deltaTimer = window.setTimeout(() => {
+      // Fade out in the same colour.
+      this.delta.classList.remove('show');
+      this.deltaSum = 0;
+    }, LOOK.anim.drainShowSeconds * 1000);
   }
 
   // ---------- turn ----------
@@ -265,6 +279,27 @@ export class Hud {
     this.cast.querySelector('.line')!.textContent = line;
     this.cast.querySelector('.head .cost')!.textContent = `−${pct(cost)} of your strength`;
     (this.cast.querySelector('.go') as HTMLButtonElement).disabled = !ok;
+  }
+
+  /**
+   * Keep the force slider off the push it previews: if the target or the landing spot sits under
+   * the panel at the bottom, move the panel up under the top row instead.
+   */
+  avoidWithCast(points: { x: number; y: number }[]): void {
+    const c = this.cast;
+    if (!c) return;
+    const pad = 18;
+    const w = c.offsetWidth;
+    const h = c.offsetHeight;
+    const left = (innerWidth - w) / 2 - pad;
+    const right = (innerWidth + w) / 2 + pad;
+    const topY = this.topBar.getBoundingClientRect().bottom + 12;
+    const under = (y0: number, y1: number) => points.some((p) => p.x >= left && p.x <= right && p.y >= y0 && p.y <= y1);
+    const hidesBottom = under(innerHeight - LOOK.hud.castBottom - h - pad, innerHeight);
+    const hidesTop = under(topY - pad, topY + h + pad);
+    const up = hidesBottom && !hidesTop;
+    c.classList.toggle('docked-top', up);
+    c.style.top = up ? `${topY}px` : '';
   }
 
   closeCast(): void {

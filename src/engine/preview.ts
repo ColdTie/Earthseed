@@ -61,7 +61,11 @@ export function previewAction(s: FightState, a: Action): Preview {
     case 'strike': {
       const t = actor(s, a.target);
       const plan = planStrike(s, a.target);
-      if (!plan) return { ...none, line: s.hasBranch ? `${cap(t.name)} is out of reach.` : 'You have nothing to hit with.' };
+      if (!plan) {
+        if (!s.hasBranch) return { ...none, line: 'You have nothing to hit with.' };
+        const why = s.walked > 0.05 ? ' End the turn to walk again.' : ' Close in, or let him come.';
+        return { ...none, line: `${cap(t.name)} is out of reach.${why}` };
+      }
       const cost = TUNING.branch.swingCost;
       let line: string;
       if (s.beat === 'firstStrike') line = `Swing the branch at ${t.name}.`;
@@ -93,8 +97,7 @@ export function previewAction(s: FightState, a: Action): Preview {
           break;
         case 'collide': {
           const o = actor(s, tr.other!);
-          if (o.kind !== 'soldier') line = ko ? `Shoves ${t.name} into ${o.name}! He’s out cold.` : `Shoves ${t.name} into ${o.name}!`;
-          else line = ko ? `Throws ${t.name} into ${o.name}: he’s out cold, and ${o.name} goes down.` : `Throws ${t.name} into ${o.name}: both go down.`;
+          line = ko ? `Throws ${t.name} into ${o.name}: he’s out cold, and ${o.name} goes down.` : `Throws ${t.name} into ${o.name}: both go down.`;
           break;
         }
         case 'knockedDown':

@@ -79,7 +79,8 @@ A short, turn-based story campaign about a young mage whose magic is paid for ou
 ## 5. Look
 
 - Low-poly floating diorama tile with its soil edge, soft warm light, muted colours, isometric orthographic camera (Q/E rotate, wheel zoom).
-- Palette: olive greens, pale stone, icy blue water, cream background. Magic is teal.
+- Around it: a sea of cloud just below and, far beneath, the old forest and its river in a cream haze. The tile's river spills off its edge as a waterfall. The backdrop is never clickable and never hides the tile.
+- Palette: olive greens, pale stone, icy blue water, cream haze. Magic is teal.
 - Figures are jointed and animated (idle, walk, strike, cast, fall). **Mages look like mages, not wizards:** no pointed hats, no staffs, no robe cones.
 - **Abel:** lean, jaw-length tousled chestnut hair, pointed half-elf ears, linen shirt, moss tunic, deep-teal hooded mantle, satchel, bracers, wrapped boots, and a large faceted teal gem on a cord that glows with his strength.
 - Soldiers: kettle helm, mail coif, padded coat under a faded crimson tabard. Family: each with their own silhouette.

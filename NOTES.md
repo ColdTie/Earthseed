@@ -12,13 +12,19 @@ Ideas and loose ends kept out of the current slice. The old prototype's notes ar
 
 ## The riverbank
 
-- **Balance:** a full fight leaves Abel at about 30–50%. The branch route (never releasing the ward) is viable but the costliest. Watch playtests: if it feels too easy, raise `shellUpkeep`.
+- **Balance:** strength was raised to 150 kJ after playtests ended near 14%; a run that follows the gem now wins near 45%. The branch route (never turning the ward off) is viable but the costliest. Watch playtests: if it feels too easy, raise `shellUpkeep`.
 - **Push direction is always straight away from Abel.** Positioning is the puzzle. A "pull" or aimed push would be a new verb: ask first.
 - **Soldiers don't use the river or trees against Abel.** They only advance and swing.
 - **Clicks on figures win over the ground under them.** Q/E rotation solves hidden spots; a held key to force "walk here" might help.
 - **The camera fits the whole tile.** Figures are small on a laptop; consider a closer default zoom that follows Abel.
+- **From the two-run playtest, not fixed yet:**
+  - A click menu can open over the thing you clicked.
+  - Abel walks through fallen bodies; walks have no collision.
+  - Two soldiers who commit to the same spot stack their red rings into one.
+  - Story lines that move on by themselves are easy to miss; consider a short log or a longer hold.
 
 ## Tech
 
 - **Bundle** is about 650 kB (three.js). Fine for now.
-- **Browser playtest** runs in software WebGL and takes about two minutes for all four routes.
+- **Browser playtest** runs in software WebGL. After every step it fails if any two HUD boxes overlap or one runs off the screen.
+- **The backdrop** (cloud sea, forest far below, waterfall) costs about a third of each frame in software WebGL, which slows the playtest; on a real GPU it is negligible.

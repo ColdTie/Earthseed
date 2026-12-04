@@ -95,10 +95,13 @@ export function pulseTargets(s: FightState): string[] {
   return [];
 }
 
+/** Banner for Abel's turn number `turn` (the first fight turn reads as turn 1). */
+export const turnLabel = (turn: number): string => `Turn ${turn - 1} · your move`;
+
 /** Turn banner text. */
 export function turnText(s: FightState): string | null {
   if (s.beat === 'intro' || s.beat === 'firstStrike' || isOver(s)) return null;
-  return `Turn ${s.turn - 1} · your move`;
+  return turnLabel(s.turn);
 }
 
 export const SHELL_SHARE = TUNING.branch.shellUpkeep / TUNING.body.abelMax;

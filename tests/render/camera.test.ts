@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitFrustum, smoothstep, viewBasis, yawForStep } from '../../src/render/camera';
+import { fitFrustum, narrowScale, smoothstep, viewBasis, yawForStep } from '../../src/render/camera';
 
 const DEG = Math.PI / 180;
 const corners = [-12, 12].flatMap((x) => [-8, 8].flatMap((z) => [-2.6, 3].map((y) => ({ x, y, z }))));
@@ -29,6 +29,19 @@ describe('isometric camera', () => {
       }
     }
   });
+  it('a narrow window starts zoomed out enough to show the whole tile; a wide one keeps the closer start', () => {
+    // Width limits the fit: no spare width, so the start zoom of 1.12 is undone.
+    expect(1.12 * narrowScale(1, 1.12)).toBeCloseTo(1);
+    // Plenty of spare width: the start zoom stands.
+    expect(narrowScale(1.5, 1.12)).toBe(1);
+    // In between, it crops no more than the spare width allows.
+    expect(1.12 * narrowScale(1.05, 1.12)).toBeCloseTo(1.05);
+    const wide = fitFrustum(corners, yawForStep(0), 35.264 * DEG, 16 / 9, 1.05);
+    const tall = fitFrustum(corners, yawForStep(0), 35.264 * DEG, 0.6, 1.05);
+    expect(wide.spareWidth).toBeGreaterThan(1);
+    expect(tall.spareWidth).toBeCloseTo(1);
+  });
+
   it('rotation steps land on 45° + k·90°', () => {
     expect(yawForStep(0)).toBeCloseTo(45 * DEG);
     expect(yawForStep(1)).toBeCloseTo(135 * DEG);

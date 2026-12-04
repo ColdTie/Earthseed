@@ -171,6 +171,7 @@ function endTurn(s: FightState, events: FightEvent[]): FightState {
 function startTurn(s: FightState, events: FightEvent[]): FightState {
   const me = abel(s);
   s = { ...s, turn: s.turn + 1, turnStart: { ...me.pos }, walked: 0 };
+  events.push({ type: 'turn', turn: s.turn, fight: s.beat === 'fight' });
   if (s.shellOn) {
     s = drainAbel(s, TUNING.branch.shellUpkeep);
     events.push({ type: 'drain', amount: TUNING.branch.shellUpkeep, reason: 'shell' });
@@ -184,8 +185,10 @@ function startTurn(s: FightState, events: FightEvent[]): FightState {
       s = unlock(s, 'release');
     } else if (
       !s.unlocked.includes('push') &&
-      (s.turn >= TUNING.script.pushFallbackTurn || strengthShare(s) < TUNING.script.pushFallbackShare)
+      (s.hitsSinceRelease > 0 || s.turn >= TUNING.script.pushFallbackTurn || strengthShare(s) < TUNING.script.pushFallbackShare)
     ) {
+      // After his next branch hit, once the soldiers have answered it, so he can try it at once.
+      // It comes anyway if the fight drags on or he runs low.
       s = teachPush(s, events);
     }
     if (s.shellOn && s.unlocked.includes('release') && strengthShare(s) < TUNING.script.pushFallbackShare) {
@@ -259,10 +262,7 @@ export function act(state: FightState, action: Action): ActResult {
         result = left <= 0 ? 'out' : target.state;
         s = update(s, target.id, (a) => ({ ...a, strength: left, state: result }));
         events.push({ type: 'strike', actor: me.id, target: target.id, shelled: s.shellOn, result });
-        if (s.unlocked.includes('release')) {
-          s = { ...s, hitsSinceRelease: s.hitsSinceRelease + 1 };
-          s = teachPush(s, events);
-        }
+        if (s.unlocked.includes('release')) s = { ...s, hitsSinceRelease: s.hitsSinceRelease + 1 };
       }
       s = settle(s, events);
       s = endTurn(s, events);
