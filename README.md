@@ -16,6 +16,8 @@ npm run e2e        # build, then play every route in a real browser with mouse c
 npm run build      # typecheck + production build
 ```
 
+**To just play:** run `npm run build`, then double-click `dist/index.html`. The build is one self-contained file. The root `index.html` only works through `npm run dev`; opened directly, it shows a blank page.
+
 Dev URLs: `?view=abel` shows Abel on a turntable (`&pose=strike|push|walk`), `?view=models` the whole cast, `?fast` speeds up animation.
 
 ## Layout
