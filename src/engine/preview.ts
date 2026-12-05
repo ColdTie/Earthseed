@@ -51,7 +51,7 @@ export function previewAction(s: FightState, a: Action): Preview {
       return { ...none, ok: ok && d > 0.05, line: d > 0.05 ? `Walk ${m(d)}.` : 'You can’t walk there.', walkTo: to };
     }
     case 'wait':
-      return { ...none, line: 'Hold your ground and let them come.' };
+      return { ...none, line: s.mission === 'night' ? 'Keep still in the dark and let them walk on.' : 'Hold your ground and let them come.' };
     case 'release':
       return {
         ...none,

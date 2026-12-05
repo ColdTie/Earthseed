@@ -1,4 +1,4 @@
-// Browser playtest: plays the riverbank with real mouse clicks and key presses in a laptop-sized window.
+// Browser playtest: plays the riverbank and the night camp with real mouse clicks and key presses in a laptop-sized window.
 // It reads where things are on screen from window.__game, but every move is a click, never an engine call.
 // Run with: npm run e2e   (builds, then serves the build itself)
 import { spawn, execSync } from 'node:child_process';
@@ -36,6 +36,14 @@ const ROUTES = {
   collapse: [...opening, ['wait'], ['wait'], ['wait'], ['wait']],
 };
 const EXPECT = { river: 'won', oak: 'won', force: 'won', branch: 'won', collapse: 'lost' };
+
+// The night's approach, as in NIGHT_ROUTES: hide in the hollow behind the old oak, or stay by the fire.
+const NIGHT_URL = `http://localhost:${PORT}/?fast&mission=night`;
+const NIGHT_ROUTES = {
+  hidden: [['walk', 2.0, -3.4], ['wait'], ['walk', 1.2, -4.0], ['wait'], ['wait'], ['wait']],
+  caught: [['wait'], ['wait'], ['wait']],
+};
+const NIGHT_EXPECT = { hidden: ['arrived', 'Still hidden'], caught: ['caught', 'Seen'] };
 
 const game = (page, fn, ...args) => page.evaluate(([f, a]) => window.__game[f](...a), [fn, args]);
 
@@ -207,6 +215,102 @@ async function playRoute(browser, name, viewport = { width: 1366, height: 800 },
   if (beat !== EXPECT[name]) throw new Error(`${name}: expected ${EXPECT[name]}, got ${beat}`);
 }
 
+/** The words in the hover tip over a thing, or over a ground point. */
+async function tipOver(page, p) {
+  await page.mouse.move(p.x + 1, p.y + 1, { steps: 3 });
+  await page.mouse.move(p.x, p.y, { steps: 2 });
+  await page.waitForTimeout(150);
+  return (await page.locator('.tip').allTextContents()).join(' ');
+}
+
+/**
+ * The night camp: the gem wakes Abel, then he hides from the lantern or is seen. Along the way the
+ * hover tips say how well a spot hides him, the men offer no menu, and the end card fits the ending.
+ */
+async function playNight(browser, name) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(NIGHT_URL);
+  const intro = await page.locator('.card h1').textContent();
+  if (intro !== 'The Night Camp') throw new Error(`the night opens on "${intro}"`);
+  await page.locator('.card button').click();
+  await settle(page);
+  if ((await game(page, 'beat')) !== 'hiding') throw new Error(`after waking, the beat is ${await game(page, 'beat')}`);
+  const turn = await page.locator('.turn').textContent();
+  if (!/Turn 1/.test(turn)) throw new Error(`the first night turn reads "${turn}"`);
+  // The men can be pointed at, but there is nothing to do to them.
+  const mageTip = await tipOver(page, await game(page, 'screenOf', 'mage'));
+  if (!/mage/i.test(mageTip)) throw new Error(`hovering the mage says "${mageTip}"`);
+  await clickAt(page, await game(page, 'screenOf', 'spearman'));
+  await page.waitForTimeout(200);
+  if (await page.locator('.menu').count()) throw new Error('the young soldier offers a menu while Abel hides');
+  const checks = [];
+  for (const [i, s] of NIGHT_ROUTES[name].entries()) {
+    if (await page.locator('.card-wrap').count()) break;
+    try {
+      if (name === 'hidden' && i === 0) {
+        const tip = await tipOver(page, await game(page, 'groundAt', s[1], s[2]));
+        if (!/Out of the light/.test(tip)) throw new Error(`hovering the first spot says "${tip}"`);
+        checks.push('dark');
+      }
+      if (name === 'hidden' && i === 4) {
+        const tip = await tipOver(page, await game(page, 'screenOf', 'abel'));
+        if (!/Hidden behind the old oak/.test(tip)) throw new Error(`hovering Abel in the hollow says "${tip}"`);
+        await page.screenshot({ path: join(shots, 'night-hollow.png') });
+        checks.push('shade');
+      }
+      if (name === 'caught' && i === 2) {
+        const tip = await tipOver(page, await game(page, 'screenOf', 'abel'));
+        if (!/light will reach you/.test(tip)) throw new Error(`hovering Abel by the fire says "${tip}"`);
+        await page.screenshot({ path: join(shots, 'night-fire.png') });
+        checks.push('litNext');
+      }
+      await step(page, s);
+    } catch (e) {
+      await page.screenshot({ path: join(shots, `night-${name}-fail.png`) });
+      throw new Error(`step ${i} ${JSON.stringify(s)}: ${e.message.split('\n')[0]}${errors.length ? '\n' + errors.join('\n') : ''}`);
+    }
+  }
+  await page.locator('.card-wrap').waitFor({ timeout: 5000 });
+  const beat = await game(page, 'beat');
+  const title = await page.locator('.card h1').textContent();
+  await page.screenshot({ path: join(shots, `night-${name}-end.png`) });
+  await page.close();
+  if (errors.length) throw new Error(`${name}: page errors:\n${errors.join('\n')}`);
+  const [wantBeat, wantTitle] = NIGHT_EXPECT[name];
+  if (beat !== wantBeat) throw new Error(`${name}: expected ${wantBeat}, got ${beat}`);
+  if (title !== wantTitle) throw new Error(`${name}: the card says "${title}", not "${wantTitle}"`);
+  if (checks.length !== 1 + (name === 'hidden' ? 1 : 0)) throw new Error(`${name}: only checked ${checks.join(', ')}`);
+}
+
+/** Winning the riverbank, "Go on" leads into the night camp. */
+async function checkHandoff(browser) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(URL);
+  await page.locator('.card button').click();
+  await settle(page);
+  for (const s of ROUTES.force) {
+    if (await page.locator('.card-wrap').count()) break;
+    await step(page, s);
+  }
+  await page.locator('.card-wrap').waitFor({ timeout: 5000 });
+  if ((await game(page, 'beat')) !== 'won') throw new Error(`the riverbank ended ${await game(page, 'beat')}`);
+  await Promise.all([page.waitForEvent('load'), page.locator('.card button', { hasText: 'Go on' }).click()]);
+  if (!/mission=night/.test(page.url())) throw new Error(`"Go on" went to ${page.url()}`);
+  const title = await page.locator('.card h1').textContent();
+  if (title !== 'The Night Camp') throw new Error(`"Go on" opened "${title}"`);
+  await page.locator('.card button').click();
+  await settle(page);
+  if ((await game(page, 'mission')) !== 'night' || (await game(page, 'beat')) !== 'hiding') throw new Error('the night did not start');
+  await page.close();
+  if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
+}
+
 /**
  * After the first blow the young soldier runs off the tile: he can no longer be seen, pointed at
  * or clicked. The sergeant holds for a turn, then telegraphs his charge, and the push is taught.
@@ -340,6 +444,8 @@ const CHECKS = {
   // The shortest win again on a phone-sized screen, where the HUD stacks.
   'branch@phone': () => playRoute(browser, 'branch', { width: 390, height: 844 }, 'branch-phone'),
   runner: () => checkRunner(browser),
+  ...Object.fromEntries(Object.keys(NIGHT_ROUTES).map((name) => [`night-${name}`, () => playNight(browser, name)])),
+  handoff: () => checkHandoff(browser),
   zoom: () => checkZoom(browser),
   'no-webgl': () => checkNoWebgl(browser),
   'lost-view': () => checkLostView(browser),

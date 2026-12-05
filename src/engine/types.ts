@@ -7,14 +7,17 @@ export interface Vec2 {
   y: number;
 }
 
-export type ActorKind = 'abel' | 'soldier' | 'family';
+/** Which mission a fight belongs to. The arena of each mission has the same id. */
+export type MissionId = 'riverbank' | 'night';
+
+export type ActorKind = 'abel' | 'soldier' | 'family' | 'mage';
 
 /**
- * up: fighting. dazed: knocked flat for a round: loses its next turn, and any blow now knocks it out.
- * out: knocked out. swept: carried off by the river. fell: went over the bank. fled: ran off the
- * tile and got away. dead: killed.
+ * up: on his feet. asleep: lying asleep (the night camp). dazed: knocked flat for a round: loses its
+ * next turn, and any blow now knocks it out. out: knocked out. swept: carried off by the river.
+ * fell: went over the bank. fled: ran off the tile and got away. dead: killed.
  */
-export type ActorState = 'up' | 'dazed' | 'out' | 'swept' | 'fell' | 'fled' | 'dead';
+export type ActorState = 'up' | 'asleep' | 'dazed' | 'out' | 'swept' | 'fell' | 'fled' | 'dead';
 
 export interface Actor {
   id: string;
@@ -32,21 +35,35 @@ export interface Actor {
   stun: number;
 }
 
+export type TreeKind = 'oak' | 'oldOak' | 'birch' | 'pine';
+
+/** A tree. `radius` is its trunk: bodies stop against it, and it casts a lantern's shadow. */
 export interface Tree {
+  id: string;
+  kind: TreeKind;
+  pos: Vec2;
+  radius: number;
+}
+
+/** Something low that stops a walker but casts no shadow: a fire pit, a bedroll with a sleeper on it. */
+export interface Blocker {
   id: string;
   pos: Vec2;
   radius: number;
 }
 
 export interface Arena {
+  id: MissionId;
   minX: number;
   maxX: number;
   minY: number;
   maxY: number;
-  /** The river covers every point with y above this line. */
-  riverBankY: number;
+  /** The river covers every point with y above this line; null where there is no river. */
+  riverBankY: number | null;
   trees: Tree[];
-  branchPos: Vec2;
+  blockers: Blocker[];
+  /** Where the fallen branch lies, if there is one to pick up. */
+  branchPos: Vec2 | null;
 }
 
 /** `rush`: a charge, covering up to `TUNING.soldier.rushStep` instead of a normal step. */
@@ -58,12 +75,17 @@ export type Intent =
   | { kind: 'dazed'; actor: string }
   | { kind: 'threaten'; actor: string };
 
-/** Story beats of the riverbank. */
-export type Beat = 'intro' | 'firstStrike' | 'fight' | 'won' | 'lost';
+/**
+ * Story beats. The riverbank: intro, firstStrike, fight, then won or lost.
+ * The night camp: asleep, hiding, then caught (the lantern found Abel) or arrived (the men reached
+ * the camp without seeing him).
+ */
+export type Beat = 'intro' | 'firstStrike' | 'fight' | 'won' | 'lost' | 'asleep' | 'hiding' | 'caught' | 'arrived';
 
 export type Lesson = 'release' | 'push';
 
 export interface FightState {
+  mission: MissionId;
   arena: Arena;
   actors: Actor[];
   /** Abel holds the branch. */
@@ -81,6 +103,8 @@ export interface FightState {
   unlocked: Lesson[];
   /** One-time lines already said. */
   spoken: string[];
+  /** The night camp: stops along the track the men have walked. Unused at the riverbank. */
+  stop: number;
   rng: RngState;
 }
 
@@ -100,6 +124,10 @@ export type FightEvent =
   | { type: 'walk'; actor: string; from: Vec2; to: Vec2; run?: boolean }
   /** Runs from `from` toward `to`, past the tile edge, and leaves the scene. */
   | { type: 'flee'; actor: string; from: Vec2; to: Vec2 }
+  /** Abel wakes and gets up. */
+  | { type: 'wake'; actor: string }
+  /** The lantern finds Abel: `by` raises it toward him where he stands. */
+  | { type: 'caught'; by: string; at: Vec2 }
   | { type: 'shellForms' }
   | { type: 'shellReleased' }
   | { type: 'strike'; actor: string; target: string; shelled: boolean; result: ActorState }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOOK } from '../../data/look';
 import { PALETTE as P } from '../../data/palette';
 import { merge, part } from '../geometry';
 import { ball, boot, box, cone, face, hand, limb, trunk } from './parts';
@@ -110,6 +111,102 @@ export function buildSoldier(style: SoldierStyle): { rig: Rig; weapon: THREE.Gro
   j.handR.add(weapon);
   rig.root.name = style;
   return { rig, weapon };
+}
+
+/**
+ * The mage: a war-mage, not a wizard. Short dark hair going grey, a trimmed beard, a long dark riding
+ * coat split front and back to the knee with a high collar, a harness with pouches, bracers and
+ * gloves, tall boots. No hat, no staff.
+ */
+export function buildMage(): Rig {
+  const prop: Proportions = { ...ADULT, shoulderWidth: 0.2, hipWidth: 0.1, scale: 1.0 };
+  const rig = buildRig(prop);
+  const j = rig.joints;
+  const p = rig.p;
+
+  const head = face({ skin: P.mageSkin, eye: P.eye, brow: P.mageHair, jaw: 1.02 });
+  head.push(ball(0.112, P.mageHair, [0, 0.168, -0.03], [1.04, 0.72, 1.08], 1));
+  // Grey at the temples.
+  for (const s of [1, -1]) head.push(ball(0.045, P.mageGrey, [s * 0.088, 0.135, -0.012], [0.45, 0.9, 1.0]));
+  // A close-trimmed beard along the jaw.
+  head.push(ball(0.07, P.mageHair, [0, 0.055, 0.045], [1.1, 0.78, 0.8], 1));
+  dress(j.head, head);
+  dress(j.neck, [
+    limb(0.048, 0.054, 0.09, P.mageSkin, { y: 0.07 }),
+    // The coat's high collar, open at the throat.
+    trunk(0.09, 0.105, 0.11, P.mageCoatDark, { y: -0.02, open: true, depth: 0.9 }),
+  ]);
+
+  const T = p.chest;
+  dress(j.chest, [
+    trunk(0.13, 0.16, T, P.mageCoat, { depth: 0.75 }),
+    // Shirt at the open front, the coat's brass-trimmed edges either side.
+    box(0.07, T * 0.55, 0.02, P.mageShirt, [0, T * 0.68, 0.118]),
+    box(0.014, T, 0.02, P.mageTrim, [0.045, T / 2, 0.124]),
+    box(0.014, T, 0.02, P.mageTrim, [-0.045, T / 2, 0.124]),
+    // A harness strap across the chest, with a brass disc where it crosses.
+    box(0.035, 0.46, 0.02, P.leatherDark, [0.01, T * 0.52, 0.13], [0, 0, 0.62]),
+    part(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 8), P.mageTrim, { position: [0.02, T * 0.5, 0.142], rotation: [Math.PI / 2, 0, 0] }),
+    // Shoulders of the coat.
+    ball(0.07, P.mageCoat, [p.shoulderWidth - 0.02, T - 0.02, 0], [1.1, 0.75, 1]),
+    ball(0.07, P.mageCoat, [-p.shoulderWidth + 0.02, T - 0.02, 0], [1.1, 0.75, 1]),
+  ]);
+  dress(j.hips, [
+    limb(0.134, 0.14, 0.055, P.leatherDark, { y: 0.03, depth: 0.76 }),
+    // Pouches on the belt.
+    box(0.065, 0.075, 0.045, P.leather, [0.115, -0.01, 0.085], [0, 0.35, 0]),
+    box(0.05, 0.065, 0.04, P.leather, [-0.12, -0.01, 0.08], [0, -0.35, 0]),
+    // The coat's skirts: front and back panels to the knee, split so the legs walk free.
+    box(0.13, 0.52, 0.02, P.mageCoat, [0.072, -0.27, 0.125], [0.07, 0, 0.05]),
+    box(0.13, 0.52, 0.02, P.mageCoat, [-0.072, -0.27, 0.125], [0.07, 0, -0.05]),
+    box(0.15, 0.55, 0.02, P.mageCoatDark, [0.078, -0.285, -0.125], [-0.07, 0, 0.05]),
+    box(0.15, 0.55, 0.02, P.mageCoatDark, [-0.078, -0.285, -0.125], [-0.07, 0, -0.05]),
+    box(0.02, 0.52, 0.2, P.mageCoat, [0.152, -0.27, 0], [0, 0, 0.07]),
+    box(0.02, 0.52, 0.2, P.mageCoat, [-0.152, -0.27, 0], [0, 0, -0.07]),
+  ]);
+  for (const side of [1, -1] as const) {
+    const sh = side === 1 ? j.shoulderL : j.shoulderR;
+    const el = side === 1 ? j.elbowL : j.elbowR;
+    const hd = side === 1 ? j.handL : j.handR;
+    dress(sh, [limb(0.052, 0.047, p.upperArm, P.mageCoat)]);
+    dress(el, [limb(0.046, 0.04, p.forearm * 0.45, P.mageCoat), limb(0.043, 0.039, p.forearm * 0.55, P.leatherDark, { y: -p.forearm * 0.45 })]);
+    dress(hd, hand(P.leatherDark, side));
+    const hp = side === 1 ? j.hipL : j.hipR;
+    const kn = side === 1 ? j.kneeL : j.kneeR;
+    const ft = side === 1 ? j.footL : j.footR;
+    dress(hp, [limb(0.068, 0.054, p.thigh, P.soldierTrousers)]);
+    dress(kn, [limb(0.056, 0.05, p.shin, P.abelBoot)]);
+    dress(ft, boot(P.abelBoot, '#2a221b'));
+  }
+  rig.root.name = 'mage';
+  return rig;
+}
+
+/**
+ * The young soldier's lantern: a small iron frame round glowing panes, hung from its ring. It carries
+ * its own warm light. Hang it from a hand.
+ */
+export function buildLantern(): { group: THREE.Group; light: THREE.PointLight; panes: THREE.MeshStandardMaterial } {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(
+    merge([
+      box(0.11, 0.014, 0.11, P.helmDark, [0, -0.2, 0]),
+      box(0.115, 0.016, 0.115, P.helmDark, [0, -0.06, 0]),
+      cone(0.075, 0.06, P.helmDark, [0, -0.025, 0], [0, Math.PI / 4, 0], 4),
+      ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => box(0.012, 0.14, 0.012, P.helmDark, [x! * 0.05, -0.13, z! * 0.05])),
+      part(new THREE.TorusGeometry(0.025, 0.006, 4, 8), P.helmDark, { position: [0, 0.01, 0] }),
+    ]),
+    METAL,
+  );
+  frame.castShadow = true;
+  const panes = new THREE.MeshStandardMaterial({ color: P.lanternPane, emissive: P.lanternGlow, emissiveIntensity: LOOK.night.paneGlow, transparent: true, opacity: 0.9 });
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.09), panes);
+  glass.position.y = -0.13;
+  const light = new THREE.PointLight(P.lanternGlow, LOOK.night.lanternIntensity, LOOK.night.lanternDistance, 2);
+  light.position.y = -0.13;
+  g.add(frame, glass, light);
+  g.name = 'lantern';
+  return { group: g, light, panes };
 }
 
 export type FamilyRole = 'father' | 'mother' | 'sister';

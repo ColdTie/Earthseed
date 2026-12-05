@@ -5,13 +5,13 @@ import type { Actor, Arena, FightState, Vec2 } from './types';
 /** Bodies this close count as touching, so rounding can't pin a walker in place. */
 const CONTACT_SLACK = 0.02;
 
-export const inRiver = (arena: Arena, p: Vec2): boolean => p.y > arena.riverBankY;
+export const inRiver = (arena: Arena, p: Vec2): boolean => arena.riverBankY !== null && p.y > arena.riverBankY;
 
 export const onTile = (arena: Arena, p: Vec2): boolean =>
   p.x >= arena.minX && p.x <= arena.maxX && p.y >= arena.minY && p.y <= arena.maxY;
 
-/** Bodies that stand in the way: people still on their feet or lying dazed. */
-export const isObstacle = (a: Actor): boolean => a.state === 'up' || a.state === 'dazed';
+/** Bodies that stand in the way: people on their feet, lying dazed, or asleep. */
+export const isObstacle = (a: Actor): boolean => a.state === 'up' || a.state === 'dazed' || a.state === 'asleep';
 
 export const fighting = (a: Actor): boolean => a.kind === 'soldier' && (a.state === 'up' || a.state === 'dazed');
 
@@ -32,8 +32,8 @@ export function clampWalk(state: FightState, moverId: string, from: Vec2, to: Ve
   const dir = norm(sub(to, from));
   let end = add(from, scale(dir, wanted));
   let t = 1;
-  for (const tree of state.arena.trees) {
-    const hit = enterCircle(from, end, tree.pos, tree.radius + R);
+  for (const thing of [...state.arena.trees, ...state.arena.blockers]) {
+    const hit = enterCircle(from, end, thing.pos, thing.radius + R);
     if (hit !== null) t = Math.min(t, hit);
   }
   for (const other of state.actors) {

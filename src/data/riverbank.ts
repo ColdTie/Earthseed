@@ -6,18 +6,20 @@ import { TUNING } from './tuning';
  * Ground plane: x runs east, y runs north. The river fills the north edge of the tile.
  */
 export const RIVERBANK_ARENA: Arena = {
+  id: 'riverbank',
   minX: -9,
   maxX: 9,
   minY: -6,
   maxY: 6,
   riverBankY: 3.2,
   trees: [
-    { id: 'oak', pos: { x: 1.0, y: 2.2 }, radius: 0.45 },
-    { id: 'pineWest', pos: { x: -6.8, y: 1.6 }, radius: 0.35 },
-    { id: 'pineSouth', pos: { x: 2.6, y: -4.4 }, radius: 0.35 },
-    { id: 'pineEast', pos: { x: 7.6, y: -3.6 }, radius: 0.35 },
-    { id: 'birch', pos: { x: -2.6, y: 2.4 }, radius: 0.3 },
+    { id: 'oak', kind: 'oak', pos: { x: 1.0, y: 2.2 }, radius: 0.45 },
+    { id: 'pineWest', kind: 'pine', pos: { x: -6.8, y: 1.6 }, radius: 0.35 },
+    { id: 'pineSouth', kind: 'pine', pos: { x: 2.6, y: -4.4 }, radius: 0.35 },
+    { id: 'pineEast', kind: 'pine', pos: { x: 7.6, y: -3.6 }, radius: 0.35 },
+    { id: 'birch', kind: 'birch', pos: { x: -2.6, y: 2.4 }, radius: 0.3 },
   ],
+  blockers: [],
   branchPos: { x: -4.1, y: -2.6 },
 };
 

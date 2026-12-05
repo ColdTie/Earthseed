@@ -8,6 +8,7 @@ const SPEAKER_NAME: Record<Speaker, string> = {
   gem: 'A voice, from the stone',
   sergeant: 'The sergeant',
   youngSoldier: 'The young soldier',
+  mage: 'The mage',
   family: 'Mira',
   narrator: '',
 };

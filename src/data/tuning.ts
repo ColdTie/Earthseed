@@ -90,6 +90,11 @@ export const TUNING = {
     shellWarnShare: 0.4,
   },
 
+  night: {
+    /** How far the young soldier's lantern lights the ground around him. */
+    lanternReach: 6, // m
+  },
+
   rng: {
     seed: 20261204,
   },

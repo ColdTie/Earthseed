@@ -1,13 +1,14 @@
 import { LOOK } from './data/look';
 import { TUNING } from './data/tuning';
 import { abel, shareOfBody, strengthShare } from './engine/body';
-import { act, canAct, canRelease, createFight, isOver, OPENING_LINES, walkLeft, walkTarget } from './engine/fight';
+import { act, canAct, canRelease, createMission, isOver, opening as openingOf, walkLeft, walkTarget } from './engine/fight';
+import { coverAt } from './engine/night';
 import { previewAction } from './engine/preview';
 import { knockoutForce } from './engine/shove';
-import type { Action, FightState } from './engine/types';
+import type { Action, FightState, MissionId } from './engine/types';
 import { GameView } from './render/view';
 import { startViewer } from './render/viewer';
-import { DEFAULT_FORCE, menuFor, pulseTargets, tipFor, turnLabel, turnText } from './ui/actions';
+import { DEFAULT_FORCE, menuFor, pulseTargets, tipFor, turnLabel, turnText, walkCover } from './ui/actions';
 import { reasonOf, showFault } from './ui/fault';
 import { Hud, pct } from './ui/hud';
 
@@ -19,9 +20,20 @@ const hudRoot = document.getElementById('hud')!;
 if (view === 'models' || view === 'abel') startViewer(stage, view === 'abel');
 else void startGame();
 
+/** Start a mission afresh, keeping the page's other settings (such as ?fast). */
+function goTo(mission: MissionId): void {
+  const url = new URL(location.href);
+  if (mission === 'night') url.searchParams.set('mission', 'night');
+  else url.searchParams.delete('mission');
+  location.assign(url.toString());
+}
+
 async function startGame(): Promise<void> {
   const fast = params.has('fast');
-  let state: FightState = createFight();
+  const mission: MissionId = params.get('mission') === 'night' ? 'night' : 'riverbank';
+  document.body.classList.toggle('night', mission === 'night');
+  if (mission === 'night') document.title = 'Earthseed: The Night Camp';
+  let state: FightState = createMission(mission);
   /** Where a retry starts: the first turn after the first blow. */
   let checkpoint: FightState | null = null;
   const gv = openView(state);
@@ -45,14 +57,14 @@ async function startGame(): Promise<void> {
   // Once the soldiers have moved, whatever the gem says next is said on Abel's turn.
   gv.onTurn = (turn, fight) => {
     ending = false;
-    hud.setTurn(fight ? turnLabel(turn) : null);
+    hud.setTurn(fight ? turnLabel(turn, mission) : null);
   };
 
   const refresh = () => {
     hud.setStrength(strengthShare(state), 0);
     hud.setShell(state.shellOn, canRelease(state) && !busy);
     const theirMove = busy && ending && !isOver(state);
-    hud.setTurn(theirMove ? 'They move…' : busy && isOver(state) ? null : turnText(state), theirMove && state.beat === 'fight');
+    hud.setTurn(theirMove ? 'They move…' : busy && isOver(state) ? null : turnText(state), theirMove && (state.beat === 'fight' || state.beat === 'hiding'));
     hud.setEndTurn(!busy && !isOver(state));
     gv.setPulses(state, busy ? [] : pulseTargets(state));
     gv.showWalkRange(busy || isOver(state) ? null : abel(state).pos, walkLeft(state));
@@ -87,6 +99,7 @@ async function startGame(): Promise<void> {
     refresh();
     if (state.beat === 'won') await won();
     else if (state.beat === 'lost') await lost();
+    else if (state.beat === 'caught' || state.beat === 'arrived') await nightEnd();
   };
 
   const won = async () => {
@@ -94,7 +107,7 @@ async function startGame(): Promise<void> {
     refresh();
     const fallen = state.actors.filter((a) => a.kind === 'soldier');
     const swept = fallen.filter((a) => a.state === 'swept').length;
-    await hud.showCard({
+    const choice = await hud.showCard({
       title: 'Together again',
       sub: 'The Riverbank',
       body: [
@@ -106,9 +119,35 @@ async function startGame(): Promise<void> {
         ['turns', String(state.turn - 1)],
         ['taken by the river', String(swept)],
       ],
-      button: 'Play again',
+      button: 'Go on',
+      alt: 'Play again',
     });
-    location.reload();
+    if (choice === 'main') goTo('night');
+    else location.reload();
+  };
+
+  /** The night's approach ends one of two ways: seen, or still hidden when they reach the camp. */
+  const nightEnd = async () => {
+    busy = true;
+    refresh();
+    const seen = state.beat === 'caught';
+    const choice = await hud.showCard({
+      title: seen ? 'Seen' : 'Still hidden',
+      sub: 'The Night Camp',
+      body: seen
+        ? [
+            'The lantern swings onto you. The young soldier shouts, and the mage turns toward you, unhurried.',
+            'This is where the fight will start; it is not built yet. For now, try again, and keep a trunk between you and the lantern.',
+          ]
+        : [
+            'The men stand over the banked fire. The mage lifts his head, as if listening for something only he can hear.',
+            'To be continued: next, the gem shows you how to put the young soldier to sleep while it holds the mage.',
+          ],
+      stats: [['turns', String(state.turn)]],
+      button: 'Play the night again',
+      alt: 'The riverbank',
+    });
+    goTo(choice === 'main' ? 'night' : 'riverbank');
   };
 
   const lost = async () => {
@@ -124,7 +163,7 @@ async function startGame(): Promise<void> {
       button: 'Try again',
       alt: 'Start over',
     });
-    state = choice === 'main' && checkpoint ? checkpoint : createFight();
+    state = choice === 'main' && checkpoint ? checkpoint : createMission(mission);
     if (choice === 'alt') checkpoint = null;
     gv.sync(state);
     busy = false;
@@ -166,8 +205,10 @@ async function startGame(): Promise<void> {
       const to = walkTarget(state, hit.ground);
       const me = abel(state).pos;
       if (walkLeft(state) > 0.05 && Math.hypot(to.x - me.x, to.y - me.y) > 0.05) {
-        gv.showGhost({ walkFrom: me, walkTo: to });
-        hud.showTip(e.clientX, e.clientY, `Walk ${Math.hypot(to.x - me.x, to.y - me.y).toFixed(1)} m`);
+        const cover = walkCover(state, to);
+        gv.showGhost({ walkFrom: me, walkTo: to, bad: cover?.bad, warn: cover?.warn });
+        const walk = `Walk ${Math.hypot(to.x - me.x, to.y - me.y).toFixed(1)} m`;
+        hud.showTip(e.clientX, e.clientY, cover ? `${walk} · ${cover.tip}` : walk);
       } else {
         gv.clearGhost();
         hud.showTip(e.clientX, e.clientY, walkLeft(state) <= 0.05 ? 'No more walking this turn' : null);
@@ -306,31 +347,49 @@ async function startGame(): Promise<void> {
       return { x: a.pos.x, y: a.pos.y, state: a.state };
     },
     intents: () => state.intents,
+    mission: () => state.mission,
+    stop: () => state.stop,
+    cover: (x: number, y: number) => coverAt(state, { x, y }).kind,
     /** Frames drawn since the view (re)started. */
     frames: () => gv.renderer.info.render.frame,
   };
 
   // ---------- opening ----------
 
+  /** The riverbank's opening lines, or the gem waking Abel at night. */
   const opening = async () => {
     busy = true;
     refresh();
-    for (const line of OPENING_LINES) await hud.say(line);
+    const r = openingOf(state);
+    await gv.play(r.events, r.state);
+    state = r.state;
     hud.clearVoice();
     busy = false;
     refresh();
   };
 
   refresh();
-  await hud.showCard({
-    title: 'The Riverbank',
-    sub: 'Earthseed · chapter one',
-    body: [
-      'War came to the farms by the old forest. You ran for the trees; your family ran for the river.',
-      'You are Abel. You are eighteen, half-elf, and the gem on your chest has been warm all day.',
-    ],
-    button: 'Begin',
-  });
+  await hud.showCard(
+    mission === 'night'
+      ? {
+          title: 'The Night Camp',
+          sub: 'Earthseed · chapter two',
+          body: [
+            'East of the river, in a hollow among old oaks, your family sleeps by a banked fire.',
+            'The young soldier got away. Whatever he went back for, it is coming through the trees.',
+          ],
+          button: 'Begin',
+        }
+      : {
+          title: 'The Riverbank',
+          sub: 'Earthseed · chapter one',
+          body: [
+            'War came to the farms by the old forest. You ran for the trees; your family ran for the river.',
+            'You are Abel. You are eighteen, half-elf, and the gem on your chest has been warm all day.',
+          ],
+          button: 'Begin',
+        },
+  );
   await opening();
 }
 

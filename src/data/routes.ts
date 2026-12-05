@@ -40,3 +40,21 @@ export const ROUTES: Record<'river' | 'oak' | 'force' | 'branch' | 'collapse', A
   /** Keep the ward and do nothing: it and the sword bleed you out. */
   collapse: [...opening, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }],
 };
+
+/**
+ * Known ways through the night camp's approach, after the gem has woken Abel. The men walk one stop
+ * along the deer track each turn; the lantern reaches the camp on the fourth.
+ */
+export const NIGHT_ROUTES: Record<'hidden' | 'caught', Action[]> = {
+  /** Slip south-west into the hollow behind the old oak, out of the track's light, and let them pass. */
+  hidden: [
+    { kind: 'walk', to: { x: 2.0, y: -3.4 } },
+    { kind: 'wait' },
+    { kind: 'walk', to: { x: 1.2, y: -4.0 } },
+    { kind: 'wait' },
+    { kind: 'wait' },
+    { kind: 'wait' },
+  ],
+  /** Stay by the fire: the lantern finds him on the third turn. */
+  caught: [{ kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }],
+};

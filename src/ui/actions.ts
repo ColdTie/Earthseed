@@ -1,8 +1,9 @@
 import { TUNING } from '../data/tuning';
 import { fighting } from '../engine/arena';
 import { canAct, canRelease, isOver } from '../engine/fight';
+import { coverAt, type Cover } from '../engine/night';
 import { previewAction } from '../engine/preview';
-import type { Action, FightState } from '../engine/types';
+import type { Action, FightState, MissionId, TreeKind } from '../engine/types';
 import type { MenuItem } from './hud';
 
 export interface ActionItem extends MenuItem {
@@ -18,6 +19,11 @@ export const DEFAULT_FORCE = 0.5;
 /** What can be done to a thing right now: only what would work, plus a greyed reason for near misses. */
 export function menuFor(s: FightState, thing: string): { title: string; items: ActionItem[] } | null {
   if (isOver(s)) return null;
+  // Hiding from the lantern, Abel can only keep still: no magic, or the mage would feel it.
+  if (s.beat === 'hiding') {
+    if (thing !== 'abel') return null;
+    return { title: 'Abel', items: [{ id: 'wait', verb: 'End turn', line: previewAction(s, { kind: 'wait' }).line, enabled: true, action: { kind: 'wait' } }] };
+  }
   const held = s.hasBranch && (thing === 'branch' || thing === 'abel');
   if (thing === 'branch' && !s.hasBranch) {
     const a: Action = { kind: 'pickUp' };
@@ -64,13 +70,31 @@ export function menuFor(s: FightState, thing: string): { title: string; items: A
   return { title: cap(t.name), items };
 }
 
+const TREE_NAME: Record<TreeKind, string> = { oldOak: 'the old oak', oak: 'the oak', birch: 'the birch', pine: 'the pine' };
+
+/** How a spot hides Abel from the lantern, in a few words. */
+export function coverText(c: Cover): string {
+  switch (c.kind) {
+    case 'lit':
+      return 'In the lantern light: he will see you';
+    case 'litNext':
+      return 'The light will reach you when they move';
+    case 'shade':
+      return `Hidden behind ${TREE_NAME[c.tree.kind]}`;
+    case 'dark':
+      return 'Out of the light';
+  }
+}
+
 /** A short hover label for any thing. */
 export function tipFor(s: FightState, thing: string): string | null {
   if (thing === 'branch') return s.hasBranch ? 'Abel' : 'A fallen branch';
   const a = s.actors.find((x) => x.id === thing);
   if (!a) return null;
-  if (a.kind === 'abel') return 'Abel';
-  if (a.kind === 'family') return `${a.name}: keep them safe`;
+  if (a.kind === 'abel') return s.beat === 'hiding' ? `Abel · ${coverText(coverAt(s, a.pos))}` : 'Abel';
+  if (a.kind === 'family') return a.state === 'asleep' ? `${a.name}: asleep` : `${a.name}: keep them safe`;
+  if (a.kind === 'mage') return 'The mage: he can feel magic';
+  if (s.mission === 'night' && a.state === 'up') return `${cap(a.name)}, with the lantern`;
   switch (a.state) {
     case 'dead':
       return `${cap(a.name)}: dead`;
@@ -87,7 +111,7 @@ export function tipFor(s: FightState, thing: string): string | null {
 
 /** Things worth a pulsing ring: whatever the story has just taught. */
 export function pulseTargets(s: FightState): string[] {
-  if (isOver(s)) return [];
+  if (isOver(s) || s.mission === 'night') return [];
   if (!s.hasBranch) return ['branch'];
   if (s.beat === 'firstStrike') return s.actors.filter((a) => a.kind === 'soldier' && canAct(s, { kind: 'strike', target: a.id })).map((a) => a.id);
   if (canRelease(s) && !s.spoken.includes('released')) return ['abel'];
@@ -95,13 +119,24 @@ export function pulseTargets(s: FightState): string[] {
   return [];
 }
 
-/** Banner for Abel's turn number `turn` (the first fight turn reads as turn 1). */
-export const turnLabel = (turn: number): string => `Turn ${turn - 1} · your move`;
+/**
+ * Banner for Abel's turn number `turn`. At the riverbank the first fight turn reads as turn 1 (the
+ * first blow came before it); at night every turn counts.
+ */
+export const turnLabel = (turn: number, mission: MissionId = 'riverbank'): string =>
+  `Turn ${mission === 'night' ? turn : turn - 1} · your move`;
 
 /** Turn banner text. */
 export function turnText(s: FightState): string | null {
-  if (s.beat === 'intro' || s.beat === 'firstStrike' || isOver(s)) return null;
-  return turnLabel(s.turn);
+  if (s.beat === 'intro' || s.beat === 'firstStrike' || s.beat === 'asleep' || isOver(s)) return null;
+  return turnLabel(s.turn, s.mission);
+}
+
+/** The ghost of a walk at night is coloured by the cover where it ends. */
+export function walkCover(s: FightState, to: { x: number; y: number }): { tip: string; bad: boolean; warn: boolean } | null {
+  if (s.beat !== 'hiding') return null;
+  const c = coverAt(s, to);
+  return { tip: coverText(c), bad: c.kind === 'lit', warn: c.kind === 'litNext' };
 }
 
 export const SHELL_SHARE = TUNING.branch.shellUpkeep / TUNING.body.abelMax;

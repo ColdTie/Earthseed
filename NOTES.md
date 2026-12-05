@@ -5,19 +5,32 @@ Ideas and loose ends kept out of the current slice. The old prototype's notes ar
 ## Next session: start here
 
 - **Branch:** all recent work is on `claude/peaceful-brown-5kxu4z` (it continues `claude/nifty-einstein-5cp3n6`), ahead of the default branch `claude/optimistic-volta-sgxeY` and not merged. Start from it.
-- **State:** The Riverbank plays start to finish. `npm test` (94 unit tests) and `npm run e2e` (10 browser checks) pass.
+- **State:** The Riverbank plays start to finish; winning it, "Go on" opens The Night Camp. The night's first slice, the approach, plays: hide from the lantern or be seen. `npm test` (128 unit tests) and `npm run e2e` (13 browser checks) pass.
 - **Published page:** a private artifact, slug `9c25104a-d877-4f4f-82ac-964740584953`. After each change, run `npm run build` and republish `dist/index.html` to that slug.
-- **Next:** plan the forest chapter with the user (ideas below). Ask for their vision first.
+- **Next:** slice 2 of The Night Camp (below). Plan it with the user first.
 
 ## Story and missions
 
 - **Mission 1, The Hollow:** sneak across the farm; soldiers and bandits with vision cones; Abel's concealment veil triggers by accident when cornered, and drains him while held. Teaches "magic happens before you understand it".
-- **The road to town (8 km):** the forest chapter comes next; ideas below.
-- **The voice in the gem:** a newborn dragon, killed by soldiers the moment it hatched; its mind lives on in the stone. It tells Abel in the forest chapter.
+- **The road to town (8 km):** after The Night Camp; ideas below.
+- **The voice in the gem:** a newborn dragon, killed by soldiers the moment it hatched; its mind lives on in the stone. It says so in its mind fight with the mage.
 - **Reunion scene:** Abel could walk to his family at the win instead of a card over the scene.
 - **The first kill:** consider a quiet beat afterwards (sound falls away, the gem dims) so killing never feels routine.
 
-## The forest chapter (ideas, nothing decided)
+## The Night Camp (mission 3)
+
+The user's outline: the family sleeps in the forest; the gem wakes Abel because it senses a magic user nearby, tells him where he is coming from and has him hide behind a tree and wait. It shows him a spell to put the soldier to sleep while it has a mental battle with the mage. Then Abel goes over to fight the mage; the gem distracts the mage so his wards drop for Abel to attack.
+
+- **Decided with the user:** the young soldier from the riverbank carries the lantern; being seen starts the fight early (no retry); the gem says it is a dragon during the mind battle.
+- **Slices:**
+  1. *Woken and hidden* (built): `src/engine/night.ts`, `src/engine/sight.ts`, `src/data/night.ts`, `src/render/models/forest.ts`.
+  2. *The sleep spell and the mind battle* (next): once the men reach the fire, the gem teaches a spell to put the young soldier to sleep while it holds the mage. Priced from physics like the push; what it costs, and what the player does during the mind battle, are still to settle.
+  3. *The mage fight:* Abel goes after the mage; the gem's distraction drops his wards for one turn. Being seen in slice 1 starts this fight early, with the young soldier still awake.
+- **For now,** being seen ends on a "Seen" card and reaching the fire unseen on "Still hidden", both with "Play the night again" and "The riverbank".
+- **The known hidden route:** two walks south-west into the hollow behind the old oak (`oakHollow`), then wait. Staying by the fire is seen on turn 3. Other spots may work: try them in play before calling the approach too easy or too hard.
+- **The family sleeps through it all.** Whether Abel should wake them, and what they do in the fight, is open.
+
+## The forest chapter (older ideas, nothing decided)
 
 Deep in the old forest, Abel and his family are split up. They had agreed to meet in the town, so he goes on alone. There the voice reveals what it is, lends him strength, lets him sense what is around him and teaches him some basic magic.
 
@@ -63,6 +76,6 @@ Deep in the old forest, Abel and his family are split up. They had agreed to mee
 ## Tech
 
 - **Bundle** is about 650 kB (three.js). Fine for now.
-- **Browser playtest** runs in software WebGL. After every step it fails if any two HUD boxes overlap or one runs off the screen, and on every story line if the click hint covers its words. The shortest win also runs on a phone-sized screen. One check follows the young soldier off the tile (gone from view, nothing left to click) and the sergeant's charge.
+- **Browser playtest** runs in software WebGL. After every step it fails if any two HUD boxes overlap or one runs off the screen, and on every story line if the click hint covers its words. The shortest win also runs on a phone-sized screen. One check follows the young soldier off the tile (gone from view, nothing left to click) and the sergeant's charge. The night's two routes check the cover tips and the end cards, and one check follows "Go on" from the riverbank's win into the night.
 - **The backdrop** (cloud sea, forest far below, waterfall) costs about a third of each frame in software WebGL, which slows the playtest; on a real GPU it is negligible.
 - **Start-up never leaves a blank page.** WebGL is tried with plainer settings if the first fail; if none open, a card gives the browser's reason and a Try again button. If the browser takes the view away mid-game, a card offers a reload and leaves by itself when the view returns. Shaders compile after the first paint, and large high-density screens draw within a pixel budget (`LOOK.render`). The browser playtest checks both cards.

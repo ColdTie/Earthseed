@@ -4,7 +4,7 @@ import type { Pose } from './models/rig';
 
 const sin = Math.sin;
 
-export type Stance = 'abel' | 'abelArmed' | 'soldierSword' | 'soldierSpear' | 'father' | 'mother' | 'sister';
+export type Stance = 'abel' | 'abelArmed' | 'soldierSword' | 'soldierSpear' | 'soldierLantern' | 'mage' | 'father' | 'mother' | 'sister';
 
 /** Standing, breathing, with the stance of whoever it is. */
 export function idle(stance: Stance, t: number): Pose {
@@ -57,6 +57,27 @@ export function idle(stance: Stance, t: number): Pose {
       j.kneeR = [0.3, 0, 0];
       j.chest = [0.08 + b, 0.35, 0];
       break;
+    case 'soldierLantern':
+      // Spear in the right hand, the lantern held out before him in the left.
+      j.shoulderR = [-0.25, 0, -0.1];
+      j.elbowR = [-1.2, 0, 0];
+      j.handR = [0.0, 0, 0];
+      j.shoulderL = [-1.0 + b, 0, 0.12];
+      j.elbowL = [-0.45, 0, 0];
+      j.handL = [1.0, 0, 0];
+      j.chest = [0.05 + b, 0.12, 0];
+      j.head = [-0.08 - b, 0.1 - sway, 0];
+      break;
+    case 'mage':
+      // Upright and unhurried, his left hand raised a little before him: feeling for magic.
+      j.shoulderL = [-0.7 + b, 0, 0.14];
+      j.elbowL = [-0.85, 0, 0];
+      j.handL = [0.35, 0, 0];
+      j.shoulderR = [0.06, 0, -0.08];
+      j.elbowR = [-0.15, 0, 0];
+      j.chest = [-0.04 + b, sway * 0.3, 0];
+      j.head = [-0.06 - b, -sway * 0.6, 0];
+      break;
     case 'father':
       // Arms spread in front of his wife and daughter.
       j.shoulderL = [-0.3, 0, 0.75];
@@ -104,8 +125,13 @@ export function walk(stance: Stance, ph: number): Pose {
   j.footL = [0.2 * s, 0, 0];
   j.footR = [-0.2 * s, 0, 0];
   j.chest = [0.08, 0.12 * s, 0];
-  j.shoulderL = [0.45 * s, 0, 0.08];
-  if (stance === 'abel' || stance === 'father' || stance === 'mother' || stance === 'sister') j.shoulderR = [-0.45 * s, 0, -0.08];
+  // A lantern stays held out; the mage lowers his raised hand to walk.
+  if (stance !== 'soldierLantern') j.shoulderL = [0.45 * s, 0, 0.08];
+  if (stance === 'mage') {
+    j.elbowL = [-0.18, 0, 0];
+    j.handL = [0, 0, 0];
+  }
+  if (stance === 'abel' || stance === 'mage' || stance === 'father' || stance === 'mother' || stance === 'sister') j.shoulderR = [-0.45 * s, 0, -0.08];
   pose.lift = -Math.abs(sin(ph)) * 0.03;
   return pose;
 }
@@ -247,6 +273,49 @@ export function embrace(t: number): Pose {
       chest: [0.05, 0, 0],
     },
   };
+}
+
+/** Asleep on the back, breathing slowly. The body lies centred on the spot where the feet would stand. */
+export function asleep(t: number): Pose {
+  const b = sin(t * 1.1) * 0.03;
+  return {
+    joints: {
+      chest: [b, 0, 0],
+      head: [0.12, 0.35, 0],
+      shoulderL: [0.05, 0, 0.22],
+      shoulderR: [0.05, 0, -0.22],
+      elbowL: [-0.55, 0, 0],
+      elbowR: [-0.4, 0, 0],
+      hipL: [-0.18, 0, 0.05],
+      hipR: [-0.05, 0, -0.05],
+      kneeL: [0.4, 0, 0],
+      kneeR: [0.15, 0, 0],
+    },
+    tilt: Math.PI / 2 - 0.04,
+    lift: 0.18,
+    shift: -0.85,
+  };
+}
+
+/** Somewhere between two poses: t = 0 is `a`, 1 is `b`. */
+export function mix(a: Pose, b: Pose, t: number): Pose {
+  const joints: Pose['joints'] = {};
+  for (const name of new Set([...Object.keys(a.joints), ...Object.keys(b.joints)]) as Set<keyof Pose['joints']>) {
+    const x = a.joints[name] ?? [0, 0, 0];
+    const y = b.joints[name] ?? [0, 0, 0];
+    joints[name] = [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t];
+  }
+  const m = (p: number | undefined, q: number | undefined) => (p ?? 0) + ((q ?? 0) - (p ?? 0)) * t;
+  return { joints, lift: m(a.lift, b.lift), tilt: m(a.tilt, b.tilt), shift: m(a.shift, b.shift) };
+}
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** Woken: sit up from the bedroll into a crouch, then stand. u in [0, 1]. */
+export function rise(u: number, stance: Stance): Pose {
+  const crouch = pickUp(0.5);
+  if (u < 0.55) return mix(asleep(0), crouch, ease(u / 0.55));
+  return mix(crouch, idle(stance, 0), ease((u - 0.55) / 0.45));
 }
 
 /** Collapsed to the knees, spent. */

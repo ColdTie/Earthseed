@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { act, createFight, knockoutForce, previewAction } from '../../src/engine';
-import { menuFor, pulseTargets, tipFor, turnText } from '../../src/ui/actions';
+import { act, createFight, createMission, knockoutForce, opening, previewAction } from '../../src/engine';
+import { menuFor, pulseTargets, tipFor, turnLabel, turnText, walkCover } from '../../src/ui/actions';
 import { afterFirstKill, place, setActor } from '../engine/helpers';
 
 describe('what a click offers', () => {
@@ -99,5 +99,57 @@ describe('preview lines', () => {
     const soft = previewAction(s, { kind: 'push', target: 'sergeant', force: knockoutForce() - 0.05 }).line;
     expect(soft).toMatch(/flat/);
     expect(soft).toMatch(/get up/);
+  });
+});
+
+describe('the night camp', () => {
+  const awake = () => opening(createMission('night')).state;
+
+  it('asleep, nothing is offered and no turn shows', () => {
+    const s = createMission('night');
+    expect(turnText(s)).toBeNull();
+    expect(pulseTargets(s)).toEqual([]);
+  });
+
+  it('awake, Abel can only end the turn; the men and the family offer nothing', () => {
+    const s = awake();
+    expect(menuFor(s, 'abel')!.items.map((i) => i.id)).toEqual(['wait']);
+    expect(menuFor(s, 'abel')!.items[0]!.line).toMatch(/Keep still/);
+    for (const id of ['spearman', 'mage', 'father', 'mother', 'sister']) expect(menuFor(s, id), id).toBeNull();
+    expect(pulseTargets(s)).toEqual([]);
+  });
+
+  it('every night turn counts from one', () => {
+    const s = awake();
+    expect(turnText(s)).toBe('Turn 1 · your move');
+    expect(turnLabel(3, 'night')).toBe('Turn 3 · your move');
+    expect(turnLabel(3)).toBe('Turn 2 · your move');
+  });
+
+  it('tips say who is who, and how well Abel is hidden', () => {
+    const s = awake();
+    expect(tipFor(s, 'mage')).toMatch(/mage/i);
+    expect(tipFor(s, 'spearman')).toMatch(/lantern/);
+    expect(tipFor(s, 'mother')).toBe('Mother: asleep');
+    expect(tipFor(s, 'abel')).toBe('Abel · Out of the light');
+    const later = act(act(s, { kind: 'wait' }).state, { kind: 'wait' }).state;
+    expect(tipFor(later, 'abel')).toBe('Abel · The light will reach you when they move');
+  });
+
+  it('a walk is marked by the cover where it ends', () => {
+    const s = act(act(awake(), { kind: 'wait' }).state, { kind: 'wait' }).state;
+    expect(walkCover(s, { x: 1.2, y: -4.0 })).toEqual({ tip: 'Hidden behind the old oak', bad: false, warn: false });
+    expect(walkCover(s, { x: 1.2, y: -0.4 })).toEqual({ tip: 'In the lantern light: he will see you', bad: true, warn: false });
+    expect(walkCover(s, { x: 4.0, y: -1.3 })).toEqual({ tip: 'The light will reach you when they move', bad: false, warn: true });
+    // The riverbank has no lantern to hide from.
+    expect(walkCover(createFight(), { x: 0, y: 0 })).toBeNull();
+  });
+
+  it('once seen, nothing more is offered', () => {
+    let s = awake();
+    for (let k = 0; k < 3; k++) s = act(s, { kind: 'wait' }).state;
+    expect(s.beat).toBe('caught');
+    expect(menuFor(s, 'abel')).toBeNull();
+    expect(turnText(s)).toBeNull();
   });
 });

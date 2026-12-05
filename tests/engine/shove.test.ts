@@ -22,7 +22,7 @@ describe('shoves', () => {
     const s = createFight();
     const tr = traceShove(s, 'sergeant', { x: 4, y: 2 }, { x: 0, y: 1 }, 4);
     expect(tr.outcome).toBe('river');
-    expect(tr.to.y).toBeGreaterThan(s.arena.riverBankY);
+    expect(tr.to.y).toBeGreaterThan(s.arena.riverBankY!);
   });
 
   it('a tree in the way stops him dead', () => {

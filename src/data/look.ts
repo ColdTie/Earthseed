@@ -71,6 +71,46 @@ export const LOOK = {
     fallBulge: 0.9,
     fallSpeed: 0.9, // texture lengths per second
   },
+  /** The night camp: moonlight, the banked fire, the lantern and what it lights. */
+  night: {
+    hemiIntensity: 1.0,
+    moonIntensity: 1.1,
+    /** The moon stands high in the north-east (scene x east, y up, z south). */
+    moonDirection: { x: 0.5, y: 1, z: -0.55 },
+    rimIntensity: 0.35,
+    exposure: 1.2,
+    /** The far world by moonlight: the valley dimmed to this, the cloud sea to this, and extra haze. */
+    backdropGround: 0.16,
+    backdropCloud: 0.13,
+    backdropHaze: 0.2,
+    /** The banked fire: a warm point light that flickers. */
+    fireIntensity: 7,
+    fireDistance: 7,
+    fireHeight: 0.45,
+    fireFlicker: 0.22,
+    /** The lantern's own light on the men and the trees around it, and the glow of its panes. */
+    lanternIntensity: 6,
+    lanternDistance: 7,
+    paneGlow: 2.4,
+    /** When the lantern finds Abel it flares, then settles back at this rate per second. */
+    flashFade: 1.5,
+    /** The lit ground: brightest at the lantern, softer at the edge of its reach. */
+    poolCentreOpacity: 0.34,
+    poolEdgeOpacity: 0.1,
+    poolRimOpacity: 0.7,
+    /** Where the light will fall after the men walk: a dashed outline. */
+    nextOpacity: 0.85,
+    nextDash: 0.28,
+    /** The gem's sense of the path ahead of the men. */
+    trailOpacity: 0.6,
+    /** A canopy over someone, seen from the camera, fades to this. */
+    canopyFade: 0.3,
+    canopyFadeSpeed: 6,
+    /** Getting up from a bedroll. */
+    riseSeconds: 1.1,
+    /** The moment the lantern finds him. */
+    caughtSeconds: 0.7,
+  },
   hud: {
     /** Gap under the force slider panel when it sits at the bottom (matches .cast in styles.css). */
     castBottom: 26, // px

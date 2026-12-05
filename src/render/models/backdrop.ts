@@ -6,7 +6,7 @@ import type { Arena, RngState } from '../../engine/types';
 
 /**
  * The world around the floating tile: a sea of cloud just below it and, far beneath, the old forest
- * with a river winding away. The tile's river spills off its east edge. Everything here is unlit with
+ * with a river winding away. The riverbank tile's river spills off its east edge. Everything here is unlit with
  * its light baked in, casts no shadow and is never picked. Distance haze comes from the scene fog,
  * which starts behind the tile (LOOK.backdrop.fogNear), so the tile itself stays clear.
  *
@@ -31,14 +31,41 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-const SUN = new THREE.Vector3(LOOK.light.sunDirection.x, LOOK.light.sunDirection.y, LOOK.light.sunDirection.z).normalize();
-const HAZE = new THREE.Color(P.haze);
+/**
+ * How the far world is lit: by the sun in a cream haze, or by the moon in a blue-black one. `ground`
+ * and `cloud` dim the valley and the cloud sea; `haze` is added to every haze amount.
+ */
+interface Tone {
+  light: THREE.Vector3;
+  haze: THREE.Color;
+  /** The light's colour, multiplied into everything. */
+  tint: THREE.Color;
+  ground: number;
+  cloud: number;
+  extraHaze: number;
+}
 
-/** A colour pushed toward the haze by `k` in [0, 1]. */
-const hazed = (hex: string, k: number) => new THREE.Color(hex).lerp(HAZE, clamp01(k));
+const dir = (d: { x: number; y: number; z: number }) => new THREE.Vector3(d.x, d.y, d.z).normalize();
+
+const DAY: Tone = { light: dir(LOOK.light.sunDirection), haze: new THREE.Color(P.haze), tint: new THREE.Color('#ffffff'), ground: 1, cloud: 1, extraHaze: 0 };
+const NIGHT: Tone = {
+  light: dir(LOOK.night.moonDirection),
+  haze: new THREE.Color(P.nightHaze),
+  tint: new THREE.Color(P.moon),
+  ground: LOOK.night.backdropGround,
+  cloud: LOOK.night.backdropCloud,
+  extraHaze: LOOK.night.backdropHaze,
+};
+
+/** The tone the backdrop is being built in. */
+let tone: Tone = DAY;
+
+/** A colour dimmed for the tone, then pushed toward the haze by `k` in [0, 1]. */
+const hazed = (hex: string, k: number, dim = tone.ground) =>
+  new THREE.Color(hex).multiplyScalar(dim).multiply(tone.tint).lerp(tone.haze, clamp01(k + tone.extraHaze));
 
 /** Soft light on a face with normal `n`: half-Lambert, between `lo` and `hi`. */
-const lightOn = (n: THREE.Vector3, lo: number, hi: number) => lo + (hi - lo) * (0.5 + 0.5 * n.dot(SUN));
+const lightOn = (n: THREE.Vector3, lo: number, hi: number) => lo + (hi - lo) * (0.5 + 0.5 * n.dot(tone.light));
 
 /** Bake flat per-face light into a vertex colour attribute. */
 function shadeFaces(source: THREE.BufferGeometry, lo: number, hi: number): THREE.BufferGeometry {
@@ -217,7 +244,7 @@ function cloudPuffs(r: () => number, a: Arena): Puff[] {
     for (let k = 0; k < count; k++) {
       const s = size * (0.55 + r() * 0.7);
       const pos = new THREE.Vector3(cx + (r() * 2 - 1) * size * 1.7, y + (r() * 2 - 1) * 0.3 * size, cz + (r() * 2 - 1) * size * 1.7);
-      puffs.push({ pos, scale: new THREE.Vector3(s * 1.3, s * 0.6, s * 1.1), color: hazed(P.cloud, B.cloudHaze * smooth(-4, -13, pos.y)) });
+      puffs.push({ pos, scale: new THREE.Vector3(s * 1.3, s * 0.6, s * 1.1), color: hazed(P.cloud, B.cloudHaze * smooth(-4, -13, pos.y), tone.cloud) });
     }
   }
   return puffs;
@@ -256,8 +283,8 @@ function fallTexture(r: () => number): THREE.CanvasTexture {
 }
 
 /** The river pours over the east edge, bowing out and thinning as it falls into the cloud. */
-function waterfall(a: Arena, r: () => number): { mesh: THREE.Mesh; texture: THREE.CanvasTexture } {
-  const z0 = -(a.riverBankY + 0.05);
+function waterfall(a: Arena, bankY: number, r: () => number): { mesh: THREE.Mesh; texture: THREE.CanvasTexture } {
+  const z0 = -(bankY + 0.05);
   const z1 = -(a.maxY - 0.04);
   const rows = 16;
   const pos: number[] = [];
@@ -295,14 +322,28 @@ export interface Backdrop {
   animate(t: number): void;
 }
 
-export function buildBackdrop(a: Arena): Backdrop {
+/**
+ * The world below the tile. By day the tile's river pours off its east edge; at night (`night`) the
+ * forest tile has no river of its own, so there is no waterfall, and everything is moonlit.
+ */
+export function buildBackdrop(a: Arena, night = false): Backdrop {
+  tone = night ? NIGHT : DAY;
+  try {
+    return build(a);
+  } finally {
+    tone = DAY;
+  }
+}
+
+function build(a: Arena): Backdrop {
   const r = rand(4021);
   const group = new THREE.Group();
   group.name = 'backdrop';
 
-  // Where the falls drop, in scene coordinates (engine y is scene -z).
+  // Where the valley river starts: under the falls, or under the tile's east edge when it has no river.
+  const bankY = a.riverBankY;
   const fallX = a.maxX + B.fallBulge;
-  const fallZ = -(a.riverBankY + a.maxY) / 2;
+  const fallZ = bankY === null ? 0 : -(bankY + a.maxY) / 2;
   const rv = river(fallX, fallZ);
   group.add(valley(), riverRibbon(rv), forest(r, rv));
 
@@ -310,17 +351,20 @@ export function buildBackdrop(a: Arena): Backdrop {
   drift.add(puffMesh(cloudPuffs(r, a), 'clouds'));
   group.add(drift);
 
-  const fall = waterfall(a, r);
-  const spray: Puff[] = [];
-  for (let k = 0; k < 8; k++) {
-    const s = 0.5 + r() * 0.6;
-    spray.push({
-      pos: new THREE.Vector3(fallX + (r() * 2 - 1) * 1.1, B.fallBottom + 2 + (r() * 2 - 1) * 0.5, fallZ + (r() * 2 - 1) * 1.5),
-      scale: new THREE.Vector3(s * 1.2, s * 0.7, s),
-      color: new THREE.Color(P.cloud),
-    });
+  let fall: { mesh: THREE.Mesh; texture: THREE.CanvasTexture } | null = null;
+  if (bankY !== null) {
+    fall = waterfall(a, bankY, r);
+    const spray: Puff[] = [];
+    for (let k = 0; k < 8; k++) {
+      const s = 0.5 + r() * 0.6;
+      spray.push({
+        pos: new THREE.Vector3(fallX + (r() * 2 - 1) * 1.1, B.fallBottom + 2 + (r() * 2 - 1) * 0.5, fallZ + (r() * 2 - 1) * 1.5),
+        scale: new THREE.Vector3(s * 1.2, s * 0.7, s),
+        color: new THREE.Color(P.cloud),
+      });
+    }
+    group.add(fall.mesh, puffMesh(spray, 'spray'));
   }
-  group.add(fall.mesh, puffMesh(spray, 'spray'));
 
   group.traverse((o) => {
     o.castShadow = false;
@@ -332,7 +376,7 @@ export function buildBackdrop(a: Arena): Backdrop {
     group,
     animate(t) {
       drift.rotation.y = t * B.cloudDrift;
-      fall.texture.offset.y = t * B.fallSpeed;
+      if (fall) fall.texture.offset.y = t * B.fallSpeed;
     },
   };
 }

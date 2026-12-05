@@ -7,3 +7,6 @@ export * from './shove';
 export * from './soldiers';
 export * from './fight';
 export * from './preview';
+export * from './night';
+export * from './sight';
+export * from './script';

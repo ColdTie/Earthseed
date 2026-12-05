@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PALETTE } from '../data/palette';
 import { castPush, idle, strike, walk, type Stance } from './anim';
 import { buildAbel, setGemGlow } from './models/abel';
-import { buildBranch, buildFamily, buildShell, buildSoldier } from './models/people';
+import { buildBranch, buildFamily, buildMage, buildShell, buildSoldier } from './models/people';
 import { blendToward, type Rig } from './models/rig';
 import { createRenderer, fitRenderer } from './renderer';
 
@@ -42,6 +42,7 @@ export function startViewer(container: HTMLElement, solo: boolean): void {
       { rig: buildSoldier('rearguard').rig, stance: 'soldierSword' },
       { rig: buildSoldier('sergeant').rig, stance: 'soldierSword' },
       { rig: buildSoldier('spearman').rig, stance: 'soldierSpear' },
+      { rig: buildMage(), stance: 'mage' },
       { rig: buildFamily('father'), stance: 'father' },
       { rig: buildFamily('mother'), stance: 'mother' },
       { rig: buildFamily('sister'), stance: 'sister' },

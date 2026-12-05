@@ -17,7 +17,7 @@ The design below is the source of truth for story, rules, look and the order of 
 - `src/engine/`: all game rules. Pure TypeScript. Never import Three.js or DOM APIs here.
 - `src/render/`: Three.js scene, camera, models, animation and effects. Reads engine state and plays its events; never decides rules.
 - `src/ui/`: HUD, voice box, click menus, force slider, cards. Text and numbers only; rules come from the engine.
-- `src/data/`: tuning numbers, the arena, dialogue, palette, presentation timing, known routes.
+- `src/data/`: tuning numbers, each mission's arena, dialogue, palette, presentation timing, known routes.
 - All randomness goes through one seeded RNG so hidden rolls are reproducible in tests.
 
 ## Code standards
@@ -29,7 +29,7 @@ The design below is the source of truth for story, rules, look and the order of 
 
 ## Commands
 
-- `npm run dev`: start the dev server (`?view=models` or `?view=abel` for the model turntable, `?fast` for quick animations)
+- `npm run dev`: start the dev server (`?mission=night` for the night camp, `?view=models` or `?view=abel` for the model turntable, `?fast` for quick animations)
 - `npm test`: unit tests
 - `npm run e2e`: build, then play every route in a real browser with mouse clicks
 - `npm run build`: typecheck and production build
@@ -50,7 +50,8 @@ A short, turn-based story campaign about a young mage whose magic is paid for ou
 
 1. **The Hollow** (planned): sneak across the farm past bandits and soldiers. Cornered, Abel conceals himself with magic by accident; holding the veil drains him.
 2. **The Riverbank** (built, playable now): the family is pinned against the river by three soldiers. Abel grabs a fallen branch; his magic wraps it in a ward on its own and the first blow kills. The young soldier takes him for a Rider and runs into the trees; he gets away and will bring others. The voice teaches Abel to turn the ward off (he keeps the branch). When the sergeant charges, it teaches him to push the air itself.
-3. **The road to town** (later).
+3. **The Night Camp** (being built; the approach plays now): east of the river the family sleeps in a hollow among old oaks. The gem wakes Abel: it feels a mage coming from the west, with the young soldier and his lantern ahead of him. It tells Abel to hide behind a tree and wait. Next, it teaches him a spell to put the soldier to sleep while it fights the mage mind to mind, and in that fight says what it is. Then Abel goes after the mage, and the gem distracts him so his wards drop for Abel's blow.
+4. **The road to town** (later).
 
 ## 2. Pillars
 
@@ -66,7 +67,9 @@ A short, turn-based story campaign about a young mage whose magic is paid for ou
 3. **Read the preview:** a ghost of the result in the world (walk path, shove path, landing spot), one plain line, the cost as a share of Abel's body.
 4. **Cast.** The world reacts and stays changed.
 
-## 4. Rules (The Riverbank)
+## 4. Rules
+
+### The Riverbank
 
 - **Turns.** Abel may walk up to 3 m, then act: strike or push (ends the turn), or end the turn. Picking up the branch, walking and turning the ward off don't end it.
 - **Soldiers telegraph.** Each soldier commits to a move before Abel's turn: a red ring where his sword will land, or an amber arrow where he will advance. Step out of the ring and the blow misses.
@@ -77,6 +80,15 @@ A short, turn-based story campaign about a young mage whose magic is paid for ou
 - **Dazed.** Down for a round; any blow then knocks him out.
 - **Ways to win:** the river, the oak, one hard push, or the branch kept warded (costliest). See `src/data/routes.ts`.
 
+### The Night Camp: the approach
+
+- **Waking.** Abel and his family start asleep. The gem wakes Abel and tells him where the men come from; the family sleeps on.
+- **Turns.** Abel may walk up to 3 m, then end the turn. No magic, no blows: the mage would feel it. Each turn the men walk one stop along the deer track toward the fire; the gem feels the rest of their way (shown in teal).
+- **The lantern.** The young soldier's lantern lights the ground within 6 m of him. Tree trunks throw shadows away from it; bodies don't. Before the men move, a dashed outline shows where the light will fall next.
+- **Seen.** If the light is on Abel when he stops walking, or when the men stop, the young soldier sees him and the fight starts. Until the fight is built, the approach ends there on a card.
+- **Hidden.** If the men reach the fire without seeing him, the approach is over: next comes the sleep spell and the gem's fight with the mage.
+- **Reading cover.** Hovering the ground or Abel says: in the light, the light will reach you, hidden behind a tree, or out of the light. See `NIGHT_ROUTES` in `src/data/routes.ts`.
+
 ## 5. Look
 
 - Low-poly floating diorama tile with its soil edge, soft warm light, muted colours, isometric orthographic camera (Q/E rotate, wheel zoom).
@@ -85,6 +97,8 @@ A short, turn-based story campaign about a young mage whose magic is paid for ou
 - Figures are jointed and animated (idle, walk, strike, cast, fall). **Mages look like mages, not wizards:** no pointed hats, no staffs, no robe cones.
 - **Abel:** lean, jaw-length tousled chestnut hair, pointed half-elf ears, linen shirt, moss tunic, deep-teal hooded mantle, satchel, bracers, wrapped boots, and a large faceted teal gem on a cord that glows with his strength.
 - Soldiers: kettle helm, mail coif, padded coat under a faded crimson tabard. Family: each with their own silhouette.
+- **The mage:** a war-mage, not a wizard. Short dark hair going grey, a trimmed beard, a long dark coat split to the knee with a high collar, a harness with pouches, bracers and gloves, tall boots. No hat, no staff.
+- **Night:** a cold high moon, the banked fire, and the lantern's warm pool of light on the ground with its shadows cut out. The far world goes blue-black. A tree's crown fades while someone, or the pointer, is behind it.
 
 ## 6. Tech
 

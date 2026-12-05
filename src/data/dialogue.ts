@@ -1,5 +1,5 @@
 /** Story lines. The engine only names a line; the UI shows it. */
-export type Speaker = 'abel' | 'gem' | 'sergeant' | 'youngSoldier' | 'family' | 'narrator';
+export type Speaker = 'abel' | 'gem' | 'sergeant' | 'youngSoldier' | 'mage' | 'family' | 'narrator';
 
 export interface Line {
   speaker: Speaker;
@@ -33,6 +33,18 @@ export const LINES = {
   won1: { speaker: 'family', text: 'Abel! Abel, you came back for us.' },
   won2: { speaker: 'abel', text: 'There is a voice in the stone, Mira. I will tell you on the road.' },
   lost: { speaker: 'narrator', text: 'Your knees fold. The world goes grey.' },
+
+  // The night camp.
+  nightWake1: { speaker: 'gem', text: 'Abel. Wake up, and keep quiet.' },
+  nightWake2: { speaker: 'abel', text: 'What is it? It’s the middle of the night.' },
+  nightSense: { speaker: 'gem', text: 'Magic, coming from the west. A mage, with a man and a lantern ahead of him. I can feel the path they walk.' },
+  nightHide: { speaker: 'gem', text: 'Get behind a tree, out of the lantern’s light, and wait. No magic: he would feel it.' },
+  nightClose: { speaker: 'gem', text: 'They are almost at the fire. Stay in the shadow.' },
+  nightCaught1: { speaker: 'youngSoldier', text: 'There, by the tree! It’s him, the Rider!' },
+  nightCaught2: { speaker: 'mage', text: 'So it is. Stand still, boy. This will not take long.' },
+  nightArrived1: { speaker: 'youngSoldier', text: 'The fire’s still warm. The family is asleep, sir. No sign of the boy.' },
+  nightArrived2: { speaker: 'mage', text: 'He is close. I can feel him. And something old is with him.' },
+  nightArrived3: { speaker: 'gem', text: 'He has felt me. Stay where you are.' },
 } as const satisfies Record<string, Line>;
 
 export type LineId = keyof typeof LINES;

@@ -1,19 +1,22 @@
 import * as THREE from 'three';
 import { LOOK } from '../data/look';
+import { NIGHT_LANTERN, NIGHT_TRACK } from '../data/night';
 import { PALETTE } from '../data/palette';
 import { TUNING } from '../data/tuning';
 import { onTile } from '../engine/arena';
 import { strengthShare } from '../engine/body';
 import { dist } from '../engine/geometry';
-import type { Actor, FightEvent, FightState, Intent, ShoveOutcome, Vec2 } from '../engine/types';
-import { castPush, collapse, embrace, fallen, flinch, flung, idle, pickUp, strike, walk, type Stance } from './anim';
+import { nextLanternAt } from '../engine/night';
+import { litOutline } from '../engine/sight';
+import type { Actor, Arena, FightEvent, FightState, Intent, ShoveOutcome, Vec2 } from '../engine/types';
+import { asleep, castPush, collapse, embrace, fallen, flinch, flung, idle, pickUp, rise, strike, walk, type Stance } from './anim';
 import { CameraRig } from './camera';
 import { buildLights } from './lights';
 import { buildAbel, setGemGlow, type AbelModel } from './models/abel';
 import { buildBackdrop, type Backdrop } from './models/backdrop';
-import { buildBranch, buildFamily, buildShell, buildSoldier, type SoldierStyle } from './models/people';
+import { buildBranch, buildFamily, buildLantern, buildMage, buildShell, buildSoldier, type SoldierStyle } from './models/people';
 import { blendToward, setPose, type Pose, type Rig } from './models/rig';
-import { animateWater, buildScenery, groundHeight, toScene, type Scenery } from './models/scenery';
+import { buildScenery, groundHeight, toScene, type Scenery } from './models/scenery';
 import { createRenderer, fitRenderer } from './renderer';
 
 type Mode =
@@ -23,7 +26,8 @@ type Mode =
   | { kind: 'fallen'; stir: boolean }
   | { kind: 'flung' }
   | { kind: 'collapse' }
-  | { kind: 'embrace' };
+  | { kind: 'embrace' }
+  | { kind: 'asleep' };
 
 interface ActorView {
   id: string;
@@ -79,6 +83,15 @@ export class GameView {
   private readonly hover = new THREE.Group();
   private readonly pulses = new THREE.Group();
   private readonly fx = new THREE.Group();
+  /** Night: the ground the lantern lights, drawn from where the lantern is this frame. */
+  private readonly pool = new THREE.Group();
+  private poolFrom: Vec2 | null = null;
+  private poolFlash = 0;
+  private lantern: ReturnType<typeof buildLantern> | null = null;
+  /** The ground point under the pointer, so a crown over it can fade. */
+  private cursor: Vec2 | null = null;
+  private readonly night: boolean;
+  private readonly arena: Arena;
   private tweens: Tween[] = [];
   private time = 0;
   /** Real seconds, for the backdrop (not sped up by ?fast). */
@@ -101,14 +114,17 @@ export class GameView {
   constructor(private readonly container: HTMLElement, state: FightState) {
     this.renderer = createRenderer(container);
     const a = state.arena;
+    this.arena = a;
+    this.night = state.mission === 'night';
     const bounds = [a.minX, a.maxX].flatMap((x) => [a.minY, a.maxY].flatMap((y) => [-1.6, 2.4].map((h) => ({ x, y: h, z: -y }))));
     this.rig = new CameraRig(bounds);
-    for (const l of buildLights(14)) this.scene.add(l);
+    for (const l of buildLights(14, this.night)) this.scene.add(l);
     this.scenery = buildScenery(a);
-    this.scene.add(this.scenery.group, this.markers, this.ghost, this.hover, this.pulses, this.fx);
-    this.backdrop = safeBackdrop(a);
+    this.scene.add(this.scenery.group, this.pool, this.markers, this.ghost, this.hover, this.pulses, this.fx);
+    this.backdrop = safeBackdrop(a, this.night);
     this.scene.add(this.backdrop.group);
-    this.scene.fog = new THREE.Fog(PALETTE.haze, LOOK.backdrop.fogNear, LOOK.backdrop.fogFar);
+    this.scene.fog = new THREE.Fog(this.night ? PALETTE.nightHaze : PALETTE.haze, LOOK.backdrop.fogNear, LOOK.backdrop.fogFar);
+    if (this.night) this.renderer.toneMappingExposure = LOOK.night.exposure;
 
     this.abel = buildAbel();
     this.branch = buildBranch();
@@ -128,7 +144,17 @@ export class GameView {
       } else if (actor.kind === 'soldier') {
         const style = actor.id as SoldierStyle;
         rig = buildSoldier(style).rig;
-        stance = style === 'spearman' ? 'soldierSpear' : 'soldierSword';
+        stance = style === 'spearman' ? (this.night ? 'soldierLantern' : 'soldierSpear') : 'soldierSword';
+        if (this.night && actor.id === NIGHT_LANTERN) {
+          // The lantern hangs from his raised left hand, straight down.
+          this.lantern = buildLantern();
+          this.lantern.group.position.set(0, -0.06, 0.02);
+          this.lantern.group.rotation.x = 0.45;
+          rig.joints.handL.add(this.lantern.group);
+        }
+      } else if (actor.kind === 'mage') {
+        rig = buildMage();
+        stance = 'mage';
       } else {
         rig = buildFamily(actor.id as 'father' | 'mother' | 'sister');
         stance = actor.id as Stance;
@@ -229,6 +255,9 @@ export class GameView {
         case 'embrace':
           pose = embrace(this.time);
           break;
+        case 'asleep':
+          pose = asleep(this.time + v.id.length);
+          break;
       }
       blendToward(v.rig, pose, rawDt * this.speed, v.mode.kind === 'clip' ? 22 : 10);
       v.rig.root.position.set(v.pos.x, v.pos.y - v.sink, v.pos.z);
@@ -238,7 +267,8 @@ export class GameView {
     setGemGlow(this.abel, this.share, this.time, this.flare);
     this.flare = Math.max(0, this.flare - rawDt * 1.2);
     (this.shell.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7 + 0.35 * Math.sin(this.time * 6);
-    animateWater(this.scenery.water, this.time);
+    this.scenery.animate(this.time);
+    if (this.night) this.updatePool(rawDt);
     this.bgTime += rawDt;
     this.backdrop.animate(this.bgTime);
     for (const p of this.pulses.children) {
@@ -252,6 +282,7 @@ export class GameView {
     const aspect = this.aspect();
     if (aspect === null) return;
     this.rig.update(rawDt, aspect);
+    this.fadeCanopies(rawDt);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - rawDt * 3);
       const s = this.shake * 0.08;
@@ -286,7 +317,9 @@ export class GameView {
       v.proxy.visible = !gone;
       // A man who faded out as he ran may be back after a restart.
       if (!gone) unfade(v.rig.root);
-      if (a.kind === 'abel') {
+      this.scenery.fold(a.id, a.state === 'asleep' ? 0 : 1);
+      if (a.state === 'asleep') v.mode = { kind: 'asleep' };
+      else if (a.kind === 'abel') {
         v.stance = s.hasBranch ? 'abelArmed' : 'abel';
         if (s.beat === 'lost') v.mode = { kind: 'collapse' };
         else v.mode = { kind: 'idle' };
@@ -295,15 +328,17 @@ export class GameView {
       else v.mode = { kind: 'idle' };
       v.sink = 0;
     }
-    // The branch: on the ground, or in Abel's hand.
+    // The branch: on the ground, in Abel's hand, or not in this mission at all.
+    const b = s.arena.branchPos;
+    this.branch.visible = s.hasBranch || b !== null;
+    this.branchProxy.visible = this.branch.visible;
     if (s.hasBranch) {
       if (this.branch.parent !== this.abel.grip) this.abel.grip.add(this.branch);
       this.branch.position.set(0, 0, 0);
       this.branch.rotation.set(0, 0, 0);
       this.branchProxy.position.copy(this.view('abel').pos).add(new THREE.Vector3(0, 0.9, 0));
-    } else {
+    } else if (b) {
       if (this.branch.parent !== this.scene) this.scene.add(this.branch);
-      const b = s.arena.branchPos;
       this.branch.position.copy(toScene(b.x, b.y, 0.04));
       this.branch.rotation.set(0, 2.2, 0);
       this.branchProxy.position.copy(toScene(b.x, b.y, 0.2));
@@ -318,8 +353,113 @@ export class GameView {
 
   private showIntents(s: FightState): void {
     clear(this.markers);
+    if (s.beat === 'hiding') return this.showApproach(s);
     if (s.beat !== 'fight') return;
     for (const intent of s.intents) this.markers.add(this.intentMarker(s, intent));
+  }
+
+  /**
+   * Night: where the men walk next, where the lantern's light will fall when they get there (a
+   * dashed outline), and the rest of the way they will come, as the gem feels it (teal).
+   */
+  private showApproach(s: FightState): void {
+    for (const intent of s.intents) this.markers.add(this.intentMarker(s, intent));
+    const next = nextLanternAt(s);
+    if (next) this.markers.add(outlineLoop(s.arena, litOutline(s.arena, next), PALETTE.advance, LOOK.night.nextOpacity, LOOK.night.nextDash));
+    const ahead = NIGHT_TRACK.spearman.slice(s.stop + 1);
+    const trail = new THREE.Group();
+    for (let k = 1; k < ahead.length; k++) trail.add(groundLine(ahead[k - 1]!, ahead[k]!, PALETTE.ward, LOOK.night.trailOpacity));
+    for (const p of ahead.slice(1)) {
+      const ring = flatRing(0.12, 0.18, PALETTE.ward, LOOK.night.trailOpacity);
+      ring.position.copy(toScene(p.x, p.y, 0.05));
+      trail.add(ring);
+    }
+    trail.name = 'trail';
+    this.markers.add(trail);
+  }
+
+  // ---------- night: the lantern's light ----------
+
+  /** Redraw the lit ground whenever the lantern has moved, and let a flash die away. */
+  private updatePool(dt: number): void {
+    const v = this.actors.get(NIGHT_LANTERN);
+    const carried = v && v.rig.root.visible && v.mode.kind !== 'fallen';
+    if (!v || !carried) {
+      clear(this.pool);
+      this.poolFrom = null;
+      return;
+    }
+    const from = { x: v.pos.x, y: -v.pos.z };
+    const flashing = this.poolFlash > 0;
+    if (!this.poolFrom || dist(from, this.poolFrom) > 0.01 || flashing) {
+      this.poolFrom = from;
+      this.drawPool(from, 1 + this.poolFlash);
+    }
+    if (this.lantern) {
+      this.lantern.light.intensity = LOOK.night.lanternIntensity * (1 + this.poolFlash);
+      this.lantern.panes.emissiveIntensity = LOOK.night.paneGlow * (1 + this.poolFlash);
+    }
+    this.poolFlash = Math.max(0, this.poolFlash - dt * LOOK.night.flashFade);
+  }
+
+  private drawPool(from: Vec2, gain: number): void {
+    for (const c of this.pool.children) disposeDeep(c);
+    clear(this.pool);
+    const N = LOOK.night;
+    const outline = litOutline(this.arena, from);
+    const reach = TUNING.night.lanternReach;
+    const rings = 4;
+    const col = new THREE.Color(PALETTE.litPool);
+    const pos: number[] = [];
+    const rgba: number[] = [];
+    const vert = (x: number, y: number) => {
+      const t = Math.min(1, dist(from, { x, y }) / reach);
+      const alpha = Math.min(1, (N.poolCentreOpacity + (N.poolEdgeOpacity - N.poolCentreOpacity) * t) * gain);
+      pos.push(x, groundHeight(this.arena, x, y) + 0.035, -y);
+      rgba.push(col.r, col.g, col.b, alpha);
+    };
+    const at = (p: Vec2, k: number) => ({ x: from.x + ((p.x - from.x) * k) / rings, y: from.y + ((p.y - from.y) * k) / rings });
+    for (let i = 0; i < outline.length; i++) {
+      const p = outline[i]!;
+      const q = outline[(i + 1) % outline.length]!;
+      for (let k = 0; k < rings; k++) {
+        const a0 = at(p, k), a1 = at(p, k + 1), b0 = at(q, k), b1 = at(q, k + 1);
+        // Wound to face up in scene space.
+        if (k > 0) for (const c of [a0, b1, b0]) vert(c.x, c.y);
+        for (const c of [a0, a1, b1]) vert(c.x, c.y);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4));
+    const fan = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }),
+    );
+    fan.renderOrder = 1;
+    fan.name = 'litPool';
+    const rim = outlineLoop(this.arena, outline, PALETTE.litPool, Math.min(1, N.poolRimOpacity * gain));
+    rim.name = 'litRim';
+    this.pool.add(fan, rim);
+  }
+
+  /** Fade any tree crown that hides someone, or the ground under the pointer, from the camera. */
+  private fadeCanopies(dt: number): void {
+    const canopies = this.scenery.canopies;
+    if (canopies.length === 0) return;
+    const inv = this.rig.camera.matrixWorldInverse;
+    const points: THREE.Vector3[] = [];
+    for (const v of this.actors.values()) if (v.rig.root.visible) points.push(v.pos.clone().setY(v.pos.y + 1).applyMatrix4(inv));
+    if (this.cursor) points.push(toScene(this.cursor.x, this.cursor.y, 0.4).applyMatrix4(inv));
+    const k = 1 - Math.exp(-LOOK.night.canopyFadeSpeed * dt);
+    for (const c of canopies) {
+      const cv = c.centre.clone().applyMatrix4(inv);
+      // In view space the camera looks down −z: smaller z is farther away.
+      const hides = points.some((p) => Math.hypot(p.x - cv.x, p.y - cv.y) < c.radius && p.z < cv.z + c.radius * 0.5);
+      const mat = c.mesh.material as THREE.MeshStandardMaterial;
+      mat.opacity += ((hides ? LOOK.night.canopyFade : 1) - mat.opacity) * k;
+      mat.depthWrite = mat.opacity > 0.97;
+    }
   }
 
   private intentMarker(s: FightState, intent: Intent): THREE.Object3D {
@@ -395,12 +535,13 @@ export class GameView {
     clear(this.ghost);
   }
 
-  /** A walk path, a shove path, and where everyone ends up. */
-  showGhost(opts: { walkFrom?: Vec2; walkTo?: Vec2; shove?: { from: Vec2; to: Vec2; outcome: ShoveOutcome }; bad?: boolean }): void {
+  /** A walk path, a shove path, and where everyone ends up. `bad` marks a walk into danger, `warn` one the danger will reach. */
+  showGhost(opts: { walkFrom?: Vec2; walkTo?: Vec2; shove?: { from: Vec2; to: Vec2; outcome: ShoveOutcome }; bad?: boolean; warn?: boolean }): void {
     clear(this.ghost);
     if (opts.walkFrom && opts.walkTo && dist(opts.walkFrom, opts.walkTo) > 0.05) {
-      this.ghost.add(groundLine(opts.walkFrom, opts.walkTo, opts.bad ? PALETTE.dangerSoft : PALETTE.walk, 0.9, true));
-      const end = ghostFigure(PALETTE.walk);
+      const c = opts.bad ? PALETTE.danger : opts.warn ? PALETTE.advance : PALETTE.walk;
+      this.ghost.add(groundLine(opts.walkFrom, opts.walkTo, c, 0.9, true));
+      const end = ghostFigure(c);
       end.position.copy(toScene(opts.walkTo.x, opts.walkTo.y, 0));
       this.ghost.add(end);
     }
@@ -422,12 +563,13 @@ export class GameView {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.rig.camera);
-    const proxies = [...[...this.actors.values()].map((v) => v.proxy).filter((p) => p.visible), this.branchProxy];
+    const proxies = [...[...this.actors.values()].map((v) => v.proxy), this.branchProxy].filter((p) => p.visible);
     const hits = this.ray.intersectObjects(proxies, false);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const pt = new THREE.Vector3();
     const onGround = this.ray.ray.intersectPlane(plane, pt);
     const ground = onGround ? { x: pt.x, y: -pt.z } : { x: 0, y: 0 };
+    this.cursor = onGround ? ground : null;
     if (hits.length) {
       // Overlapping figures: take the one whose body is nearest the cursor on screen.
       let best = hits[0]!.object;
@@ -447,8 +589,9 @@ export class GameView {
 
   /** Screen position of a thing, for placing the action menu. */
   screenOf(s: FightState, thing: string): { x: number; y: number } {
-    const p = thing === 'branch' && !s.hasBranch ? s.arena.branchPos : s.actors.find((a) => a.id === (thing === 'branch' ? 'abel' : thing))!.pos;
-    const v = toScene(p.x, p.y, thing === 'branch' && !s.hasBranch ? 0.15 : 1.1).project(this.rig.camera);
+    const onGround = thing === 'branch' && !s.hasBranch ? s.arena.branchPos : null;
+    const p = onGround ?? s.actors.find((a) => a.id === (thing === 'branch' ? 'abel' : thing))!.pos;
+    const v = toScene(p.x, p.y, onGround ? 0.15 : 1.1).project(this.rig.camera);
     const rect = this.renderer.domElement.getBoundingClientRect();
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
   }
@@ -651,6 +794,34 @@ export class GameView {
       case 'turn':
         this.onTurn(e.turn, e.fight);
         return;
+      case 'wake': {
+        // He sits up out of his blanket and gets to his feet; the gem glows.
+        const v = this.view(e.actor);
+        const stance = v.stance;
+        this.flare = 1;
+        await this.tween(LOOK.night.riseSeconds, (u) => {
+          v.mode = { kind: 'clip', pose: (x) => rise(x, stance), u };
+          this.scenery.fold(e.actor, Math.min(1, u * 1.6));
+        });
+        v.mode = { kind: 'idle' };
+        return;
+      }
+      case 'caught': {
+        // The lantern swings onto him and flares; both men turn on him.
+        const at = toScene(e.at.x, e.at.y, groundHeight(after.arena, e.at.x, e.at.y));
+        for (const v of this.actors.values()) {
+          if (v.kind === 'soldier' || v.kind === 'mage') v.yaw = Math.atan2(at.x - v.pos.x, at.z - v.pos.z);
+        }
+        this.poolFlash = 1;
+        this.shake = 0.5;
+        const ring = flatRing(0.45, 0.6, PALETTE.danger, 0.95);
+        ring.position.copy(at).setY(at.y + 0.06);
+        this.fx.add(ring);
+        this.burst(this.view(e.by).pos.clone().add(new THREE.Vector3(0, 1.9, 0)), PALETTE.danger, 8);
+        await this.tween(LOOK.night.caughtSeconds, (u) => ring.scale.setScalar(1 + u * 0.6));
+        this.fx.remove(ring);
+        return;
+      }
     }
   }
 
@@ -844,10 +1015,34 @@ function swordIcon(): THREE.Object3D {
   return g;
 }
 
+/** A closed line along the ground through `points`: solid, or dashed when `dash` (metres) is given. */
+function outlineLoop(a: Arena, points: Vec2[], color: string, opacity: number, dash?: number): THREE.Object3D {
+  const pos: number[] = [];
+  for (const p of [...points, points[0]!]) pos.push(p.x, groundHeight(a, p.x, p.y) + 0.045, -p.y);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const mat = dash
+    ? new THREE.LineDashedMaterial({ color, transparent: true, opacity, dashSize: dash, gapSize: dash * 0.7, depthWrite: false })
+    : new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+  const line = new THREE.Line(geo, mat);
+  if (dash) line.computeLineDistances();
+  line.renderOrder = 3;
+  return line;
+}
+
+function disposeDeep(o: THREE.Object3D): void {
+  o.traverse((x) => {
+    if (x instanceof THREE.Mesh || x instanceof THREE.Line) {
+      x.geometry.dispose();
+      (x.material as THREE.Material).dispose();
+    }
+  });
+}
+
 /** The world around the tile is scenery: if it cannot be built, the game goes on without it. */
-function safeBackdrop(a: FightState['arena']): Backdrop {
+function safeBackdrop(a: FightState['arena'], night: boolean): Backdrop {
   try {
-    return buildBackdrop(a);
+    return buildBackdrop(a, night);
   } catch (err) {
     console.warn('Backdrop skipped:', err);
     return { group: new THREE.Group(), animate: () => {} };

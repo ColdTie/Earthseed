@@ -6,13 +6,18 @@ import { abel, collapsed, drainAbel, strengthShare } from './body';
 import { dist, heading } from './geometry';
 import { seedRng } from './rng';
 import { pushCost, tracePush } from './shove';
+import { createNight, nightAfterWalk, nightEndTurn, nightOpening } from './night';
+import { isOver, say, setBeat, unlock, update, walkLeft } from './script';
 import { chooseIntents, isRush, runIntent } from './soldiers';
-import type { Action, ActResult, Actor, FightEvent, FightState, Intent, Lesson, ShoveOutcome, Vec2 } from './types';
+import type { Action, ActResult, Actor, FightEvent, FightState, Intent, MissionId, ShoveOutcome, Vec2 } from './types';
+
+export { isOver, walkLeft } from './script';
 
 export function createFight(seed: number = TUNING.rng.seed): FightState {
   const actors = riverbankActors();
   const a = actors.find((x) => x.kind === 'abel')!;
   const state: FightState = {
+    mission: 'riverbank',
     arena: RIVERBANK_ARENA,
     actors,
     hasBranch: false,
@@ -24,17 +29,25 @@ export function createFight(seed: number = TUNING.rng.seed): FightState {
     beat: 'intro',
     unlocked: [],
     spoken: [],
+    stop: 0,
     rng: seedRng(seed),
   };
   return { ...state, intents: chooseIntents(state) };
 }
 
-/** Lines that open the mission, before the first click. */
+/** A fresh start of a mission. */
+export function createMission(mission: MissionId, seed?: number): FightState {
+  return mission === 'night' ? createNight(seed) : createFight(seed);
+}
+
+/** Lines that open the riverbank, before the first click. */
 export const OPENING_LINES: LineId[] = ['intro1', 'intro2', 'introBranch'];
 
-export const isOver = (s: FightState): boolean => s.beat === 'won' || s.beat === 'lost';
-
-export const walkLeft = (s: FightState): number => Math.max(0, TUNING.move.abelStep - s.walked);
+/** What plays before Abel's first move: the riverbank's opening lines, or the gem waking him at night. */
+export function opening(s: FightState): ActResult {
+  if (s.mission === 'night') return nightOpening(s);
+  return { state: s, events: OPENING_LINES.map((line) => ({ type: 'say', line })) };
+}
 
 // ---------- what can be done ----------
 
@@ -70,7 +83,7 @@ export function planStrike(s: FightState, targetId: string): StrikePlan | null {
 }
 
 export const canPickUp = (s: FightState): boolean =>
-  !s.hasBranch && !isOver(s) && dist(abel(s).pos, s.arena.branchPos) <= walkLeft(s) + 0.8;
+  !s.hasBranch && !isOver(s) && s.arena.branchPos !== null && dist(abel(s).pos, s.arena.branchPos) <= walkLeft(s) + 0.8;
 
 export function canPush(s: FightState, targetId: string): boolean {
   if (!s.unlocked.includes('push') || isOver(s)) return false;
@@ -81,7 +94,8 @@ export function canPush(s: FightState, targetId: string): boolean {
 export const canRelease = (s: FightState): boolean => s.shellOn && s.unlocked.includes('release') && !isOver(s);
 
 export function canAct(s: FightState, a: Action): boolean {
-  if (isOver(s)) return false;
+  // Nothing before Abel is awake.
+  if (isOver(s) || s.beat === 'asleep') return false;
   switch (a.kind) {
     case 'pickUp':
       return canPickUp(s);
@@ -100,32 +114,12 @@ export function canAct(s: FightState, a: Action): boolean {
 
 // ---------- helpers ----------
 
-function update(s: FightState, id: string, f: (a: Actor) => Actor): FightState {
-  return { ...s, actors: s.actors.map((a) => (a.id === id ? f(a) : a)) };
-}
-
-function say(s: FightState, events: FightEvent[], line: LineId, once = false): FightState {
-  if (once && s.spoken.includes(line)) return s;
-  events.push({ type: 'say', line });
-  return once ? { ...s, spoken: [...s.spoken, line] } : s;
-}
-
-function unlock(s: FightState, lesson: Lesson): FightState {
-  return s.unlocked.includes(lesson) ? s : { ...s, unlocked: [...s.unlocked, lesson] };
-}
-
 function walkAbel(s: FightState, to: Vec2, events: FightEvent[]): FightState {
   const me = abel(s);
   const d = dist(me.pos, to);
   if (d < 1e-3) return s;
   events.push({ type: 'walk', actor: me.id, from: me.pos, to });
   return { ...update(s, me.id, (a) => ({ ...a, pos: to, facing: heading(me.pos, to) })), walked: s.walked + d };
-}
-
-function setBeat(s: FightState, beat: FightState['beat'], events: FightEvent[]): FightState {
-  if (s.beat === beat) return s;
-  events.push({ type: 'beat', beat });
-  return { ...s, beat };
 }
 
 function teachPush(s: FightState, events: FightEvent[]): FightState {
@@ -165,6 +159,7 @@ function settle(s: FightState, events: FightEvent[]): FightState {
 /** The soldiers' turn, then the start of Abel's next turn. */
 function endTurn(s: FightState, events: FightEvent[]): FightState {
   if (isOver(s)) return s;
+  if (s.mission === 'night') return nightEndTurn(s, events);
   for (const intent of s.intents) {
     if (intent.kind === 'flee') s = say(s, events, 'riderSeen', true);
     const r = runIntent(s, intent);
@@ -221,7 +216,8 @@ export function act(state: FightState, action: Action): ActResult {
   switch (action.kind) {
     case 'pickUp': {
       const me = abel(s);
-      const to = clampWalk(s, me.id, me.pos, s.arena.branchPos, Math.min(walkLeft(s), Math.max(0, dist(me.pos, s.arena.branchPos) - 0.35)));
+      const branch = s.arena.branchPos!;
+      const to = clampWalk(s, me.id, me.pos, branch, Math.min(walkLeft(s), Math.max(0, dist(me.pos, branch) - 0.35)));
       s = walkAbel(s, to, events);
       s = { ...s, hasBranch: true };
       events.push({ type: 'pickUp' });
@@ -233,6 +229,7 @@ export function act(state: FightState, action: Action): ActResult {
       const me = abel(s);
       const to = clampWalk(s, me.id, me.pos, action.to, walkLeft(s));
       s = walkAbel(s, to, events);
+      if (s.mission === 'night') s = nightAfterWalk(s, events);
       return { state: s, events };
     }
     case 'release': {

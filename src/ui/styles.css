@@ -113,3 +113,9 @@
   .top .turn { grid-column: 1; justify-self: start; }
   .voice, .cast { width: calc(100vw - 24px); bottom: 88px; }
 }
+
+/* The night camp: a dark sky behind the tile, and darker veils behind the cards. */
+body.night { background: radial-gradient(ellipse at 50% 42%, #222b3e 0%, #1e2638 45%, #171d2b 100%); }
+body.night .card-wrap { background: rgba(12, 16, 26, 0.5); }
+body.night .helpkeys { color: #c9c2b4; }
+.voice.mage { border-color: #8c8aa0; box-shadow: 0 0 22px rgba(120, 116, 150, 0.35), 0 10px 30px rgba(20, 20, 30, 0.25); }

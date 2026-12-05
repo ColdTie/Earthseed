@@ -144,7 +144,7 @@ describe('the runner', () => {
     for (const f of s.actors.filter((a) => a.kind === 'family')) expect(enterCircle(from, RIVERBANK_RUNNER.exit, f.pos, 2 * R), f.id).toBeNull();
     // Off the tile on dry ground, never through the river.
     expect(onTile(s.arena, RIVERBANK_RUNNER.exit)).toBe(false);
-    expect(RIVERBANK_RUNNER.exit.y).toBeLessThan(s.arena.riverBankY);
+    expect(RIVERBANK_RUNNER.exit.y).toBeLessThan(s.arena.riverBankY!);
   });
 });
 
@@ -472,7 +472,7 @@ describe('soldiers', () => {
   it('walk only as far as the turn allows and never into the river', () => {
     let s = closeFight();
     s = act(s, { kind: 'walk', to: { x: -2, y: 8 } }).state;
-    expect(abel(s).pos.y).toBeLessThan(s.arena.riverBankY);
+    expect(abel(s).pos.y).toBeLessThan(s.arena.riverBankY!);
     expect(s.walked).toBeLessThanOrEqual(TUNING.move.abelStep + 1e-9);
   });
 });
