@@ -6,7 +6,7 @@ import { abel, collapsed, drainAbel, strengthShare } from './body';
 import { dist, heading } from './geometry';
 import { seedRng } from './rng';
 import { pushCost, tracePush } from './shove';
-import { createNight, nightAfterWalk, nightEndTurn, nightOpening } from './night';
+import { canLend, canSleep, castSleep, createNight, lendStrength, nightAfterWalk, nightEndTurn, nightOpening } from './night';
 import { isOver, say, setBeat, unlock, update, walkLeft } from './script';
 import { chooseIntents, isRush, runIntent } from './soldiers';
 import type { Action, ActResult, Actor, FightEvent, FightState, Intent, MissionId, ShoveOutcome, Vec2 } from './types';
@@ -30,6 +30,8 @@ export function createFight(seed: number = TUNING.rng.seed): FightState {
     unlocked: [],
     spoken: [],
     stop: 0,
+    hold: 0,
+    lent: false,
     rng: seedRng(seed),
   };
   return { ...state, intents: chooseIntents(state) };
@@ -107,6 +109,10 @@ export function canAct(s: FightState, a: Action): boolean {
       return canRelease(s);
     case 'push':
       return canPush(s, a.target);
+    case 'sleep':
+      return canSleep(s, a.target);
+    case 'lend':
+      return canLend(s);
     case 'wait':
       return true;
   }
@@ -234,12 +240,23 @@ export function act(state: FightState, action: Action): ActResult {
     }
     case 'release': {
       s = { ...s, shellOn: false };
+      events.push({ type: 'word', word: 'release' });
       events.push({ type: 'shellReleased' });
       s = say(s, events, 'released', true);
       return { state: s, events };
     }
     case 'wait': {
       s = endTurn(s, events);
+      return { state: s, events };
+    }
+    case 'sleep': {
+      s = castSleep(s, action.target, action.force, events);
+      s = settle(s, events);
+      return { state: s, events };
+    }
+    case 'lend': {
+      s = lendStrength(s, events);
+      s = settle(s, events);
       return { state: s, events };
     }
     case 'strike': {
@@ -279,6 +296,7 @@ export function act(state: FightState, action: Action): ActResult {
       const me = abel(s);
       const target = actor(s, action.target);
       const cost = pushCost(target.massKg, action.force);
+      events.push({ type: 'word', word: 'push' });
       s = drainAbel(s, cost);
       events.push({ type: 'drain', amount: cost, reason: 'cast' });
       s = update(s, me.id, (a) => ({ ...a, facing: heading(me.pos, target.pos) }));

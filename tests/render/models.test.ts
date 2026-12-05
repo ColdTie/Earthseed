@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { asleep, idle, rise } from '../../src/render/anim';
+import { asleep, held, idle, rise, slump } from '../../src/render/anim';
 import { buildAbel } from '../../src/render/models/abel';
 import { buildFamily, buildLantern, buildMage, buildSoldier } from '../../src/render/models/people';
 import { setPose, type Rig } from '../../src/render/models/rig';
@@ -73,5 +73,34 @@ describe('figures', () => {
     setPose(a.rig, rise(1, 'abel'));
     const standing = bounds(a.rig);
     expect(standing.max.y).toBeGreaterThan(1.7);
+  });
+
+  it('held by the gem, the mage presses his hands to his head and stays on his feet', () => {
+    const rig = buildMage();
+    for (const t of [0, 0.37, 1.9]) {
+      setPose(rig, held(t));
+      const b = bounds(rig);
+      expect(b.min.y).toBeGreaterThan(-0.05);
+      expect(b.min.y).toBeLessThan(0.05);
+      const head = rig.joints.head.getWorldPosition(new THREE.Vector3());
+      for (const hand of [rig.joints.handL, rig.joints.handR]) {
+        const h = hand.getWorldPosition(new THREE.Vector3());
+        expect(h.distanceTo(head)).toBeLessThan(0.4);
+        expect(h.y).toBeGreaterThan(head.y - 0.1);
+      }
+    }
+  });
+
+  it('put to sleep, the young soldier sinks from standing to lying on the ground', () => {
+    const { rig, weapon } = buildSoldier('spearman');
+    // He lays his spear down beside him as he goes.
+    weapon.removeFromParent();
+    setPose(rig, slump(0, 'soldierLantern'));
+    expect(bounds(rig).max.y).toBeGreaterThan(1.6);
+    setPose(rig, slump(1, 'soldierLantern'));
+    const lying = bounds(rig);
+    // Low on the ground; his kettle helm's brim stands a little higher than a bare head would.
+    expect(lying.max.y).toBeLessThan(0.6);
+    expect(lying.min.y).toBeGreaterThan(-0.1);
   });
 });

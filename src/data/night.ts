@@ -45,6 +45,9 @@ export const NIGHT_ARENA: Arena = {
 /** The man who carries the lantern: the young soldier from the riverbank, back with the mage. */
 export const NIGHT_LANTERN = 'spearman';
 
+/** The mage the gem holds, mind to mind, once the men reach the fire. */
+export const NIGHT_MAGE = 'mage';
+
 /**
  * Where the men stand at the start of each of Abel's turns: stop 0 first, the last stop at the camp.
  * The young soldier leads with the lantern; the mage keeps a few paces behind him.

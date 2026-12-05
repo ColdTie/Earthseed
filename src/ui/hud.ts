@@ -6,6 +6,7 @@ import './styles.css';
 const SPEAKER_NAME: Record<Speaker, string> = {
   abel: 'Abel',
   gem: 'A voice, from the stone',
+  dragon: 'The dragon, in the stone',
   sergeant: 'The sergeant',
   youngSoldier: 'The young soldier',
   mage: 'The mage',
@@ -239,8 +240,19 @@ export class Hud {
 
   // ---------- cast panel ----------
 
-  /** The force slider. `mark` notes a point on it, such as where a push starts to knock a man out. */
-  openCast(title: string, force: number, onForce: (f: number) => void, onCast: () => void, onCancel: () => void, mark?: { at: number; label: string }): void {
+  /**
+   * The strength slider. `mark` notes a point on it, such as where a push starts to knock a man out;
+   * `ends` names its two ends.
+   */
+  openCast(
+    title: string,
+    force: number,
+    onForce: (f: number) => void,
+    onCast: () => void,
+    onCancel: () => void,
+    mark?: { at: number; label: string },
+    ends: [string, string] = ['gentle', 'hard'],
+  ): void {
     this.closeCast();
     const c = el('div', 'cast');
     const head = el('div', 'head');
@@ -252,7 +264,7 @@ export class Hud {
     input.min = '0';
     input.max = '100';
     input.value = String(Math.round(force * 100));
-    input.setAttribute('aria-label', 'Force');
+    input.setAttribute('aria-label', 'Strength');
     input.addEventListener('input', () => onForce(Number(input.value) / 100));
     const track = el('div', 'track');
     track.append(input);
@@ -263,7 +275,7 @@ export class Hud {
       track.append(tick);
       slider.classList.add('marked');
     }
-    slider.append(el('span', '', 'gentle'), track, el('span', '', 'hard'));
+    slider.append(el('span', '', ends[0]), track, el('span', '', ends[1]));
     const buttons = el('div', 'buttons');
     const cancel = el('button', '', 'Cancel');
     cancel.addEventListener('click', onCancel);

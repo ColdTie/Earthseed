@@ -17,6 +17,7 @@ import {
 import { TUNING } from '../../src/data/tuning';
 import { LINES } from '../../src/data/dialogue';
 import { RIVERBANK_RUNNER } from '../../src/data/riverbank';
+import type { Lesson } from '../../src/engine/types';
 import { afterFirstKill, lines, place, play, setActor, strength } from './helpers';
 
 const MAX = TUNING.body.abelMax;
@@ -124,7 +125,7 @@ describe('the first blow', () => {
 
 describe('the runner', () => {
   it('is gone for good: nothing reaches him and he never comes back', () => {
-    let s = { ...turnTwo(), unlocked: ['release', 'push'] as ('release' | 'push')[] };
+    let s = { ...turnTwo(), unlocked: ['release', 'push'] as Lesson[] };
     expect(canAct(s, { kind: 'strike', target: RIVERBANK_RUNNER.id })).toBe(false);
     expect(canAct(s, { kind: 'push', target: RIVERBANK_RUNNER.id, force: 0.5 })).toBe(false);
     s = place(s, 'abel', { x: -7, y: -5 });
@@ -270,6 +271,11 @@ describe('the warded branch', () => {
     expect(canAct(r.state, { kind: 'release' })).toBe(false);
   });
 
+  it('Abel says the word for letting go as he turns it off', () => {
+    const r = act(turnTwo(), { kind: 'release' });
+    expect(r.events.slice(0, 2)).toEqual([{ type: 'word', word: 'release' }, { type: 'shellReleased' }]);
+  });
+
   it('left on, the ward alone can drain him into collapse', () => {
     let s = turnTwo();
     s = place(s, 'abel', { x: -7, y: -5 });
@@ -300,6 +306,12 @@ describe('pushing', () => {
     s = act(s, { kind: 'release' }).state;
     return { ...s, unlocked: ['release', 'push'] };
   }
+
+  it('is cast with its word, said before the blast', () => {
+    const r = act(armed(), { kind: 'push', target: 'sergeant', force: 0.5 });
+    expect(r.events[0]).toEqual({ type: 'word', word: 'push' });
+    expect(r.events.findIndex((e) => e.type === 'push')).toBeGreaterThan(0);
+  });
 
   it('a blast toward the river sweeps a soldier away', () => {
     let s = armed();

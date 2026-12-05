@@ -37,13 +37,17 @@ const ROUTES = {
 };
 const EXPECT = { river: 'won', oak: 'won', force: 'won', branch: 'won', collapse: 'lost' };
 
-// The night's approach, as in NIGHT_ROUTES: hide in the hollow behind the old oak, or stay by the fire.
+// The night, as in NIGHT_ROUTES: hide in the hollow behind the old oak until the gem seizes the mage,
+// then put the young soldier to sleep (deeply, or only a doze) or let the hold run out; or stay by the fire.
 const NIGHT_URL = `http://localhost:${PORT}/?fast&mission=night`;
+const approach = [['walk', 2.0, -3.4], ['wait'], ['walk', 1.2, -4.0], ['wait'], ['wait'], ['wait']];
 const NIGHT_ROUTES = {
-  hidden: [['walk', 2.0, -3.4], ['wait'], ['walk', 1.2, -4.0], ['wait'], ['wait'], ['wait']],
+  slept: [...approach, ['lend'], ['sleep', 'spearman', 0.8]],
+  dozed: [...approach, ['wait'], ['sleep', 'spearman', 0]],
+  broke: [...approach, ['wait'], ['wait'], ['wait']],
   caught: [['wait'], ['wait'], ['wait']],
 };
-const NIGHT_EXPECT = { hidden: ['arrived', 'Still hidden'], caught: ['caught', 'Seen'] };
+const NIGHT_EXPECT = { slept: ['slept', 'Asleep till morning'], dozed: ['slept', 'Dozing'], broke: ['broke', 'He breaks free'], caught: ['caught', 'Seen'] };
 
 const game = (page, fn, ...args) => page.evaluate(([f, a]) => window.__game[f](...a), [fn, args]);
 
@@ -141,8 +145,9 @@ async function step(page, s) {
       await page.click('.menu button[data-action="strike"]');
       break;
     case 'release':
+    case 'lend':
       await openMenu(page, 'abel');
-      await page.click('.menu button[data-action="release"]');
+      await page.click(`.menu button[data-action="${kind}"]`);
       break;
     case 'wait':
       await page.click('.endturn');
@@ -164,19 +169,25 @@ async function step(page, s) {
       }
       break;
     }
-    case 'push': {
+    case 'push':
+    case 'sleep': {
       await openMenu(page, a);
-      await page.click('.menu button[data-action="push"]');
+      await page.click(`.menu button[data-action="${kind}"]`);
       const slider = page.locator('.cast input[type=range]');
       await slider.click();
       await page.keyboard.press('Home');
       for (let k = 0; k < Math.round(b * 100); k++) await page.keyboard.press('ArrowRight');
-      await page.screenshot({ path: join(shots, `push-${a}.png`) });
-      await checkHud(page, `aiming a push at ${a}`);
+      await page.screenshot({ path: join(shots, `${kind}-${a}.png`) });
+      await checkHud(page, `aiming ${kind} at ${a}`);
       await page.keyboard.press('Space');
       // While its cost shows beside the strength.
       await page.waitForTimeout(250);
-      await checkHud(page, `pushing ${a}`);
+      await checkHud(page, `casting ${kind} at ${a}`);
+      if (kind === 'sleep') {
+        // Once he is down, before the gem speaks over it.
+        await page.locator('.voice').waitFor({ timeout: 15000 });
+        await page.screenshot({ path: join(shots, `asleep-${b < 0.5 ? 'doze' : 'deep'}.png`) });
+      }
       break;
     }
   }
@@ -224,8 +235,10 @@ async function tipOver(page, p) {
 }
 
 /**
- * The night camp: the gem wakes Abel, then he hides from the lantern or is seen. Along the way the
- * hover tips say how well a spot hides him, the men offer no menu, and the end card fits the ending.
+ * The night camp: the gem wakes Abel, then he hides from the lantern or is seen. Hidden, he waits
+ * out the approach until the gem seizes the mage; then he puts the young soldier to sleep or lets the
+ * hold run out. Along the way the hover tips say how well a spot hides him and how long the mage is
+ * held, the men offer no menu while Abel hides, and the end card fits the ending.
  */
 async function playNight(browser, name) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
@@ -247,19 +260,34 @@ async function playNight(browser, name) {
   await page.waitForTimeout(200);
   if (await page.locator('.menu').count()) throw new Error('the young soldier offers a menu while Abel hides');
   const checks = [];
+  const hides = name !== 'caught';
   for (const [i, s] of NIGHT_ROUTES[name].entries()) {
     if (await page.locator('.card-wrap').count()) break;
     try {
-      if (name === 'hidden' && i === 0) {
+      if (hides && i === 0) {
         const tip = await tipOver(page, await game(page, 'groundAt', s[1], s[2]));
         if (!/Out of the light/.test(tip)) throw new Error(`hovering the first spot says "${tip}"`);
         checks.push('dark');
       }
-      if (name === 'hidden' && i === 4) {
+      if (hides && i === 4) {
         const tip = await tipOver(page, await game(page, 'screenOf', 'abel'));
         if (!/Hidden behind the old oak/.test(tip)) throw new Error(`hovering Abel in the hollow says "${tip}"`);
         await page.screenshot({ path: join(shots, 'night-hollow.png') });
         checks.push('shade');
+      }
+      if (hides && i === approach.length) {
+        // The men reached the fire unseen: the gem holds the mage, and the turn bar counts it down.
+        if ((await game(page, 'beat')) !== 'holding') throw new Error(`at the fire the beat is ${await game(page, 'beat')}, not holding`);
+        const bar = await page.locator('.turn').textContent();
+        if (!/the gem holds him: 3 turns/.test(bar)) throw new Error(`the turn bar reads "${bar}"`);
+        const held = await tipOver(page, await game(page, 'screenOf', 'mage'));
+        if (!/held by the gem, 3 turns left/.test(held)) throw new Error(`hovering the held mage says "${held}"`);
+        await openMenu(page, 'spearman');
+        const sleep = await page.locator('.menu button[data-action="sleep"]').textContent();
+        if (!/huleth/.test(sleep)) throw new Error(`the sleep spell reads "${sleep}"`);
+        await page.keyboard.press('Escape');
+        await page.screenshot({ path: join(shots, 'night-hold.png') });
+        checks.push('hold');
       }
       if (name === 'caught' && i === 2) {
         const tip = await tipOver(page, await game(page, 'screenOf', 'abel'));
@@ -282,7 +310,7 @@ async function playNight(browser, name) {
   const [wantBeat, wantTitle] = NIGHT_EXPECT[name];
   if (beat !== wantBeat) throw new Error(`${name}: expected ${wantBeat}, got ${beat}`);
   if (title !== wantTitle) throw new Error(`${name}: the card says "${title}", not "${wantTitle}"`);
-  if (checks.length !== 1 + (name === 'hidden' ? 1 : 0)) throw new Error(`${name}: only checked ${checks.join(', ')}`);
+  if (checks.length !== (hides ? 3 : 1)) throw new Error(`${name}: only checked ${checks.join(', ')}`);
 }
 
 /** Winning the riverbank, "Go on" leads into the night camp. */

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { act, createFight, createMission, knockoutForce, opening, previewAction } from '../../src/engine';
-import { menuFor, pulseTargets, tipFor, turnLabel, turnText, walkCover } from '../../src/ui/actions';
-import { afterFirstKill, place, setActor } from '../engine/helpers';
+import { menuFor, pulseTargets, SPELL_VERB, theirTurnText, tipFor, turnLabel, turnText, walkCover } from '../../src/ui/actions';
+import type { Lesson } from '../../src/engine/types';
+import { WORDS } from '../../src/data/words';
+import { NIGHT_ROUTES } from '../../src/data/routes';
+import { afterFirstKill, place, play, setActor } from '../engine/helpers';
 
 describe('what a click offers', () => {
   it('at the start only the branch has something to do, and it pulses', () => {
@@ -28,7 +31,7 @@ describe('what a click offers', () => {
     const items = menu.items.map((i) => i.id);
     expect(items).toEqual(['release', 'wait']);
     const turnOff = menu.items[0]!;
-    expect(turnOff.verb).toBe('Turn off the ward');
+    expect(turnOff.verb).toBe(`Turn off the ward · ${WORDS.release.word}`);
     expect(turnOff.line).toMatch(/keep the branch/);
     expect(turnOff.line).not.toMatch(/let .* go|drop/i);
     // The held branch leads to the same menu.
@@ -40,7 +43,8 @@ describe('what a click offers', () => {
     expect(menuFor(s, 'sergeant')!.items.map((i) => i.id)).toEqual(['strike']);
     s = { ...s, unlocked: ['release', 'push'] };
     const push = menuFor(s, 'sergeant')!.items.find((i) => i.id === 'push')!;
-    expect(push.action.kind).toBe('pushSetup');
+    expect(push.action).toEqual({ kind: 'castSetup', spell: 'push', target: 'sergeant' });
+    expect(push.verb).toBe(`Push · ${WORDS.push.word}`);
     expect(push.isNew).toBe(true);
     expect(push.line).toMatch(/hard enough, it knocks him out/i);
   });
@@ -71,7 +75,7 @@ describe('what a click offers', () => {
 
 describe('preview lines', () => {
   it('say where a push lands and what it costs, without changing anything', () => {
-    let s = { ...afterFirstKill(), unlocked: ['release', 'push'] as ('release' | 'push')[] };
+    let s = { ...afterFirstKill(), unlocked: ['release', 'push'] as Lesson[] };
     s = place(s, 'abel', { x: 4, y: -2 });
     s = setActor(s, 'sergeant', { pos: { x: 4, y: 1.5 } });
     const before = JSON.stringify(s);
@@ -83,7 +87,7 @@ describe('preview lines', () => {
   });
 
   it('a gentle push says he keeps his feet; a strike out of reach says so', () => {
-    let s = { ...afterFirstKill(), unlocked: ['release', 'push'] as ('release' | 'push')[] };
+    let s = { ...afterFirstKill(), unlocked: ['release', 'push'] as Lesson[] };
     s = place(s, 'abel', { x: -6, y: -4 });
     s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
     expect(previewAction(s, { kind: 'push', target: 'sergeant', force: 0 }).line).toMatch(/keeps his feet/);
@@ -92,7 +96,7 @@ describe('preview lines', () => {
   });
 
   it('a hard push says he is out cold; a softer one warns that he will get up', () => {
-    let s = { ...afterFirstKill(), unlocked: ['release', 'push'] as ('release' | 'push')[] };
+    let s = { ...afterFirstKill(), unlocked: ['release', 'push'] as Lesson[] };
     s = place(s, 'abel', { x: -6, y: -4 });
     s = setActor(s, 'sergeant', { pos: { x: -4, y: -4 } });
     expect(previewAction(s, { kind: 'push', target: 'sergeant', force: knockoutForce() }).line).toMatch(/out cold/);
@@ -145,11 +149,89 @@ describe('the night camp', () => {
     expect(walkCover(createFight(), { x: 0, y: 0 })).toBeNull();
   });
 
+  it('every spell in a menu carries its word', () => {
+    for (const id of ['push', 'sleep', 'release'] as const) expect(SPELL_VERB[id]).toContain(WORDS[id].word);
+  });
+
   it('once seen, nothing more is offered', () => {
     let s = awake();
     for (let k = 0; k < 3; k++) s = act(s, { kind: 'wait' }).state;
     expect(s.beat).toBe('caught');
     expect(menuFor(s, 'abel')).toBeNull();
     expect(turnText(s)).toBeNull();
+  });
+});
+
+describe('the night camp: the gem holds the mage', () => {
+  /** Abel hidden behind the old oak as the gem seizes the mage. */
+  const holding = () => play(opening(createMission('night')).state, NIGHT_ROUTES.hidden).state;
+
+  it('Abel can lend the gem strength or end the turn; once lent, not again this turn', () => {
+    const s = holding();
+    expect(s.beat).toBe('holding');
+    const menu = menuFor(s, 'abel')!;
+    expect(menu.items.map((i) => i.id)).toEqual(['lend', 'wait']);
+    const lend = menu.items[0]!;
+    expect(lend.enabled).toBe(true);
+    expect(lend.isNew).toBe(true);
+    expect(lend.cost).toBeGreaterThan(0);
+    expect(menu.items[1]!.line).toMatch(/Keep still while the gem holds him/);
+    const after = act(s, { kind: 'lend' }).state;
+    const again = menuFor(after, 'abel')!.items[0]!;
+    expect(again.enabled).toBe(false);
+    expect(again.isNew).toBe(false);
+    expect(again.line).toMatch(/this turn/);
+  });
+
+  it('the young soldier offers the sleep spell with its word; the mage and the family offer nothing', () => {
+    const s = holding();
+    const menu = menuFor(s, 'spearman')!;
+    expect(menu.items.map((i) => i.id)).toEqual(['sleep']);
+    const sleep = menu.items[0]!;
+    expect(sleep.verb).toBe(`Sleep · ${WORDS.sleep.word}`);
+    expect(sleep.action).toEqual({ kind: 'castSetup', spell: 'sleep', target: 'spearman' });
+    expect(sleep.enabled).toBe(true);
+    for (const id of ['mage', 'father', 'mother', 'sister']) expect(menuFor(s, id), id).toBeNull();
+  });
+
+  it('the young soldier pulses until asleep; Abel pulses once the hold is about to slip', () => {
+    let s = holding();
+    expect(pulseTargets(s)).toEqual(['spearman']);
+    s = act(s, { kind: 'wait' }).state;
+    s = act(s, { kind: 'wait' }).state;
+    expect(s.hold).toBe(1);
+    expect(pulseTargets(s)).toEqual(['spearman', 'abel']);
+    expect(pulseTargets(act(s, { kind: 'lend' }).state)).toEqual(['spearman']);
+  });
+
+  it('tips say how long the mage is held, and how deeply the young soldier sleeps', () => {
+    const s = holding();
+    expect(tipFor(s, 'mage')).toBe('The mage: held by the gem, 3 turns left');
+    expect(tipFor(s, 'spearman')).toBe('The young soldier, with the lantern');
+    expect(tipFor(s, 'abel')).toMatch(/^Abel · Hidden behind the old oak/);
+    const deep = act(s, { kind: 'sleep', target: 'spearman', force: 1 }).state;
+    expect(tipFor(deep, 'spearman')).toBe('The young soldier: asleep till morning');
+    const doze = act(s, { kind: 'sleep', target: 'spearman', force: 0 }).state;
+    expect(tipFor(doze, 'spearman')).toMatch(/^The young soldier: dozing, wakes in \d+ turns?$/);
+  });
+
+  it('the banner counts down the hold; their turn reads as the gem holding on', () => {
+    const s = holding();
+    expect(turnText(s)).toBe(`Turn ${s.turn} · the gem holds him: 3 turns`);
+    expect(turnLabel(7, 'night', 1)).toBe('Turn 7 · the gem holds him: 1 turn');
+    expect(theirTurnText(s)).toBe('The gem holds on…');
+    expect(theirTurnText(opening(createMission('night')).state)).toBe('They move…');
+  });
+
+  it('when the hold breaks, or the young soldier sleeps, nothing more is offered', () => {
+    let s = holding();
+    for (let k = 0; k < 3; k++) s = act(s, { kind: 'wait' }).state;
+    expect(s.beat).toBe('broke');
+    expect(menuFor(s, 'abel')).toBeNull();
+    expect(pulseTargets(s)).toEqual([]);
+    const slept = act(holding(), { kind: 'sleep', target: 'spearman', force: 1 }).state;
+    expect(slept.beat).toBe('slept');
+    expect(menuFor(slept, 'abel')).toBeNull();
+    expect(turnText(slept)).toBeNull();
   });
 });

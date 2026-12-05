@@ -182,6 +182,14 @@ export function buildMage(): Rig {
   return rig;
 }
 
+/** From the lantern's ring, where it hangs, down to its base: set down, the ring stands this high. */
+export const LANTERN_DROP = 0.207;
+
+/** Halfway along the spear from its group's origin: the shaft starts 0.45 m behind it and the point ends 1.65 m ahead. */
+export const SPEAR_MID = 0.6;
+/** Laid on the ground, the shaft's centre sits this high: its radius. */
+export const SPEAR_LIE = 0.018;
+
 /**
  * The young soldier's lantern: a small iron frame round glowing panes, hung from its ring. It carries
  * its own warm light. Hang it from a hand.

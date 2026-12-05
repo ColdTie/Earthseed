@@ -5,10 +5,12 @@ import { act, canAct, canRelease, createMission, isOver, opening as openingOf, w
 import { coverAt } from './engine/night';
 import { previewAction } from './engine/preview';
 import { knockoutForce } from './engine/shove';
+import { deepSleepForce } from './engine/spells';
 import type { Action, FightState, MissionId } from './engine/types';
+import { NIGHT_LANTERN } from './data/night';
 import { GameView } from './render/view';
 import { startViewer } from './render/viewer';
-import { DEFAULT_FORCE, menuFor, pulseTargets, tipFor, turnLabel, turnText, walkCover } from './ui/actions';
+import { DEFAULT_FORCE, menuFor, pulseTargets, SPELL_VERB, theirTurnText, tipFor, turnLabel, turnText, walkCover, type SliderSpell } from './ui/actions';
 import { reasonOf, showFault } from './ui/fault';
 import { Hud, pct } from './ui/hud';
 
@@ -34,7 +36,7 @@ async function startGame(): Promise<void> {
   document.body.classList.toggle('night', mission === 'night');
   if (mission === 'night') document.title = 'Earthseed: The Night Camp';
   let state: FightState = createMission(mission);
-  /** Where a retry starts: the first turn after the first blow. */
+  /** Where a retry starts: the first turn after the first blow, or the first turn of the gem's hold. */
   let checkpoint: FightState | null = null;
   const gv = openView(state);
   if (!gv) return;
@@ -45,7 +47,7 @@ async function startGame(): Promise<void> {
     hud.autoLineScale = 0.25;
   }
   let busy = true;
-  let casting: { target: string; force: number } | null = null;
+  let casting: { spell: SliderSpell; target: string; force: number } | null = null;
   /** The action playing now ends Abel's turn, so the soldiers move next. */
   let ending = false;
 
@@ -55,16 +57,16 @@ async function startGame(): Promise<void> {
   };
   gv.onBeat = () => {};
   // Once the soldiers have moved, whatever the gem says next is said on Abel's turn.
-  gv.onTurn = (turn, fight) => {
+  gv.onTurn = (turn, fight, hold) => {
     ending = false;
-    hud.setTurn(fight ? turnLabel(turn, mission) : null);
+    hud.setTurn(fight ? turnLabel(turn, mission, hold) : null);
   };
 
   const refresh = () => {
     hud.setStrength(strengthShare(state), 0);
     hud.setShell(state.shellOn, canRelease(state) && !busy);
     const theirMove = busy && ending && !isOver(state);
-    hud.setTurn(theirMove ? 'They move…' : busy && isOver(state) ? null : turnText(state), theirMove && (state.beat === 'fight' || state.beat === 'hiding'));
+    hud.setTurn(theirMove ? theirTurnText(state) : busy && isOver(state) ? null : turnText(state), theirMove && (state.beat === 'fight' || state.beat === 'hiding'));
     hud.setEndTurn(!busy && !isOver(state));
     gv.setPulses(state, busy ? [] : pulseTargets(state));
     gv.showWalkRange(busy || isOver(state) ? null : abel(state).pos, walkLeft(state));
@@ -93,13 +95,13 @@ async function startGame(): Promise<void> {
     await gv.play(r.events, r.state);
     gv.onDrain = drain;
     state = r.state;
-    if (!checkpoint && state.beat === 'fight') checkpoint = state;
+    if (!checkpoint && (state.beat === 'fight' || state.beat === 'holding')) checkpoint = state;
     busy = false;
     hud.clearVoice();
     refresh();
     if (state.beat === 'won') await won();
     else if (state.beat === 'lost') await lost();
-    else if (state.beat === 'caught' || state.beat === 'arrived') await nightEnd();
+    else if (state.beat === 'caught' || state.beat === 'slept' || state.beat === 'broke') await nightEnd();
   };
 
   const won = async () => {
@@ -126,24 +128,48 @@ async function startGame(): Promise<void> {
     else location.reload();
   };
 
-  /** The night's approach ends one of two ways: seen, or still hidden when they reach the camp. */
+  /**
+   * Where the night stops for now: seen by the lantern, the gem's hold run out, or the young soldier
+   * asleep. The fight with the mage comes next and is not built yet.
+   */
   const nightEnd = async () => {
     busy = true;
     refresh();
-    const seen = state.beat === 'caught';
+    const soldier = state.actors.find((a) => a.id === NIGHT_LANTERN)!;
+    const card =
+      state.beat === 'caught'
+        ? {
+            title: 'Seen',
+            body: [
+              'The lantern swings onto you. The young soldier shouts, and the mage turns toward you, unhurried.',
+              'This is where the fight will start; it is not built yet. For now, try again, and keep a trunk between you and the lantern.',
+            ],
+          }
+        : state.beat === 'broke'
+          ? {
+              title: 'He breaks free',
+              body: [
+                'The gem’s grip tears loose. The mage shakes his head clear and looks straight at your tree.',
+                'This is where the fight will start, with the young soldier still awake; it is not built yet. Try again: put him to sleep before the hold runs out, or lend the gem strength.',
+              ],
+            }
+          : {
+              title: soldier.wakeIn === undefined ? 'Asleep till morning' : 'Dozing',
+              body: [
+                soldier.wakeIn === undefined
+                  ? 'The young soldier sleeps by the fire, his lantern on the ground beside him. The mage stands rigid in the gem’s grip.'
+                  : `The young soldier dozes by the fire. He will wake in ${soldier.wakeIn} turn${soldier.wakeIn === 1 ? '' : 's'}, or at a shout.`,
+                'To be continued: next, you go after the mage while the gem still holds him.',
+              ],
+            };
     const choice = await hud.showCard({
-      title: seen ? 'Seen' : 'Still hidden',
+      ...card,
       sub: 'The Night Camp',
-      body: seen
-        ? [
-            'The lantern swings onto you. The young soldier shouts, and the mage turns toward you, unhurried.',
-            'This is where the fight will start; it is not built yet. For now, try again, and keep a trunk between you and the lantern.',
-          ]
-        : [
-            'The men stand over the banked fire. The mage lifts his head, as if listening for something only he can hear.',
-            'To be continued: next, the gem shows you how to put the young soldier to sleep while it holds the mage.',
-          ],
-      stats: [['turns', String(state.turn)]],
+      stats: [
+        ['strength left', pct(strengthShare(state))],
+        ['turns', String(state.turn)],
+        ...(state.beat === 'slept' ? [['turns of hold left', String(state.hold)] as [string, string]] : []),
+      ],
       button: 'Play the night again',
       alt: 'The riverbank',
     });
@@ -155,10 +181,12 @@ async function startGame(): Promise<void> {
     refresh();
     const choice = await hud.showCard({
       title: 'You fall',
-      sub: 'The Riverbank',
+      sub: mission === 'night' ? 'The Night Camp' : 'The Riverbank',
       body: [
         'Your strength runs out and the world goes grey.',
-        'Every spell, every blow and the ward on the branch draw on the same body. Spend it where it matters.',
+        mission === 'night'
+          ? 'The spell and the strength you lend the gem draw on the same body. Spend it where it matters.'
+          : 'Every spell, every blow and the ward on the branch draw on the same body. Spend it where it matters.',
       ],
       button: 'Try again',
       alt: 'Start over',
@@ -168,7 +196,7 @@ async function startGame(): Promise<void> {
     gv.sync(state);
     busy = false;
     refresh();
-    if (state.beat === 'intro') await opening();
+    if (state.beat === 'intro' || state.beat === 'asleep') await opening();
   };
 
   // ---------- pointer ----------
@@ -254,7 +282,7 @@ async function startGame(): Promise<void> {
       menu.items,
       (id) => {
         const item = menu.items.find((i) => i.id === id)!;
-        if (item.action.kind === 'pushSetup') openCast(item.action.target);
+        if (item.action.kind === 'castSetup') openCast(item.action.spell, item.action.target);
         else void run(item.action);
       },
       (id) => {
@@ -264,17 +292,18 @@ async function startGame(): Promise<void> {
           hud.setStrength(strengthShare(state), 0);
           return;
         }
-        const a: Action = item.action.kind === 'pushSetup' ? { kind: 'push', target: item.action.target, force: DEFAULT_FORCE } : item.action;
+        const a: Action = item.action.kind === 'castSetup' ? { kind: item.action.spell, target: item.action.target, force: DEFAULT_FORCE } : item.action;
         previewFor(a);
       },
     );
   });
 
-  // ---------- the force slider ----------
+  // ---------- the strength slider ----------
 
+  const castAction = (c: { spell: SliderSpell; target: string; force: number }): Action => ({ kind: c.spell, target: c.target, force: c.force });
   const updateCast = () => {
     if (!casting) return;
-    const p = previewFor({ kind: 'push', target: casting.target, force: casting.force });
+    const p = previewFor(castAction(casting));
     hud.updateCast(p.line, p.share, p.ok);
     // The target, the path and the landing spot must stay in sight while the slider is open.
     const points = [gv.screenOf(state, casting.target)];
@@ -284,20 +313,21 @@ async function startGame(): Promise<void> {
     }
     hud.avoidWithCast(points);
   };
-  const openCast = (target: string) => {
+  const openCast = (spell: SliderSpell, target: string) => {
     hud.closeMenu();
-    casting = { target, force: DEFAULT_FORCE };
+    casting = { spell, target, force: DEFAULT_FORCE };
     const name = state.actors.find((a) => a.id === target)!.name;
     hud.openCast(
-      `Push · air, at ${name}`,
+      `${SPELL_VERB[spell]}, at ${name}`,
       DEFAULT_FORCE,
       (f) => {
         if (casting) casting.force = f;
         updateCast();
       },
-      () => casting && void run({ kind: 'push', target: casting.target, force: casting.force }),
+      () => casting && void run(castAction(casting)),
       cancelCast,
-      { at: knockoutForce(), label: 'knocks out' },
+      spell === 'push' ? { at: knockoutForce(), label: 'knocks out' } : { at: deepSleepForce(), label: 'till morning' },
+      spell === 'push' ? ['gentle', 'hard'] : ['doze', 'deep'],
     );
     updateCast();
   };
@@ -318,7 +348,7 @@ async function startGame(): Promise<void> {
     }
     if (e.key === ' ' && casting) {
       e.preventDefault();
-      void run({ kind: 'push', target: casting.target, force: casting.force });
+      void run(castAction(casting));
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       hud.advanceLine();
@@ -344,11 +374,12 @@ async function startGame(): Promise<void> {
     thingAt: (x: number, y: number) => gv.pick(x, y)?.thing ?? null,
     actor: (id: string) => {
       const a = state.actors.find((x) => x.id === id)!;
-      return { x: a.pos.x, y: a.pos.y, state: a.state };
+      return { x: a.pos.x, y: a.pos.y, state: a.state, wakeIn: a.wakeIn ?? null };
     },
     intents: () => state.intents,
     mission: () => state.mission,
     stop: () => state.stop,
+    hold: () => state.hold,
     cover: (x: number, y: number) => coverAt(state, { x, y }).kind,
     /** Frames drawn since the view (re)started. */
     frames: () => gv.renderer.info.render.frame,

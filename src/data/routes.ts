@@ -42,19 +42,28 @@ export const ROUTES: Record<'river' | 'oak' | 'force' | 'branch' | 'collapse', A
 };
 
 /**
- * Known ways through the night camp's approach, after the gem has woken Abel. The men walk one stop
- * along the deer track each turn; the lantern reaches the camp on the fourth.
+ * Known ways through the night camp, after the gem has woken Abel. The men walk one stop along the
+ * deer track each turn and reach the fire on the fourth; then the gem holds the mage for a few turns
+ * while Abel deals with the young soldier.
  */
-export const NIGHT_ROUTES: Record<'hidden' | 'caught', Action[]> = {
+const approach: Action[] = [
+  { kind: 'walk', to: { x: 2.0, y: -3.4 } },
+  { kind: 'wait' },
+  { kind: 'walk', to: { x: 1.2, y: -4.0 } },
+  { kind: 'wait' },
+  { kind: 'wait' },
+  { kind: 'wait' },
+];
+
+export const NIGHT_ROUTES: Record<'hidden' | 'slept' | 'dozed' | 'broke' | 'caught', Action[]> = {
   /** Slip south-west into the hollow behind the old oak, out of the track's light, and let them pass. */
-  hidden: [
-    { kind: 'walk', to: { x: 2.0, y: -3.4 } },
-    { kind: 'wait' },
-    { kind: 'walk', to: { x: 1.2, y: -4.0 } },
-    { kind: 'wait' },
-    { kind: 'wait' },
-    { kind: 'wait' },
-  ],
+  hidden: approach,
+  /** From the hollow, lend the gem strength, then put the young soldier to sleep till morning. */
+  slept: [...approach, { kind: 'lend' }, { kind: 'sleep', target: 'spearman', force: 0.8 }],
+  /** Wait a turn, then spend as little as the spell allows: he only dozes. */
+  dozed: [...approach, { kind: 'wait' }, { kind: 'sleep', target: 'spearman', force: 0 }],
+  /** Do nothing while the gem holds the mage: the hold runs out and he breaks free. */
+  broke: [...approach, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }],
   /** Stay by the fire: the lantern finds him on the third turn. */
   caught: [{ kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }],
 };

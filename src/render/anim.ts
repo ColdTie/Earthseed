@@ -318,6 +318,31 @@ export function rise(u: number, stance: Stance): Pose {
   return mix(crouch, idle(stance, 0), ease((u - 0.55) / 0.45));
 }
 
+/** Falling asleep where he stands: down to a crouch, then over onto his back. u in [0, 1]. */
+export const slump = (u: number, stance: Stance): Pose => rise(1 - u, stance);
+
+/** Locked in a mind battle: hands pressed to the temples, head thrown back, trembling. */
+export function held(t: number): Pose {
+  const w = sin(t * 23) * 0.02 + sin(t * 7.3) * 0.015;
+  return {
+    joints: {
+      chest: [-0.1 + w, 0, 0],
+      head: [-0.28 - w, w * 2, 0],
+      shoulderL: [-2.2, 0, 0.62],
+      elbowL: [-2.0, 0, 0],
+      handL: [0.35, 0, 0],
+      shoulderR: [-2.2, 0, -0.62],
+      elbowR: [-2.0, 0, 0],
+      handR: [0.35, 0, 0],
+      hipL: [-0.04, 0, 0.1],
+      hipR: [0.04, 0, -0.1],
+      kneeL: [0.15, 0, 0],
+      kneeR: [0.15, 0, 0],
+    },
+    lift: -0.01,
+  };
+}
+
 /** Collapsed to the knees, spent. */
 export function collapse(): Pose {
   return {

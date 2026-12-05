@@ -1,5 +1,7 @@
 /** Engine types. Pure data: no DOM, no Three.js. Positions are metres on the ground plane. */
 
+import type { WordId } from '../data/words';
+
 export type RngState = [number, number, number, number];
 
 export interface Vec2 {
@@ -33,6 +35,11 @@ export interface Actor {
   maxStrength: number;
   /** Soldier turns left lying dazed. */
   stun: number;
+  /**
+   * Put to sleep by a spell that fell short of a deep sleep: Abel's turns until he wakes. Absent while
+   * awake, and for a sleep that lasts till morning.
+   */
+  wakeIn?: number;
 }
 
 export type TreeKind = 'oak' | 'oldOak' | 'birch' | 'pine';
@@ -77,12 +84,13 @@ export type Intent =
 
 /**
  * Story beats. The riverbank: intro, firstStrike, fight, then won or lost.
- * The night camp: asleep, hiding, then caught (the lantern found Abel) or arrived (the men reached
- * the camp without seeing him).
+ * The night camp: asleep, hiding (the men walk in with the lantern), holding (they reached the fire
+ * unseen and the gem holds the mage), then slept (the young soldier is asleep), broke (the hold ran
+ * out first), caught (the lantern found Abel) or lost.
  */
-export type Beat = 'intro' | 'firstStrike' | 'fight' | 'won' | 'lost' | 'asleep' | 'hiding' | 'caught' | 'arrived';
+export type Beat = 'intro' | 'firstStrike' | 'fight' | 'won' | 'lost' | 'asleep' | 'hiding' | 'holding' | 'slept' | 'broke' | 'caught';
 
-export type Lesson = 'release' | 'push';
+export type Lesson = 'release' | 'push' | 'sleep' | 'lend';
 
 export interface FightState {
   mission: MissionId;
@@ -105,6 +113,10 @@ export interface FightState {
   spoken: string[];
   /** The night camp: stops along the track the men have walked. Unused at the riverbank. */
   stop: number;
+  /** The night camp: Abel's turns the gem can still hold the mage; 0 when it holds no one. */
+  hold: number;
+  /** Abel has lent the gem strength this turn. */
+  lent: boolean;
   rng: RngState;
 }
 
@@ -114,6 +126,10 @@ export type Action =
   | { kind: 'strike'; target: string }
   | { kind: 'release' }
   | { kind: 'push'; target: string; force: number }
+  /** The sleep spell; `force` (0 to 1) is the strength put in, from the lightest doze to the deepest sleep. */
+  | { kind: 'sleep'; target: string; force: number }
+  /** Lend the gem strength: its hold on the mage lasts one more turn. */
+  | { kind: 'lend' }
   | { kind: 'wait' };
 
 export type ShoveOutcome = 'moved' | 'knockedDown' | 'tree' | 'collide' | 'river' | 'edge';
@@ -128,16 +144,29 @@ export type FightEvent =
   | { type: 'wake'; actor: string }
   /** The lantern finds Abel: `by` raises it toward him where he stands. */
   | { type: 'caught'; by: string; at: Vec2 }
+  /** Abel says a spell's word as he casts it. */
+  | { type: 'word'; word: WordId }
+  /** The gem seizes `target`, mind to mind. */
+  | { type: 'hold'; target: string }
+  /** `target` breaks out of the gem's hold. */
+  | { type: 'holdBroken'; target: string }
+  /** Abel lends the gem `amount` joules of his strength. */
+  | { type: 'lend'; amount: number }
+  /** `target` falls asleep: for `wakeIn` of Abel's turns, or till morning when null. */
+  | { type: 'sleep'; target: string; wakeIn: number | null }
   | { type: 'shellForms' }
   | { type: 'shellReleased' }
   | { type: 'strike'; actor: string; target: string; shelled: boolean; result: ActorState }
   | { type: 'push'; target: string; from: Vec2; to: Vec2; outcome: ShoveOutcome; other?: string; knockout: boolean }
   | { type: 'swing'; actor: string; at: Vec2; hit: boolean; harm: number }
-  | { type: 'drain'; amount: number; reason: 'shell' | 'cast' | 'strike' | 'harm' }
+  | { type: 'drain'; amount: number; reason: 'shell' | 'cast' | 'strike' | 'harm' | 'lend' }
   | { type: 'say'; line: string }
   | { type: 'beat'; beat: Beat }
-  /** Abel's turn begins: `turn` is the new turn number; `fight` whether the fight has started. */
-  | { type: 'turn'; turn: number; fight: boolean };
+  /**
+   * Abel's turn begins: `turn` is the new turn number; `fight` whether the fight has started; `hold`
+   * the turns the gem can still hold the mage, while it holds him.
+   */
+  | { type: 'turn'; turn: number; fight: boolean; hold?: number };
 
 export interface ActResult {
   state: FightState;

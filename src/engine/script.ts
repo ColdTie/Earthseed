@@ -5,7 +5,7 @@ import type { Actor, FightEvent, FightState, Lesson } from './types';
 /** Small steps every mission's story uses: lines, beats, lessons. */
 
 export const isOver = (s: FightState): boolean =>
-  s.beat === 'won' || s.beat === 'lost' || s.beat === 'caught' || s.beat === 'arrived';
+  s.beat === 'won' || s.beat === 'lost' || s.beat === 'caught' || s.beat === 'slept' || s.beat === 'broke';
 
 export const walkLeft = (s: FightState): number => Math.max(0, TUNING.move.abelStep - s.walked);
 

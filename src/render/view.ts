@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { LOOK } from '../data/look';
-import { NIGHT_LANTERN, NIGHT_TRACK } from '../data/night';
+import { NIGHT_LANTERN, NIGHT_MAGE, NIGHT_TRACK } from '../data/night';
 import { PALETTE } from '../data/palette';
 import { TUNING } from '../data/tuning';
+import { WORDS } from '../data/words';
 import { onTile } from '../engine/arena';
 import { strengthShare } from '../engine/body';
 import { dist } from '../engine/geometry';
 import { nextLanternAt } from '../engine/night';
 import { litOutline } from '../engine/sight';
 import type { Actor, Arena, FightEvent, FightState, Intent, ShoveOutcome, Vec2 } from '../engine/types';
-import { asleep, castPush, collapse, embrace, fallen, flinch, flung, idle, pickUp, rise, strike, walk, type Stance } from './anim';
+import { asleep, castPush, collapse, embrace, fallen, flinch, flung, held, idle, pickUp, rise, slump, strike, walk, type Stance } from './anim';
 import { CameraRig } from './camera';
 import { buildLights } from './lights';
 import { buildAbel, setGemGlow, type AbelModel } from './models/abel';
 import { buildBackdrop, type Backdrop } from './models/backdrop';
-import { buildBranch, buildFamily, buildLantern, buildMage, buildShell, buildSoldier, type SoldierStyle } from './models/people';
+import { buildBranch, buildFamily, buildLantern, buildMage, buildShell, buildSoldier, LANTERN_DROP, SPEAR_LIE, SPEAR_MID, type SoldierStyle } from './models/people';
 import { blendToward, setPose, type Pose, type Rig } from './models/rig';
 import { buildScenery, groundHeight, toScene, type Scenery } from './models/scenery';
 import { createRenderer, fitRenderer } from './renderer';
@@ -27,7 +28,9 @@ type Mode =
   | { kind: 'flung' }
   | { kind: 'collapse' }
   | { kind: 'embrace' }
-  | { kind: 'asleep' };
+  | { kind: 'asleep' }
+  /** Locked in the gem's hold. */
+  | { kind: 'held' };
 
 interface ActorView {
   id: string;
@@ -88,6 +91,12 @@ export class GameView {
   private poolFrom: Vec2 | null = null;
   private poolFlash = 0;
   private lantern: ReturnType<typeof buildLantern> | null = null;
+  /** Night: the young soldier's spear, and where the lantern and the spear sit in his hands. */
+  private spear: THREE.Group | null = null;
+  private readonly grips = new Map<THREE.Object3D, { hand: THREE.Object3D; position: THREE.Vector3; rotation: THREE.Euler }>();
+  /** Night: the gem's hold on the mage, drawn as threads; `level` eases toward `target`, `pulse` flashes when Abel lends it strength. */
+  /** Night: the gem's hold on the mage, drawn as threads; `last` while it is on its last turn. */
+  private readonly mind = { group: new THREE.Group(), lines: [] as THREE.Line[], level: 0, target: 0, pulse: 0, last: false };
   /** The ground point under the pointer, so a crown over it can fade. */
   private cursor: Vec2 | null = null;
   private readonly night: boolean;
@@ -108,7 +117,7 @@ export class GameView {
   onSay: (line: string) => Promise<void> = async () => {};
   onBeat: (beat: FightState['beat']) => void = () => {};
   /** Abel's turn begins partway through the events (the soldiers have moved). */
-  onTurn: (turn: number, fight: boolean) => void = () => {};
+  onTurn: (turn: number, fight: boolean, hold?: number) => void = () => {};
   onDrain: (amount: number, reason: string) => void = () => {};
 
   constructor(private readonly container: HTMLElement, state: FightState) {
@@ -124,7 +133,10 @@ export class GameView {
     this.backdrop = safeBackdrop(a, this.night);
     this.scene.add(this.backdrop.group);
     this.scene.fog = new THREE.Fog(this.night ? PALETTE.nightHaze : PALETTE.haze, LOOK.backdrop.fogNear, LOOK.backdrop.fogFar);
-    if (this.night) this.renderer.toneMappingExposure = LOOK.night.exposure;
+    if (this.night) {
+      this.renderer.toneMappingExposure = LOOK.night.exposure;
+      this.buildThreads();
+    }
 
     this.abel = buildAbel();
     this.branch = buildBranch();
@@ -143,14 +155,17 @@ export class GameView {
         stance = 'abel';
       } else if (actor.kind === 'soldier') {
         const style = actor.id as SoldierStyle;
-        rig = buildSoldier(style).rig;
+        const built = buildSoldier(style);
+        rig = built.rig;
         stance = style === 'spearman' ? (this.night ? 'soldierLantern' : 'soldierSpear') : 'soldierSword';
         if (this.night && actor.id === NIGHT_LANTERN) {
-          // The lantern hangs from his raised left hand, straight down.
+          // The lantern hangs from his raised left hand, straight down; the spear stays in his right.
           this.lantern = buildLantern();
           this.lantern.group.position.set(0, -0.06, 0.02);
           this.lantern.group.rotation.x = 0.45;
           rig.joints.handL.add(this.lantern.group);
+          this.spear = built.weapon;
+          for (const g of [this.lantern.group, this.spear]) this.grips.set(g, { hand: g.parent!, position: g.position.clone(), rotation: g.rotation.clone() });
         }
       } else if (actor.kind === 'mage') {
         rig = buildMage();
@@ -258,6 +273,9 @@ export class GameView {
         case 'asleep':
           pose = asleep(this.time + v.id.length);
           break;
+        case 'held':
+          pose = held(this.time + v.id.length);
+          break;
       }
       blendToward(v.rig, pose, rawDt * this.speed, v.mode.kind === 'clip' ? 22 : 10);
       v.rig.root.position.set(v.pos.x, v.pos.y - v.sink, v.pos.z);
@@ -268,7 +286,10 @@ export class GameView {
     this.flare = Math.max(0, this.flare - rawDt * 1.2);
     (this.shell.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7 + 0.35 * Math.sin(this.time * 6);
     this.scenery.animate(this.time);
-    if (this.night) this.updatePool(rawDt);
+    if (this.night) {
+      this.updatePool(rawDt);
+      this.updateThreads(rawDt);
+    }
     this.bgTime += rawDt;
     this.backdrop.animate(this.bgTime);
     for (const p of this.pulses.children) {
@@ -325,8 +346,14 @@ export class GameView {
         else v.mode = { kind: 'idle' };
       } else if (lying) v.mode = { kind: 'fallen', stir: a.state === 'dazed' };
       else if (s.beat === 'won' && a.kind === 'family') v.mode = { kind: 'embrace' };
+      else if (a.kind === 'mage' && s.hold > 0) v.mode = { kind: 'held' };
       else v.mode = { kind: 'idle' };
       v.sink = 0;
+    }
+    if (this.night) {
+      this.placeGear(s);
+      this.mind.target = threadLevel(s.hold);
+      this.mind.last = s.hold === 1;
     }
     // The branch: on the ground, in Abel's hand, or not in this mission at all.
     const b = s.arena.branchPos;
@@ -383,13 +410,16 @@ export class GameView {
   /** Redraw the lit ground whenever the lantern has moved, and let a flash die away. */
   private updatePool(dt: number): void {
     const v = this.actors.get(NIGHT_LANTERN);
+    const set = this.lantern !== null && this.lantern.group.parent === this.scene;
     const carried = v && v.rig.root.visible && v.mode.kind !== 'fallen';
-    if (!v || !carried) {
+    if (!v || (!carried && !set)) {
       clear(this.pool);
       this.poolFrom = null;
       return;
     }
-    const from = { x: v.pos.x, y: -v.pos.z };
+    // Carried, the light is reckoned from where he stands, as the rules reckon it; set down, from where it rests.
+    const rest = set ? this.lantern!.group.getWorldPosition(new THREE.Vector3()) : null;
+    const from = rest ? { x: rest.x, y: -rest.z } : { x: v.pos.x, y: -v.pos.z };
     const flashing = this.poolFlash > 0;
     if (!this.poolFrom || dist(from, this.poolFrom) > 0.01 || flashing) {
       this.poolFrom = from;
@@ -441,6 +471,151 @@ export class GameView {
     const rim = outlineLoop(this.arena, outline, PALETTE.litPool, Math.min(1, N.poolRimOpacity * gain));
     rim.name = 'litRim';
     this.pool.add(fan, rim);
+  }
+
+  /** The young soldier's lantern and spear: in his hands, or on the ground beside him once he sleeps. */
+  private placeGear(s: FightState): void {
+    const carrier = s.actors.find((a) => a.id === NIGHT_LANTERN);
+    if (!carrier) return;
+    if (carrier.state === 'asleep') return this.setGearDown(carrier.pos, carrier.facing);
+    for (const [g, grip] of this.grips) {
+      if (g.parent !== grip.hand) grip.hand.add(g);
+      g.position.copy(grip.position);
+      g.rotation.copy(grip.rotation);
+    }
+  }
+
+  /** Asleep, he has set his lantern down on his left and laid his spear along his right. */
+  private setGearDown(p: Vec2, facing: number): void {
+    const beside = (side: number, along: number, lift: number): THREE.Vector3 => {
+      const a = facing + side * (Math.PI / 2);
+      const x = p.x + Math.cos(a) * LOOK.night.gearSide + Math.cos(facing) * along;
+      const y = p.y + Math.sin(a) * LOOK.night.gearSide + Math.sin(facing) * along;
+      return toScene(x, y, groundHeight(this.arena, x, y) + lift);
+    };
+    if (this.lantern) {
+      this.scene.add(this.lantern.group);
+      this.lantern.group.position.copy(beside(1, 0, LANTERN_DROP));
+      this.lantern.group.rotation.set(0, 0, 0);
+    }
+    if (this.spear) {
+      this.scene.add(this.spear);
+      this.spear.position.copy(beside(-1, -SPEAR_MID, SPEAR_LIE));
+      this.spear.rotation.set(0, yawOf(facing), 0);
+    }
+  }
+
+  // ---------- night: the gem's hold ----------
+
+  private buildThreads(): void {
+    // Drawn over everything, trees included: the hold is mind to mind, not through the air.
+    const mat = new THREE.LineBasicMaterial({ color: PALETTE.ward, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
+    for (let k = 0; k < LOOK.night.threads; k++) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(THREAD_POINTS * 3), 3));
+      const line = new THREE.Line(geo, mat);
+      line.frustumCulled = false;
+      line.renderOrder = 4;
+      this.mind.lines.push(line);
+      this.mind.group.add(line);
+    }
+    this.mind.group.visible = false;
+    this.scene.add(this.mind.group);
+  }
+
+  /** Threads from Abel's gem to the mage's head, arcing and swaying, bright while the hold is strong. */
+  private updateThreads(dt: number): void {
+    const m = this.mind;
+    m.level += (m.target - m.level) * (1 - Math.exp(-dt * 5));
+    m.pulse = Math.max(0, m.pulse - dt * 1.5);
+    const mage = this.actors.get(NIGHT_MAGE);
+    m.group.visible = m.level > 0.01 && !!mage && mage.rig.root.visible;
+    if (!m.group.visible || !mage) return;
+    const from = this.abel.gem.getWorldPosition(new THREE.Vector3());
+    const to = mage.rig.joints.head.getWorldPosition(new THREE.Vector3());
+    const flicker = m.last ? 0.25 * Math.sin(this.time * 17) : 0;
+    const mat = m.lines[0]!.material as THREE.LineBasicMaterial;
+    mat.opacity = Math.min(1, LOOK.night.threadOpacity * m.level * (0.8 + 0.2 * Math.sin(this.time * 3) + flicker) + m.pulse);
+    const side = new THREE.Vector3(to.z - from.z, 0, from.x - to.x).normalize();
+    const p = new THREE.Vector3();
+    m.lines.forEach((line, k) => {
+      const pos = line.geometry.attributes.position as THREE.BufferAttribute;
+      const phase = k * 1.7;
+      const sway = (k - (m.lines.length - 1) / 2) * 0.22;
+      for (let i = 0; i < THREAD_POINTS; i++) {
+        const u = i / (THREAD_POINTS - 1);
+        const bow = Math.sin(u * Math.PI);
+        p.lerpVectors(from, to, u);
+        p.y += bow * LOOK.night.threadArc * (0.7 + 0.3 * Math.sin(this.time * 1.3 + phase));
+        p.addScaledVector(side, bow * (sway + 0.08 * Math.sin(this.time * 2.1 + phase + u * 6)));
+        pos.setXYZ(i, p.x, p.y, p.z);
+      }
+      pos.needsUpdate = true;
+    });
+  }
+
+  /** A spell's word, rising from Abel in teal as he says it. */
+  private sayWord(word: string): void {
+    const A = LOOK.anim;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    g.font = 'italic 600 72px Georgia, "Times New Roman", serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = PALETTE.gemDeep;
+    g.shadowBlur = 18;
+    g.fillStyle = PALETTE.ward;
+    g.fillText(word, 256, 64);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(A.wordWidth, A.wordWidth / 4, 1);
+    sprite.renderOrder = 10;
+    const start = this.view('abel').pos.clone().setY(this.view('abel').pos.y + A.wordHeight);
+    sprite.position.copy(start);
+    this.fx.add(sprite);
+    void this.tween(A.wordSeconds, (u) => {
+      sprite.position.copy(start).setY(start.y + u * A.wordRise);
+      mat.opacity = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85;
+    }).then(() => {
+      this.fx.remove(sprite);
+      tex.dispose();
+      mat.dispose();
+    });
+  }
+
+  /** Teal motes drifting along an arc from `from` to `to`. */
+  private drift(from: THREE.Vector3, to: THREE.Vector3, seconds: number): Promise<void> {
+    const mat = new THREE.MeshBasicMaterial({ color: PALETTE.ward, transparent: true, depthWrite: false, toneMapped: false });
+    const geo = new THREE.SphereGeometry(0.05, 6, 4);
+    const mid = from.clone().lerp(to, 0.5);
+    mid.y += LOOK.night.threadArc;
+    const motes = Array.from({ length: 12 }, (_, k) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(from);
+      this.fx.add(m);
+      return { m, lag: (k / 12) * 0.4, side: (Math.random() - 0.5) * 0.5 };
+    });
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    return this.tween(seconds, (u) => {
+      for (const p of motes) {
+        const k = Math.min(1, Math.max(0, (u - p.lag) / 0.6));
+        a.lerpVectors(from, mid, k);
+        b.lerpVectors(mid, to, k);
+        p.m.position.lerpVectors(a, b, k);
+        p.m.position.x += p.side * Math.sin(k * Math.PI);
+      }
+      mat.opacity = u < 0.85 ? 0.95 : 0.95 * (1 - (u - 0.85) / 0.15);
+    }).then(() => {
+      for (const p of motes) this.fx.remove(p.m);
+      geo.dispose();
+      mat.dispose();
+    });
   }
 
   /** Fade any tree crown that hides someone, or the ground under the pointer, from the camera. */
@@ -792,7 +967,7 @@ export class GameView {
         this.onBeat(e.beat);
         return;
       case 'turn':
-        this.onTurn(e.turn, e.fight);
+        this.onTurn(e.turn, e.fight, e.hold);
         return;
       case 'wake': {
         // He sits up out of his blanket and gets to his feet; the gem glows.
@@ -804,6 +979,60 @@ export class GameView {
           this.scenery.fold(e.actor, Math.min(1, u * 1.6));
         });
         v.mode = { kind: 'idle' };
+        return;
+      }
+      case 'word':
+        this.sayWord(WORDS[e.word].word);
+        return;
+      case 'hold': {
+        // The gem flares and seizes the mage: threads run from it to his head, and he goes rigid.
+        const t = this.view(e.target);
+        this.flare = 1.4;
+        this.mind.target = 1;
+        this.burst(t.rig.joints.head.getWorldPosition(new THREE.Vector3()), PALETTE.ward, 12);
+        t.mode = { kind: 'held' };
+        await this.tween(LOOK.night.holdSeconds, () => {});
+        return;
+      }
+      case 'holdBroken': {
+        // The threads snap and the mage shakes himself free.
+        const t = this.view(e.target);
+        this.mind.target = 0;
+        this.mind.level = 0;
+        this.burst(t.rig.joints.head.getWorldPosition(new THREE.Vector3()), PALETTE.pressure, 14);
+        this.shake = 0.5;
+        t.mode = { kind: 'idle' };
+        await this.tween(LOOK.night.holdSeconds, () => {});
+        return;
+      }
+      case 'lend': {
+        // Abel's strength runs into the gem, and the threads blaze.
+        this.flare = 1.2;
+        this.mind.pulse = 1;
+        this.burst(this.abel.gem.getWorldPosition(new THREE.Vector3()), PALETTE.ward, 8);
+        await this.tween(LOOK.night.holdSeconds, () => {});
+        return;
+      }
+      case 'sleep': {
+        // Abel reaches out; a teal haze drifts to the young soldier, who sinks down asleep and sets his lantern down.
+        const me = this.view('abel');
+        const t = this.view(e.target);
+        const tAfter = after.actors.find((a) => a.id === e.target)!;
+        me.yaw = Math.atan2(t.pos.x - me.pos.x, t.pos.z - me.pos.z);
+        await this.tween(A.castSeconds * 0.5, (u) => (me.mode = { kind: 'clip', pose: castPush, u: u * 0.4 }));
+        this.flare = 0.8;
+        await this.drift(this.abel.gem.getWorldPosition(new THREE.Vector3()), t.rig.joints.head.getWorldPosition(new THREE.Vector3()), LOOK.night.driftSeconds);
+        me.mode = { kind: 'idle' };
+        const stance = t.stance;
+        let down = false;
+        await this.tween(LOOK.night.slumpSeconds, (u) => {
+          t.mode = { kind: 'clip', pose: (x) => slump(x, stance), u };
+          if (u > 0.45 && !down) {
+            down = true;
+            this.setGearDown(tAfter.pos, tAfter.facing);
+          }
+        });
+        t.mode = { kind: 'asleep' };
         return;
       }
       case 'caught': {
@@ -1014,6 +1243,12 @@ function swordIcon(): THREE.Object3D {
   g.renderOrder = 4;
   return g;
 }
+
+/** Points along each thread of the gem's hold. */
+const THREAD_POINTS = 24;
+
+/** How bright the threads burn for the turns the hold has left: none, faint and flickering, then strong. */
+const threadLevel = (hold: number): number => (hold <= 0 ? 0 : Math.min(1, LOOK.night.threadFloor + LOOK.night.threadPerTurn * hold));
 
 /** A closed line along the ground through `points`: solid, or dashed when `dash` (metres) is given. */
 function outlineLoop(a: Arena, points: Vec2[], color: string, opacity: number, dash?: number): THREE.Object3D {

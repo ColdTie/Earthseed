@@ -4,6 +4,7 @@ import { abel, shareOfBody } from './body';
 import { canAct, planStrike, walkTarget } from './fight';
 import { dist } from './geometry';
 import { pushCost, tracePush, type PushTrace } from './shove';
+import { sleepCost, sleepTurns } from './spells';
 import type { Action, FightState, Vec2 } from './types';
 
 export interface Preview {
@@ -50,8 +51,24 @@ export function previewAction(s: FightState, a: Action): Preview {
       const d = dist(abel(s).pos, to);
       return { ...none, ok: ok && d > 0.05, line: d > 0.05 ? `Walk ${m(d)}.` : 'You can’t walk there.', walkTo: to };
     }
-    case 'wait':
-      return { ...none, line: s.mission === 'night' ? 'Keep still in the dark and let them walk on.' : 'Hold your ground and let them come.' };
+    case 'wait': {
+      const line =
+        s.beat === 'holding' ? 'Keep still while the gem holds him.' : s.mission === 'night' ? 'Keep still in the dark and let them walk on.' : 'Hold your ground and let them come.';
+      return { ...none, line };
+    }
+    case 'sleep': {
+      const t = actor(s, a.target);
+      const cost = sleepCost(a.force);
+      const turns = sleepTurns(a.force);
+      let line = turns === null ? `${cap(t.name)} sleeps till morning.` : `${cap(t.name)} dozes off for ${turns} turn${turns === 1 ? '' : 's'}.`;
+      if (!ok) line = dist(abel(s).pos, t.pos) > TUNING.sleep.range ? `${cap(t.name)} is too far: come within ${TUNING.sleep.range} m.` : `You can’t put ${t.name} to sleep now.`;
+      return { ok, line, cost, share: shareOfBody(s, cost) };
+    }
+    case 'lend': {
+      const cost = TUNING.night.lendCost;
+      const line = ok ? `The gem holds the mage one more turn: ${s.hold + 1} in all.` : s.lent ? 'You have lent it strength this turn.' : 'The gem holds no one.';
+      return { ok, line, cost, share: shareOfBody(s, cost) };
+    }
     case 'release':
       return {
         ...none,

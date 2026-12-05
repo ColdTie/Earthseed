@@ -40,6 +40,11 @@ export const LOOK = {
     lineSecondsPerChar: 0.045,
     /** How long the cost of a drain stays beside the strength percentage. */
     drainShowSeconds: 1.8,
+    /** A spell's word, said as it is cast, rises from Abel in teal and fades. */
+    wordSeconds: 1.6,
+    wordRise: 0.7, // m
+    wordHeight: 2.3, // m above the ground
+    wordWidth: 1.9, // m
   },
   backdrop: {
     /** Aerial haze: anything farther from the camera than fogNear fades toward the haze colour by fogFar. The tile ends at about 70. */
@@ -110,6 +115,20 @@ export const LOOK = {
     riseSeconds: 1.1,
     /** The moment the lantern finds him. */
     caughtSeconds: 0.7,
+    /** The gem's hold on the mage: teal threads from the gem to his head, brighter the longer it can last. */
+    threads: 4,
+    threadOpacity: 0.8,
+    /** Brightness for the turns the hold has left: this floor plus this much a turn, at most 1. On its last turn the threads flicker. */
+    threadFloor: 0.35,
+    threadPerTurn: 0.22,
+    /** How high the threads arc above the straight line between gem and head. */
+    threadArc: 0.9, // m
+    holdSeconds: 0.7,
+    /** The sleep spell: a teal haze drifts to the young soldier, then he sinks down asleep. */
+    driftSeconds: 0.8,
+    slumpSeconds: 1.3,
+    /** Asleep, he has set his lantern down this far to his left, and laid his spear as far to his right. */
+    gearSide: 0.75, // m
   },
   hud: {
     /** Gap under the force slider panel when it sits at the bottom (matches .cast in styles.css). */

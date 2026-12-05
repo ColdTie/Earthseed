@@ -93,6 +93,28 @@ export const TUNING = {
   night: {
     /** How far the young soldier's lantern lights the ground around him. */
     lanternReach: 6, // m
+    /** When the men reach the fire, the gem can hold the mage, mind to mind, for this many of Abel's turns. */
+    holdTurns: 3,
+    /** Strength Abel lends the gem for one more turn of its hold. He can lend once a turn. */
+    lendCost: 15_000, // J
+  },
+
+  sleep: {
+    /** Reach of the sleep spell. */
+    range: 7, // m
+    /**
+     * Sleep comes on as the warmth of the blood in the head shifts, and the spell pays for that heat:
+     * mass × specific heat × degrees, with an untrained caster's waste, through the body curve.
+     */
+    headMassKg: 1.4,
+    specificHeat: 3_600, // J/(kg·K), blood
+    /** The slider runs between these shifts. */
+    minDegrees: 0.3, // K
+    maxDegrees: 1.0, // K
+    /** A shift this large keeps him asleep till morning. */
+    deepDegrees: 0.8, // K
+    /** Short of that he only dozes, this many of Abel's turns for each degree of shift. */
+    dozeTurnsPerDegree: 7,
   },
 
   rng: {

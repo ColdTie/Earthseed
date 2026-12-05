@@ -10,3 +10,4 @@ export * from './preview';
 export * from './night';
 export * from './sight';
 export * from './script';
+export * from './spells';
